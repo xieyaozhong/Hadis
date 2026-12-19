@@ -1,0 +1,708 @@
+'use strict';
+/* ===== HADIS 冥途 — 遊戲狀態、玩家、戰鬥、房間流程 ===== */
+const PLAYER_SPEED = 335, DASH_DIST = 235, DASH_TIME = 0.17;
+
+const G = {
+  state: 'menu', paused: false, t: 0, dt: 0, vw: 1, vh: 1, dpr: 1, Z: 1, RS: 1,
+  cam: { x: 0, y: 0 }, shakeAmt: 0, shakeX: 0, shakeY: 0, hitstopT: 0, slowT: 0, hurtFlash: 0,
+  fade: { a: 0, dir: 0, fn: null }, banner: null, notices: [], timers: [], btns: [],
+  run: null, room: null, P: null,
+  enemies: [], projs: [], teles: [], zones: [], parts: [], texts: [], slashes: [], bolts: [], lobs: [], rings: [],
+  interact: null
+};
+const sX = (x, y) => (isoX(x, y) - G.cam.x) * G.Z + G.vw / 2 + G.shakeX;
+const sY = (x, y, z = 0) => (isoY(x, y) - G.cam.y - z) * G.Z + G.vh / 2 + G.shakeY;
+function screenToWorld(px, py) { return unIso((px - G.vw / 2 - G.shakeX) / G.Z + G.cam.x, (py - G.vh / 2 - G.shakeY) / G.Z + G.cam.y); }
+const mouseAim = () => !Input.touch && Input.mouseUsed;
+
+/* ===== 小工具／特效 ===== */
+function shake(n) { G.shakeAmt = Math.max(G.shakeAmt, n); }
+function hitstop(t) { G.hitstopT = Math.max(G.hitstopT, t); }
+function after(t, fn) { G.timers.push({ t, fn }); }
+function notice(text, color = '#ffe9b0') { G.notices.push({ text, color, t: 0 }); if (G.notices.length > 4) G.notices.shift(); }
+function banner(title, sub = '', color = '#ffd76a', dur = 2.8) { G.banner = { title, sub, color, t: 0, dur }; }
+function floatText(x, y, text, color = '#fff', big = false) {
+  G.texts.push({ x: x + rand(-12, 12), y: y + rand(-12, 12), z: 50, text: String(text), color, big, t: 0, vx: rand(-20, 20) });
+  if (G.texts.length > 60) G.texts.shift();
+}
+function burst(x, y, n, color, o = {}) {
+  if (G.parts.length > 420) n = Math.ceil(n / 3);
+  for (let i = 0; i < n; i++) {
+    const a = rand(TAU), s = rand(o.s0 || 40, o.s1 || 220);
+    G.parts.push({ x, y, z: o.z !== undefined ? o.z : 22, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: rand(o.vz0 || 40, o.vz1 || 240), g: o.g !== undefined ? o.g : 520, life: rand(o.l0 || 0.25, o.l1 || 0.6), t: 0, size: rand(o.z0 || 2, o.z1 || 5), color, glow: o.glow !== false });
+  }
+}
+function ringFx(x, y, r, color, dur = 0.35, fill = false) { G.rings.push({ x, y, r, color, t: 0, dur, fill }); }
+function fadeTo(fn) { if (G.fade.dir === 1) return; G.fade.dir = 1; G.fade.fn = fn; }
+
+/* ===== 祝福 ===== */
+function boonVal(b) {
+  const d = b.def; if (d.fixed) return d.base;
+  const v = d.base * RARITY[b.rarity].mult * (1 + 0.4 * (b.lv - 1));
+  return (d.int || v >= 10) ? Math.round(v) : Math.round(v * 10) / 10;
+}
+function bv(id) { const b = G.P && G.P.boons[id]; return b ? boonVal(b) : 0; }
+function slotGod(s) { const b = G.P.slots[s]; return b ? b.def.god : null; }
+function slotVal(s) { const b = G.P.slots[s]; return b ? boonVal(b) : 0; }
+function addBoon(id, rarity) {
+  const P = G.P, def = BOON_BY_ID[id]; const b = { def, rarity: def.fixed ? 0 : rarity, lv: 1 };
+  P.boons[id] = b; if (def.slot !== 'passive') P.slots[def.slot] = b;
+  if (id === 't_defy') P.defy++;
+  if (id === 'h_dash') { P.dashMax++; P.dashes++; }
+}
+function rollRarity(elite) {
+  const luck = (SAVE.mirror.luck || 0) * 0.06 + (elite ? 0.3 : 0), r = Math.random();
+  if (r < 0.06 + luck * 0.45) return 2; if (r < 0.26 + luck || elite) return 1; return 0;
+}
+function rollBoons(god, elite) {
+  const P = G.P, out = [];
+  const fresh = shuffle(BOONS.filter(b => b.god === god && !P.boons[b.id] && (b.slot === 'passive' || !P.slots[b.slot])));
+  fresh.sort((a, b) => (a.slot === 'passive') - (b.slot === 'passive'));
+  // 至少保留一個核心祝福在前，其餘打亂
+  const first = fresh.length && fresh[0].slot !== 'passive' ? [fresh.shift()] : [];
+  const rest = shuffle(fresh);
+  for (const d of first.concat(rest).slice(0, 3)) out.push({ kind: 'new', def: d, rarity: d.fixed ? 0 : rollRarity(elite) });
+  if (out.length < 3) {
+    const owned = shuffle(Object.values(P.boons).filter(b => b.def.god === god && !b.def.fixed));
+    for (const b of owned) { if (out.length >= 3) break; out.push({ kind: 'up', boon: b }); }
+  }
+  return shuffle(out);
+}
+function rollPoms() { return shuffle(Object.values(G.P.boons).filter(b => !b.def.fixed)).slice(0, 3); }
+function rollHammers() { const P = G.P; return shuffle(HAMMERS[P.weapon].filter(h => !P.mods[h.id])).slice(0, 3); }
+
+/* ===== 玩家 ===== */
+function newPlayer(weapon) {
+  const m = SAVE.mirror, maxHp = 60 + 5 * (m.hp || 0);
+  return {
+    x: 0, y: 0, vx: 0, vy: 0, r: 16, hp: maxHp, maxHp, weapon, aim: -2.35, moveAng: -2.35, face: 1, moving: false, animT: 0,
+    combo: 0, comboT: 0, atkCd: 0, spcCd: 0, atkBuf: 0, spcBuf: 0, castBuf: 0, swingT: 0, swingDir: 1, slowT: 0,
+    dashes: 1 + (m.dash || 0), dashMax: 1 + (m.dash || 0), dashT: 0, dashDx: 0, dashDy: 0, dashRegen: 0, dashHit: null,
+    cast: 2 + (m.cast || 0), castMax: 2 + (m.cast || 0), castRegen: 0,
+    inv: 0, px: 0, py: 0, defy: m.defy || 0, blood: 0, huntT: 0, dead: false, trail: [],
+    boons: {}, slots: {}, mods: {}
+  };
+}
+function healPlayer(n) {
+  const P = G.P, before = P.hp; P.hp = Math.min(P.maxHp, P.hp + Math.round(n));
+  if (P.hp > before) { floatText(P.x, P.y, '+' + (P.hp - before), '#7dff9a'); burst(P.x, P.y, 8, '#7dff9a', { g: -200, vz0: 60, vz1: 160 }); }
+}
+function nearestEnemy(from, range, skip) {
+  let best = null, bd = range;
+  for (const e of G.enemies) { if (e.dead || e.state === 'spawn' || e.inv > 1 || (skip && skip.has(e))) continue; const d = dist(from, e) - e.r; if (d < bd) { bd = d; best = e; } }
+  return best;
+}
+function autoAim(range) {
+  const P = G.P; if (mouseAim()) return;
+  const e = nearestEnemy(P, range); if (e) P.aim = angTo(P, e); else if (P.moving) P.aim = P.moveAng;
+}
+function hitCircles(e) { return e.segs ? [e].concat(e.segs) : (e._one || (e._one = [e])); }
+function inArc(P, e, ang, range, arc) {
+  for (const c of hitCircles(e)) {
+    const d = dist(P, c); if (d > range + c.r) continue;
+    if (arc >= TAU - 0.01 || d < c.r + 20 || Math.abs(angDiff(ang, angTo(P, c))) < arc / 2 + Math.atan2(c.r, d) * 0.8) return true;
+  }
+  return false;
+}
+function inLine(ox, oy, ang, len, w, c) {
+  const dx = c.x - ox, dy = c.y - oy, co = Math.cos(ang), si = Math.sin(ang);
+  const along = dx * co + dy * si, perp = Math.abs(-dx * si + dy * co);
+  return along > -c.r && along < len + c.r && perp < w / 2 + c.r;
+}
+function deflect(test) {
+  let n = 0;
+  for (const p of G.projs) {
+    if (p.from !== 'e' || !test(p)) continue;
+    p.from = 'p'; p.vx *= -1.3; p.vy *= -1.3; p.dmg = p.dmg * 4 + 10; p.slot = null; p.color = '#f3dca0'; p.hit = new Set(); p.life = 2; p.pierce = 0; n++;
+  }
+  if (n) { Sfx.play('crit'); burst(G.P.x, G.P.y, 6, '#f3dca0'); }
+}
+function swing(ang, range, arc, dmg, slot, o = {}) {
+  const P = G.P; let hits = 0;
+  for (const e of G.enemies) if (inArc(P, e, ang, range, arc) && hitEnemy(e, dmg, slot, o)) hits++;
+  if (slot && slotGod(slot) === 'athena') deflect(p => { const d = dist(P, p); return d < range + 24 && (arc >= TAU - 0.01 || Math.abs(angDiff(ang, angTo(P, p))) < arc / 2 + 0.2); });
+  const sg = slot && slotGod(slot);
+  G.slashes.push({ x: P.x, y: P.y, ang, range, arc, t: 0, dur: o.final ? 0.3 : 0.2, color: sg ? GODS[sg].color : WEAPONS[P.weapon].color, dir: P.swingDir });
+  Sfx.play(o.final ? 'heavy' : 'slash');
+  if (hits) { hitstop(o.final ? 0.07 : 0.03); shake(o.final ? 7 : 3); }
+  return hits;
+}
+function thrust(ang, range, width, dmg, slot, o = {}) {
+  const P = G.P; let hits = 0;
+  for (const e of G.enemies) { if (hitCircles(e).some(c => inLine(P.x, P.y, ang, range, width, c)) && hitEnemy(e, dmg, slot, o)) hits++; }
+  if (slotGod(slot) === 'athena') deflect(p => inLine(P.x, P.y, ang, range, width + 30, { x: p.x, y: p.y, r: p.r }));
+  const sg = slotGod(slot);
+  G.slashes.push({ x: P.x, y: P.y, ang, range, line: true, width, t: 0, dur: 0.18, color: sg ? GODS[sg].color : WEAPONS[P.weapon].color });
+  Sfx.play('slash'); if (hits) { hitstop(0.03); shake(3); }
+  return hits;
+}
+function fireP(a, speed, dmg, slot, o = {}) {
+  const P = G.P;
+  G.projs.push(Object.assign({ from: 'p', x: P.x + Math.cos(a) * 26, y: P.y + Math.sin(a) * 26, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: 9, dmg, slot, life: 0.8, pierce: 0, hit: new Set(), kind: 'arrow', color: '#ffffff', z: 26, t: 0 }, o));
+}
+function doAttack() {
+  const P = G.P, W = WEAPONS[P.weapon], st = W.combo[P.combo % W.combo.length], m = P.mods;
+  const haste = 1 + bv('h_haste') / 100 + (m.swift ? ({ sword: 0.3, bow: 0.35, spear: 0.3, fists: 0.25 })[P.weapon] : 0);
+  autoAim(st.range ? st.range * 1.7 : 720);
+  let dmg = st.dmg, range = st.range, arc = st.arc;
+  if (m.wide) { range *= 1.3; if (arc) arc = Math.min(TAU, arc * 1.3); dmg *= 1.15; }
+  if (m.heavy) dmg *= 1.35;
+  const hunt = P.huntT > 0 ? bv('r_dash') / 100 : 0; if (hunt) P.huntT = 0;
+  P.swingDir = -P.swingDir;
+  const o = { ang: P.aim, kb: st.kb || 90, bonus: hunt, final: st.final };
+  let hits = 0;
+  if (P.weapon === 'bow') {
+    const n = m.triple ? 3 : 1, sg = slotGod('attack');
+    for (let i = 0; i < n; i++) fireP(P.aim + (i - (n - 1) / 2) * 0.17, st.speed, dmg * (m.pierce ? 1.2 : 1) * (n > 1 ? 0.6 : 1), 'attack', { pierce: m.pierce ? 99 : 0, bonus: hunt, color: sg ? GODS[sg].color : '#e8ffd0' });
+    Sfx.play('shoot');
+  } else if (st.line) hits = thrust(P.aim, range, st.width, dmg, 'attack', o);
+  else hits = swing(P.aim, range, arc, dmg, 'attack', o);
+  if (st.final && hits && m.leech) healPlayer(2);
+  if (st.lunge) { P.px = Math.cos(P.aim) * st.lunge; P.py = Math.sin(P.aim) * st.lunge; }
+  P.atkCd = st.cd / haste; P.combo = (P.combo + 1) % W.combo.length; P.comboT = P.atkCd + 0.5; P.swingT = 1; P.slowT = 0.14;
+}
+function doSpecial() {
+  const P = G.P, sp = WEAPONS[P.weapon].special, big = P.mods.big;
+  autoAim(P.weapon === 'bow' || P.weapon === 'spear' ? 720 : 240);
+  const sg = slotGod('special'), col = sg ? GODS[sg].color : WEAPONS[P.weapon].color;
+  if (P.weapon === 'sword') {
+    const r = sp.radius * (big ? 1.4 : 1);
+    swing(P.aim, r, TAU, sp.dmg * (big ? 1.6 : 1), 'special', { kb: 260, final: true }); ringFx(P.x, P.y, r, col, 0.3);
+  } else if (P.weapon === 'bow') {
+    const n = sp.count + (big ? 4 : 0);
+    for (let i = 0; i < n; i++) fireP(P.aim + (i / (n - 1) - 0.5) * sp.spread * (big ? 1.25 : 1), 900, sp.dmg * (big ? 1.5 : 1), 'special', { color: col, life: 0.7 });
+    Sfx.play('shoot'); Sfx.play('heavy');
+  } else if (P.weapon === 'spear') {
+    fireP(P.aim, sp.speed, sp.dmg * (big ? 1.8 : 1), 'special', { pierce: 99, r: big ? 26 : 14, kind: 'spear', life: 1.1, color: col }); Sfx.play('heavy');
+  } else {
+    const a = P.aim; P.px = Math.cos(a) * sp.lunge; P.py = Math.sin(a) * sp.lunge; P.inv = Math.max(P.inv, 0.22);
+    after(0.12, () => { if (!G.P.dead) swing(a, sp.range * (big ? 1.5 : 1), sp.arc, sp.dmg * (big ? 1.5 : 1), 'special', { ang: a, kb: 380, final: true }); });
+  }
+  P.spcCd = sp.cd; P.swingT = 1; P.slowT = 0.16;
+}
+function startDash(dx, dy) {
+  const P = G.P; P.dashes--; P.dashT = DASH_TIME; P.dashDx = dx; P.dashDy = dy; P.inv = Math.max(P.inv, DASH_TIME + 0.09); P.dashHit = new Set();
+  P.px = P.py = 0; Sfx.play('dash');
+  const g = slotGod('dash'), v = slotVal('dash');
+  if (g === 'zeus') { let n = 0; for (const e of G.enemies) { if (n < 4 && !e.dead && e.state !== 'spawn' && dist(e, P) < 190 + e.r) { lightning(e, v); n++; } } ringFx(P.x, P.y, 190, GODS.zeus.color, 0.25); }
+  if (g === 'ares') G.zones.push({ from: 'p', kind: 'rift', x: P.x, y: P.y, r: 72, dur: 2.2, t: 0, tick: 0.25, acc: 0, dmg: v });
+  if (g === 'artemis') P.huntT = 1.5 + DASH_TIME;
+  burst(P.x, P.y, 8, g ? GODS[g].color : '#ff9a7a', { s1: 120, vz1: 100 });
+}
+function dashContact() {
+  const P = G.P, g = slotGod('dash'), v = slotVal('dash');
+  if (g !== 'poseidon' && g !== 'athena') return;
+  const a = Math.atan2(P.dashDy, P.dashDx);
+  for (const e of G.enemies) {
+    if (e.dead || P.dashHit.has(e)) continue;
+    if (hitCircles(e).some(c => dist(c, P) < P.r + c.r + 16)) { P.dashHit.add(e); hitEnemy(e, v, null, { ang: a, kb: g === 'poseidon' ? 620 : 140, color: GODS[g].color }); }
+  }
+  if (g === 'athena') deflect(p => dist(p, P) < 64);
+}
+function endDash() {
+  const P = G.P; P.dashRegen = 0;
+  if (slotGod('dash') === 'demeter') {
+    const v = slotVal('dash');
+    for (const e of G.enemies) if (!e.dead && dist(e, P) < 135 + e.r) hitEnemy(e, v, null, { chill: 3, color: GODS.demeter.color });
+    ringFx(P.x, P.y, 135, GODS.demeter.color, 0.35, true); burst(P.x, P.y, 14, '#dff6ff'); Sfx.play('frost');
+  }
+}
+function doCast() {
+  const P = G.P; P.cast--; const g = slotGod('cast'), v = slotVal('cast');
+  autoAim(680); const a = P.aim; Sfx.play('cast');
+  if (g === 'zeus') {
+    const e = nearestEnemy(P, 620); const tx = e ? e.x : P.x + Math.cos(a) * 280, ty = e ? e.y : P.y + Math.sin(a) * 280;
+    addTele({ from: 'p', type: 'circle', x: tx, y: ty, r: 135, delay: 0.3, color: GODS.zeus.color, onDone() {
+      for (const en of G.enemies) if (!en.dead && Math.hypot(en.x - tx, en.y - ty) < 135 + en.r) hitEnemy(en, v, null, { color: GODS.zeus.color, ang: Math.atan2(en.y - ty, en.x - tx), kb: 120 });
+      G.bolts.push({ x: tx, y: ty, t: 0, big: true }); ringFx(tx, ty, 135, GODS.zeus.color, 0.3, true); Sfx.play('thunder'); shake(8);
+    } });
+  } else if (g === 'poseidon') {
+    for (const e of G.enemies) if (!e.dead && dist(e, P) < 205 + e.r) hitEnemy(e, v, null, { kb: 760, ang: angTo(P, e), color: GODS.poseidon.color });
+    ringFx(P.x, P.y, 205, GODS.poseidon.color, 0.4, true); burst(P.x, P.y, 20, '#9fe4ff', { s1: 320 }); Sfx.play('wave'); shake(6);
+  } else if (g === 'ares') {
+    G.projs.push({ from: 'p', kind: 'rift', x: P.x + Math.cos(a) * 40, y: P.y + Math.sin(a) * 40, vx: Math.cos(a) * 175, vy: Math.sin(a) * 175, r: 60, dmg: v, life: 3.6, tick: 0.25, acc: 0, z: 0, t: 0, color: GODS.ares.color, hit: new Set(), pierce: 999 });
+  } else if (g === 'artemis') fireP(a, 640, v, null, { kind: 'seek', homing: 7, crit: 0.1, color: GODS.artemis.color, life: 2.6, r: 11 });
+  else if (g === 'athena') fireP(a, 1150, v, null, { kind: 'lance', pierce: 99, r: 24, deflect: true, color: GODS.athena.color, life: 0.85 });
+  else if (g === 'demeter') fireP(a, 560, v, null, { kind: 'frost', r: 14, color: GODS.demeter.color, life: 0.75, nova: true });
+  else fireP(a, 780, 45, null, { kind: 'blood', r: 12, color: '#ff3355', life: 1.2 });
+}
+function frostNova(x, y, v) {
+  for (const e of G.enemies) if (!e.dead && Math.hypot(e.x - x, e.y - y) < 145 + e.r) hitEnemy(e, v, null, { chill: 5, color: GODS.demeter.color, ang: Math.atan2(e.y - y, e.x - x) });
+  ringFx(x, y, 145, GODS.demeter.color, 0.4, true); burst(x, y, 18, '#dff6ff'); Sfx.play('frost');
+}
+
+function updatePlayer(dt) {
+  const P = G.P; if (P.dead) return;
+  P.inv -= dt; P.atkCd -= dt; P.spcCd -= dt; P.comboT -= dt; P.huntT -= dt; P.slowT -= dt; P.atkBuf -= dt; P.spcBuf -= dt; P.castBuf -= dt;
+  P.swingT = Math.max(0, P.swingT - dt * 5); P.animT += dt;
+  if (P.comboT <= 0) P.combo = 0;
+  if (P.dashes < P.dashMax && P.dashT <= 0) { P.dashRegen += dt; if (P.dashRegen >= 0.5) { P.dashRegen = 0; P.dashes++; } }
+  if (P.cast < P.castMax) { P.castRegen += dt * (1 + bv('h_cast') / 100); if (P.castRegen >= 3.2) { P.castRegen = 0; P.cast++; } }
+
+  const ox = P.x, oy = P.y;
+  const mv = Input.moveVec(); let wx = mv.x / ISO_A + mv.y / ISO_B, wy = mv.y / ISO_B - mv.x / ISO_A;
+  const wl = Math.hypot(wx, wy), mag = Math.min(1, Math.hypot(mv.x, mv.y));
+  if (wl > 0) { wx /= wl; wy /= wl; }
+  P.moving = mag > 0.1 && P.dashT <= 0;
+  if (mag > 0.1) P.moveAng = Math.atan2(wy, wx);
+  if (mouseAim()) { const w = screenToWorld(Input.mouse.x, Input.mouse.y); if (P.atkCd <= 0.08) P.aim = Math.atan2(w.y - P.y, w.x - P.x); }
+  else if (mag > 0.1 && P.atkCd <= -0.12) P.aim = P.moveAng;
+
+  if (Input.take('dash') && P.dashes > 0 && P.dashT <= 0) { const a = mag > 0.1 ? P.moveAng : P.aim; startDash(Math.cos(a), Math.sin(a)); }
+  if (P.dashT > 0) {
+    const sp = DASH_DIST / DASH_TIME; P.x += P.dashDx * sp * dt; P.y += P.dashDy * sp * dt; P.dashT -= dt;
+    P.trail.push({ x: P.x, y: P.y, t: 0 }); dashContact();
+    if (P.dashT <= 0) endDash();
+  } else {
+    const sp = PLAYER_SPEED * (1 + bv('h_speed') / 100) * (P.slowT > 0 ? 0.3 : 1);
+    P.x += wx * sp * mag * dt; P.y += wy * sp * mag * dt;
+  }
+  P.x += P.px * dt; P.y += P.py * dt; const f = Math.exp(-11 * dt); P.px *= f; P.py *= f;
+  collideRoom(P, false);
+  if (dt > 0) { const k = Math.min(1, dt * 12); P.vx = lerp(P.vx, P.dashT > 0 ? 0 : (P.x - ox) / dt, k); P.vy = lerp(P.vy, P.dashT > 0 ? 0 : (P.y - oy) / dt, k); }
+  for (let i = P.trail.length - 1; i >= 0; i--) { P.trail[i].t += dt; if (P.trail[i].t > 0.25) P.trail.splice(i, 1); }
+
+  const calm = !G.enemies.length;
+  if (Input.take('interact') && G.interact) { G.interact.fn(); return; }
+  if (Input.take('attack')) {
+    if (G.interact && calm) { Input.btn.attack = false; G.interact.fn(); return; }
+    P.atkBuf = 0.2;
+  }
+  const canAct = P.dashT <= 0;
+  if (canAct && (Input.btn.attack || Input.keys.KeyJ || P.atkBuf > 0) && P.atkCd <= 0) { doAttack(); P.atkBuf = 0; }
+  if (Input.take('special')) P.spcBuf = 0.4;
+  if (canAct && P.spcBuf > 0 && P.spcCd <= 0 && P.atkCd <= 0.2) { doSpecial(); P.spcBuf = 0; }
+  if (Input.take('cast')) { if (P.cast > 0) P.castBuf = 0.4; else Sfx.play('deny'); }
+  if (canAct && P.castBuf > 0 && P.cast > 0) { doCast(); P.castBuf = 0; }
+
+  // 熔岩
+  if (P.dashT <= 0) {
+    const room = G.room; let hot = room.lava.some(l => Math.hypot(P.x - l.x, P.y - l.y) < l.r - 6);
+    if (!hot) hot = G.zones.some(z => z.from === 'e' && Math.hypot(P.x - z.x, P.y - z.y) < z.r - 6);
+    if (hot) hurtPlayer(4 * G.run.dmgScale, null, true);
+  }
+  P.face = Math.cos(scrAng(P.aim)) >= 0 ? 1 : -1;
+}
+function hurtPlayer(dmg, src, quiet) {
+  const P = G.P; if (P.inv > 0 || P.dead || G.state !== 'play') return false;
+  if (!quiet && Math.random() < bv('h_dodge') / 100) { floatText(P.x, P.y, '閃避', '#ffb347'); P.inv = 0.3; return false; }
+  dmg = Math.max(1, Math.round(dmg * (1 - bv('t_guard') / 100)));
+  P.hp -= dmg; P.inv = 0.5; G.hurtFlash = 1; shake(11); hitstop(0.06); Sfx.play('hurt');
+  floatText(P.x, P.y, '-' + dmg, '#ff5a5a', true); burst(P.x, P.y, 10, '#ff4a4a');
+  if (src) { const a = angTo(src, P); P.px += Math.cos(a) * 240; P.py += Math.sin(a) * 240; }
+  const st = bv('z_static');
+  if (st) { let n = 0; for (const e of G.enemies) if (n < 4 && !e.dead && e.state !== 'spawn' && dist(e, P) < 280) { lightning(e, st); n++; } }
+  if (P.hp <= 0) {
+    if (P.defy > 0) {
+      P.defy--; P.hp = Math.round(P.maxHp * 0.5); P.inv = 2.2; G.slowT = 0.9; Sfx.play('defy'); banner('死亡抗拒', '你拒絕就此倒下', '#ff5a6e', 1.8);
+      ringFx(P.x, P.y, 260, '#ff5a6e', 0.5, true); burst(P.x, P.y, 30, '#ff5a6e', { s1: 360 });
+      for (const e of G.enemies) if (!e.boss && !e.dead) { const a = angTo(P, e); e.kx += Math.cos(a) * 600; e.ky += Math.sin(a) * 600; }
+      G.projs = G.projs.filter(p => p.from !== 'e');
+    } else playerDie();
+  }
+  return true;
+}
+function playerDie() {
+  const P = G.P; P.dead = true; P.hp = 0; G.slowT = 1.4; Sfx.play('death'); shake(16);
+  burst(P.x, P.y, 40, '#ff4a4a', { s1: 320, l1: 1.1 }); ringFx(P.x, P.y, 200, '#ff4a4a', 0.6);
+  after(0.9, () => fadeTo(() => endRun(false)));
+}
+
+/* ===== 對敵傷害 ===== */
+function hitEnemy(e, base, slot, o = {}) {
+  if (e.dead || e.state === 'spawn' || e.inv > 0) return false;
+  const P = G.P; let mult = 1 + (o.bonus || 0), flat = 0, crit = bv('r_mark') / 100 + (o.crit || 0), kb = o.kb || 0, chill = o.chill || 0;
+  const sb = slot ? P.slots[slot] : null, sv = sb ? boonVal(sb) : 0, god = sb ? sb.def.god : null;
+  if (god === 'poseidon') { mult += sv / 100; kb += 520; }
+  else if (god === 'athena') mult += sv / 100;
+  else if (god === 'artemis') { crit += sv / 100; if (slot === 'special') mult += 0.2; }
+  else if (god === 'demeter') { flat += sv; chill += slot === 'special' ? 2 : 1; }
+  mult += Math.min(10, P.blood) * bv('a_blood') / 100;
+  if (e.chill > 0) mult += bv('d_winter') / 100;
+  const back = SAVE.mirror.back || 0;
+  if (back && slot && !e.boss && Math.abs(angDiff(e.facing, angTo(e, P))) > 2.2) mult += 0.12 * back;
+  let dmg = (base + flat) * mult, isCrit = false;
+  if (crit > 0 && Math.random() < crit) { dmg *= 2.5 + bv('r_crit') / 100; isCrit = true; }
+  damageEnemy(e, dmg, { crit: isCrit, ang: o.ang !== undefined ? o.ang : angTo(P, e), kb, color: o.color || (god ? GODS[god].color : null), stagger: true, slam: kb > 300 });
+  if (e.dead) return true;
+  if (god === 'zeus') lightning(e, sv); else if (god === 'ares') applyDoom(e, sv);
+  if (chill) addChill(e, chill);
+  return true;
+}
+function damageEnemy(e, dmg, o = {}) {
+  if (e.dead || e.state === 'spawn' || e.inv > 0) return;
+  dmg = Math.max(1, Math.round(dmg));
+  if (e.armor > 0) {
+    e.armor -= dmg;
+    if (e.armor <= 0) { e.hp += e.armor; e.armor = 0; floatText(e.x, e.y, '破甲', '#ffd76a', true); burst(e.x, e.y, 16, '#ffd76a'); stagger(e, 0.9, true); Sfx.play('explode'); }
+  } else e.hp -= dmg;
+  e.flash = 0.12; e.hpShow = 3;
+  floatText(e.x, e.y, o.crit ? dmg + '!' : dmg, o.crit ? '#ffe066' : (o.color || '#ffffff'), o.crit);
+  Sfx.play(o.crit ? 'crit' : 'hit'); burst(e.x, e.y, o.crit ? 7 : 3, o.color || '#ffd9a0', { s1: 180 });
+  const heavy = e.boss || e.def.heavy || e.elite || e.armor > 0;
+  if (o.kb && !e.boss && !(e.armor > 0)) { const k = o.kb * (heavy ? 0.35 : 1); e.kx += Math.cos(o.ang) * k; e.ky += Math.sin(o.ang) * k; if (o.slam) e.slamT = 0.6; }
+  if (o.stagger && !heavy) stagger(e, 0.22);
+  if (e.hp <= 0) { if (e.onZero && e.onZero(e)) return; killEnemy(e); }
+}
+function killEnemy(e) {
+  if (e.dead) return; e.dead = true; cancelTeles(e);
+  const run = G.run; run.kills++; SAVE.stats.kills++; G.P.blood++;
+  const col = e.boss ? '#ffd76a' : '#9fffd8';
+  burst(e.x, e.y, e.boss ? 70 : 16, col, { s1: e.boss ? 480 : 240, l1: e.boss ? 1.4 : 0.7, g: e.boss ? 200 : 300 });
+  burst(e.x, e.y, 6, '#1a1a22', { glow: false, z1: 8 }); ringFx(e.x, e.y, e.r * 3, col, 0.3);
+  Sfx.play('kill');
+  const gold = Math.round((e.def.gold || 2) * (e.elite ? 3 : 1) * (1 + bv('p_wealth') / 100)); run.gold += gold;
+  if (e.elite || e.boss) { const d = e.boss ? 0 : 3; if (d) { run.dark += d; notice('+' + d + ' 暗晶', '#c08bff'); } }
+  if (e.boss) {
+    G.slowT = 1.6; shake(22); Sfx.play('explode'); hitstop(0.2);
+    for (const o of G.enemies) if (o !== e && !o.dead) { o.dead = true; burst(o.x, o.y, 10, '#9fffd8'); }
+    G.projs = G.projs.filter(p => p.from !== 'e'); G.teles = G.teles.filter(t => t.from === 'p'); G.zones = G.zones.filter(z => z.from === 'p');
+  }
+}
+function lightning(e, dmg) {
+  const chain = bv('z_chain'), seen = new Set(); let cur = e, prev = null, d = dmg;
+  for (let i = 0; i <= chain && cur; i++) {
+    seen.add(cur); G.bolts.push({ x: cur.x, y: cur.y, t: 0, fx: prev ? prev.x : null, fy: prev ? prev.y : null });
+    damageEnemy(cur, d, { color: GODS.zeus.color }); prev = cur; d *= 0.75; cur = nearestEnemy(prev, 300, seen);
+  }
+  Sfx.play('thunder');
+}
+function applyDoom(e, dmg) { dmg *= 1 + bv('a_doom') / 100; if (!e.doom) e.doom = { t: 1, dmg }; else e.doom.dmg = Math.max(e.doom.dmg, dmg); }
+function addChill(e, n) {
+  e.chill = Math.min(10, e.chill + n); e.chillT = 7;
+  const v = bv('d_shatter');
+  if (e.chill >= 10 && v) {
+    e.chill = 0; ringFx(e.x, e.y, 150, GODS.demeter.color, 0.4, true); burst(e.x, e.y, 20, '#dff6ff'); Sfx.play('frost');
+    for (const o of G.enemies.slice()) if (!o.dead && dist(o, e) < 150 + o.r) { if (o !== e) { o.chill = Math.min(9, o.chill + 3); o.chillT = 7; } damageEnemy(o, v, { color: GODS.demeter.color }); }
+    if (!e.dead) stagger(e, 1.2, true);
+  }
+}
+
+/* ===== 預警區／持續區／彈幕 ===== */
+function addTele(t) { t.t = 0; t.from = t.from || 'e'; G.teles.push(t); if (t.from === 'e' && !t.quiet) Sfx.play('tele'); return t; }
+function cancelTeles(e) { for (const t of G.teles) if (t.owner === e) t.cancel = true; }
+function playerInTele(t) {
+  const P = G.P, d = Math.hypot(P.x - t.x, P.y - t.y), pr = P.r * 0.6;
+  if (t.type === 'circle') return d < t.r + pr;
+  if (t.type === 'ring') return d < t.r + pr && d > t.r0 - pr;
+  if (t.type === 'cone') return d < t.r + pr && (d < 26 || Math.abs(angDiff(t.ang, Math.atan2(P.y - t.y, P.x - t.x))) < t.half);
+  if (t.type === 'line') return inLine(t.x, t.y, t.ang, t.len, t.w, { x: P.x, y: P.y, r: pr });
+  return false;
+}
+function updateTeles(dt) {
+  for (const t of G.teles) {
+    t.t += dt;
+    if (t.track && t.owner && t.t < t.delay * t.track) t.ang = angTo(t.owner, G.P);
+    if (t.t >= t.delay && !t.done) {
+      t.done = true; if (t.cancel || (t.owner && t.owner.dead)) continue;
+      if (t.from === 'e' && t.dmg && !t.visual) {
+        if (playerInTele(t)) hurtPlayer(t.dmg, t.type === 'line' ? t.owner : t);
+        if (t.type === 'circle' || t.type === 'ring') { ringFx(t.x, t.y, t.r, t.color || '#ff5a4a', 0.3, true); if (t.boom) { Sfx.play('explode'); burst(t.x, t.y, 14, t.color || '#ff8a4a', { s1: 300 }); shake(5); } }
+        if (t.beam) { G.slashes.push({ x: t.x, y: t.y, ang: t.ang, range: t.len, line: true, width: t.w, t: 0, dur: 0.3, color: t.color || '#c9a0ff', beam: true }); Sfx.play('beam'); }
+      }
+      if (t.onDone) t.onDone(t);
+    }
+  }
+  G.teles = G.teles.filter(t => !t.done && !t.cancel);
+}
+function updateZones(dt) {
+  for (const z of G.zones) {
+    z.t += dt; z.acc += dt;
+    if (z.from === 'p' && z.acc >= z.tick) { z.acc = 0; for (const e of G.enemies) if (!e.dead && Math.hypot(e.x - z.x, e.y - z.y) < z.r + e.r) hitEnemy(e, z.dmg, null, { color: GODS.ares.color, ang: rand(TAU) }); }
+  }
+  G.zones = G.zones.filter(z => z.t < z.dur);
+}
+function shoot(e, a, speed, dmg, o = {}) {
+  G.projs.push(Object.assign({ from: 'e', x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: 9, dmg, life: 6, kind: 'orb', color: '#ff5a4a', z: 24, t: 0 }, o));
+}
+function updateProjs(dt) {
+  const room = G.room, P = G.P;
+  for (const p of G.projs) {
+    p.t += dt; p.life -= dt;
+    if (p.homing) { const e = nearestEnemy(p, 520, p.hit); if (e) { const sp = Math.hypot(p.vx, p.vy), a = Math.atan2(p.vy, p.vx), na = a + clamp(angDiff(a, angTo(p, e)), -p.homing * dt, p.homing * dt); p.vx = Math.cos(na) * sp; p.vy = Math.sin(na) * sp; } }
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    let wall = p.x < 0 || p.y < 0 || p.x > room.W || p.y > room.H;
+    if (!wall && p.kind !== 'rift') for (const s of room.pillars) if (Math.hypot(p.x - s.x, p.y - s.y) < s.r + p.r * 0.5) { wall = true; break; }
+    if (wall) { p.life = Math.min(p.life, 0); p.wall = true; }
+    if (p.from === 'p') {
+      if (p.kind === 'rift') {
+        p.acc += dt; if (p.acc >= p.tick) { p.acc = 0; for (const e of G.enemies) if (!e.dead && hitCircles(e).some(c => dist(c, p) < p.r + c.r)) hitEnemy(e, p.dmg, null, { color: p.color, ang: rand(TAU) }); }
+        continue;
+      }
+      if (p.deflect) deflect(q => dist(q, p) < 46);
+      for (const e of G.enemies) {
+        if (e.dead || e.state === 'spawn' || e.inv > 0 || p.hit.has(e)) continue;
+        if (!hitCircles(e).some(c => dist(c, p) < p.r + c.r)) continue;
+        p.hit.add(e);
+        if (p.nova) { p.life = 0; break; }
+        if (p.slot || p.kind !== 'orb') hitEnemy(e, p.dmg, p.slot, { ang: Math.atan2(p.vy, p.vx), crit: p.crit, kb: 70, bonus: p.bonus, color: p.color });
+        else damageEnemy(e, p.dmg, { color: p.color, ang: Math.atan2(p.vy, p.vx), kb: 80 });
+        if (p.pierce-- <= 0) { p.life = 0; break; }
+      }
+      if (p.life <= 0 && p.nova) frostNova(p.x, p.y, p.dmg);
+    } else if (!P.dead && dist(p, P) < p.r + P.r * 0.7) {
+      if (hurtPlayer(p.dmg, p)) p.life = 0;
+    }
+    if (p.life <= 0 && (p.wall || p.from === 'e' || p.kind !== 'arrow')) burst(p.x, p.y, 4, p.color, { s1: 120, z: p.z, l1: 0.35 });
+  }
+  G.projs = G.projs.filter(p => p.life > 0);
+  if (G.projs.length > 260) G.projs.splice(0, G.projs.length - 260);
+}
+
+/* ===== 碰撞 ===== */
+function collideRoom(o, fly) {
+  const room = G.room; let hit = false; const r = o.r;
+  if (o.x < r) { o.x = r; hit = true; } else if (o.x > room.W - r) { o.x = room.W - r; hit = true; }
+  if (o.y < r) { o.y = r; hit = true; } else if (o.y > room.H - r) { o.y = room.H - r; hit = true; }
+  if (!fly) for (const s of room.solids) {
+    const dx = o.x - s.x, dy = o.y - s.y, d = Math.hypot(dx, dy), m = s.r + r;
+    if (d < m) { if (d < 0.01) { o.x += m; } else { o.x = s.x + dx / d * m; o.y = s.y + dy / d * m; } hit = true; }
+  }
+  return hit;
+}
+function randSpot(minP = 250, mar = 80) {
+  const room = G.room, P = G.P;
+  for (let i = 0; i < 50; i++) {
+    const x = rand(mar, room.W - mar), y = rand(mar, room.H - mar);
+    if (P && Math.hypot(x - P.x, y - P.y) < minP) continue;
+    if (room.solids.some(s => Math.hypot(x - s.x, y - s.y) < s.r + 44)) continue;
+    return { x, y };
+  }
+  return { x: room.W / 2, y: room.H / 2 };
+}
+
+/* ===== 流程：開局／房間／獎勵 ===== */
+function startRun() {
+  Sfx.init(); const heat = Math.min(SAVE.heat || 0, SAVE.stats.wins);
+  G.run = { weapon: SAVE.weapon, biome: 0, roomNo: 0, depth: 0, gold: 40 * (SAVE.mirror.gold || 0), dark: 0, keys: 0, kills: 0, hammers: 0, heat, time: 0, hpScale: 1, dmgScale: 1 };
+  G.P = newPlayer(SAVE.weapon); SAVE.stats.runs++; saveGame();
+  G.state = 'play'; G.paused = false; UI.hide(); Input.clear();
+  G.fade.a = 1; G.fade.dir = -1;
+  enterRoom({ type: 'combat', reward: { type: 'boon', god: pick(MAIN_GODS) } });
+}
+function resetLists() { G.enemies = []; G.projs = []; G.teles = []; G.zones = []; G.parts = []; G.texts = []; G.slashes = []; G.bolts = []; G.lobs = []; G.rings = []; G.timers = []; G.interact = null; }
+function enterRoom(d) {
+  const run = G.run, P = G.P;
+  if (d.nextBiome) { run.biome++; run.roomNo = 0; }
+  run.roomNo++; run.depth++;
+  run.hpScale = [1, 1.9, 3.0][run.biome] * (1 + 0.04 * (run.roomNo - 1)) * (1 + 0.12 * run.heat);
+  run.dmgScale = [1, 1.5, 2.0][run.biome] * (1 + 0.1 * run.heat);
+  resetLists();
+  const room = G.room = buildRoom(d.type, d.reward, d.elite);
+  P.x = room.W - 120; P.y = room.H - 120; P.aim = P.moveAng = -2.356; P.px = P.py = 0; P.dashT = 0; P.blood = 0; P.trail = []; P.inv = 0.6;
+  G.cam.x = isoX(P.x, P.y); G.cam.y = isoY(P.x, P.y) - 60;
+  const b = BIOMES[run.biome];
+  Music.set(d.type === 'boss' ? 'boss' : b.music);
+  if (run.roomNo === 1) banner(b.name, b.sub, b.pal.trim);
+  else if (d.type === 'rest') notice('擺渡人的休憩所');
+  else if (d.elite) notice('菁英房間', '#ff8a5a');
+  if (d.type === 'rest') openDoors();
+  SAVE.stats.best = Math.max(SAVE.stats.best, run.depth);
+}
+function buildRoom(type, reward, elite) {
+  const run = G.run;
+  const room = { type, reward, elite: !!elite, biome: run.biome, pillars: [], solids: [], lava: [], doors: [], objs: [], torches: [], cleared: false, waves: [], waveIdx: 0, waveDelay: 1.0, pickup: null, cv: null };
+  if (type === 'boss') room.W = room.H = 1260; else if (type === 'rest') room.W = room.H = 760; else { room.W = randi(10, 13) * 90; room.H = randi(10, 13) * 90; }
+  const W = room.W, H = room.H, cx = W / 2, cy = H / 2, add = (x, y, r = 34) => room.pillars.push({ x, y, r });
+  if (type === 'combat') {
+    const lay = pick(['none', 'four', 'two', 'diag', 'ring', 'four']);
+    if (lay === 'four') { add(cx - W * 0.25, cy - H * 0.25); add(cx + W * 0.25, cy - H * 0.25); add(cx - W * 0.25, cy + H * 0.25); add(cx + W * 0.25, cy + H * 0.25); }
+    else if (lay === 'two') { add(cx - W * 0.22, cy + H * 0.02); add(cx + W * 0.22, cy - H * 0.02); }
+    else if (lay === 'diag') { add(cx - W * 0.2, cy - H * 0.2); add(cx + W * 0.2, cy + H * 0.2); add(cx + W * 0.26, cy - H * 0.26, 28); }
+    else if (lay === 'ring') { for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + 0.4; add(cx + Math.cos(a) * W * 0.3, cy + Math.sin(a) * H * 0.3, 28); } }
+    if (run.biome === 1) {
+      for (let i = 0, n = randi(2, 4), g = 0; i < n && g < 60; g++) {
+        const x = rand(150, W - 150), y = rand(150, H - 150), r = rand(58, 92);
+        if (Math.hypot(x - cx, y - cy) < r + 120 || Math.hypot(x - (W - 120), y - (H - 120)) < r + 200) continue;
+        if (x < r + 130 || y < r + 130) continue;
+        if (room.pillars.some(p => Math.hypot(x - p.x, y - p.y) < r + p.r + 30) || room.lava.some(l => Math.hypot(x - l.x, y - l.y) < r + l.r + 40)) continue;
+        room.lava.push({ x, y, r }); i++;
+      }
+    }
+    room.waves = makeWaves(elite);
+  } else if (type === 'boss') {
+    if (run.biome !== 1) { const k = 0.34; add(cx - W * k, cy - H * k, 38); add(cx + W * k, cy - H * k, 38); add(cx - W * k, cy + H * k, 38); add(cx + W * k, cy + H * k, 38); }
+    room.waves = [[{ kind: 'boss' }]]; room.waveDelay = 1.3;
+  } else {
+    room.cleared = true;
+    room.objs.push({ kind: 'merchant', x: W * 0.64, y: H * 0.3, r: 30, label: '與擺渡人交易', fn: () => UI.shop() });
+    room.objs.push({ kind: 'fountain', x: W * 0.3, y: H * 0.64, r: 38, label: '飲用泉水（回復 30% 生命）', fn: o => { o.used = true; healPlayer(G.P.maxHp * 0.3); Sfx.play('heal'); } });
+    room.shop = makeShop();
+  }
+  room.solids = room.pillars.concat(room.objs);
+  const slots = [{ wall: 'y', p: Math.round(W * 0.3) }, { wall: 'x', p: Math.round(H * 0.3) }, { wall: 'y', p: Math.round(W * 0.72) }];
+  room.doors = slots.map(s => ({ wall: s.wall, p: s.p, ix: s.wall === 'y' ? s.p : 46, iy: s.wall === 'y' ? 46 : s.p, open: false, reward: null, glow: 0 }));
+  room.torches = [{ wall: 'y', p: W * 0.51 }, { wall: 'y', p: W * 0.92 }, { wall: 'x', p: H * 0.55 }, { wall: 'x', p: H * 0.88 }, { wall: 'y', p: W * 0.08 }, { wall: 'x', p: H * 0.08 }];
+  buildRoomCanvas(room);
+  return room;
+}
+function makeWaves(elite) {
+  const run = G.run, b = run.biome, n = run.roomNo, pool = BIOME_POOL[b], waves = [];
+  const nW = n <= 1 ? 2 : (n >= 4 ? 3 : randi(2, 3));
+  for (let w = 0; w < nW; w++) {
+    let budget = [3.3, 6, 8.2][b] + n * 0.75 + w * 0.5 + run.heat * 0.4; const list = [];
+    for (let g = 0; budget > 0.5 && list.length < 9 && g < 60; g++) {
+      const k = pick(pool), c = ENEMIES[k].cost; if (c > budget + 0.4) continue;
+      if (b === 0 && n < 3 && k === 'brute') continue;
+      if (k === 'crystal' && list.filter(x => x.kind === 'crystal').length >= 2) continue;
+      list.push({ kind: k }); budget -= c;
+    }
+    waves.push(list);
+  }
+  if (elite) waves[waves.length - 1].unshift({ kind: pick(pool.filter(k => k !== 'skull' && k !== 'crystal')), elite: true });
+  return waves;
+}
+function spawnWave(list) {
+  for (const it of list) {
+    if (it.kind === 'boss') { spawnBoss(); continue; }
+    const s = randSpot(); spawnEnemy(it.kind, s.x, s.y, { elite: it.elite });
+  }
+  Sfx.play('spawn');
+}
+function clearRoom() {
+  const room = G.room, P = G.P, run = G.run; room.cleared = true; Sfx.play('clear');
+  G.projs = G.projs.filter(p => p.from !== 'e');
+  const rg = 2 * (SAVE.mirror.regen || 0); if (rg && P.hp < P.maxHp) healPlayer(rg);
+  const hg = bv('h_gold'); if (hg) { run.gold += Math.round(hg); notice('+' + Math.round(hg) + ' 冥幣', '#ffd76a'); }
+  P.blood = 0;
+  if (room.type === 'boss' && run.biome === 2) { after(2.4, () => fadeTo(() => endRun(true))); return; }
+  const s = room.solids.some(q => Math.hypot(room.W / 2 - q.x, room.H / 2 - q.y) < q.r + 50) ? randSpot(0) : { x: room.W / 2, y: room.H / 2 };
+  room.pickup = { x: s.x, y: s.y, reward: room.type === 'boss' ? { type: 'bossloot' } : room.reward, t: 0 };
+  ringFx(s.x, s.y, 90, rewardColor(room.pickup.reward), 0.6);
+}
+function weightedReward(exclude) {
+  const run = G.run, tbl = [['boon', 46], ['pom', Object.keys(G.P.boons).length ? 12 : 0], ['gold', 13], ['dark', 12], ['heart', 8], ['key', 4], ['hammer', run.hammers < 2 && run.depth >= 2 ? 7 : 0]];
+  for (let g = 0; g < 30; g++) {
+    let tot = 0; for (const t of tbl) tot += t[1]; let r = rand(tot), type = 'boon';
+    for (const t of tbl) { r -= t[1]; if (r < 0) { type = t[0]; break; } }
+    const rw = { type }; if (type === 'boon') rw.god = Math.random() < 0.13 ? 'hermes' : pick(MAIN_GODS);
+    const key = type + (rw.god || ''); if (exclude.has(key)) continue; exclude.add(key); return rw;
+  }
+  return { type: 'gold' };
+}
+function openDoors() {
+  const run = G.run, room = G.room, n = run.roomNo + 1; let opts;
+  if (room.type === 'boss') opts = [{ type: 'combat', reward: { type: 'boon', god: pick(MAIN_GODS) }, nextBiome: true }];
+  else if (n === ROOMS_PER_BIOME - 1) opts = [{ type: 'rest', reward: { type: 'shop' } }];
+  else if (n === ROOMS_PER_BIOME) opts = [{ type: 'boss', reward: { type: 'boss' } }];
+  else {
+    const ex = new Set(), k = Math.random() < 0.3 ? 3 : 2; opts = [];
+    for (let i = 0; i < k; i++) opts.push({ type: 'combat', reward: weightedReward(ex) });
+    if (n >= 3 && Math.random() < 0.5) { const o = pick(opts); if (o.reward.type !== 'hammer') { o.elite = true; o.reward.elite = true; } }
+  }
+  const order = opts.length === 1 ? [0] : shuffle([0, 1, 2]).slice(0, opts.length).sort();
+  opts.forEach((o, i) => { const d = room.doors[order[i]]; Object.assign(d, o, { open: true }); });
+  Sfx.play('door');
+}
+function takePickup() {
+  const room = G.room, r = room.pickup.reward; room.pickup = null; Sfx.play('boon');
+  giveReward(r, () => { if (!G.room.doors.some(d => d.open)) openDoors(); });
+}
+function giveReward(r, done) {
+  const run = G.run, P = G.P, wealth = 1 + bv('p_wealth') / 100, em = r.elite ? 1.8 : 1;
+  const gold = () => { const n = Math.round(rand(70, 100) * (1 + 0.25 * run.biome) * em * wealth); run.gold += n; notice('+' + n + ' 冥幣', '#ffd76a'); Sfx.play('coin'); };
+  switch (r.type) {
+    case 'boon': { const opts = rollBoons(r.god, r.elite); if (opts.length) { UI.boonChoice(r.god, opts, done); return; } gold(); break; }
+    case 'pom': { const opts = rollPoms(); if (opts.length) { UI.pomChoice(opts, done); return; } gold(); break; }
+    case 'hammer': { const opts = rollHammers(); if (opts.length) { UI.hammerChoice(opts, done); return; } gold(); break; }
+    case 'gold': gold(); break;
+    case 'dark': { const n = Math.round(rand(12, 18) * (1 + 0.3 * run.biome) * (1 + 0.15 * run.heat) * em * wealth); run.dark += n; notice('+' + n + ' 暗晶', '#c08bff'); Sfx.play('dark'); break; }
+    case 'heart': P.maxHp += 25; healPlayer(25); notice('生命上限 +25', '#ff5a6e'); Sfx.play('heal'); break;
+    case 'key': { const n = r.elite ? 2 : 1; run.keys += n; notice('+' + n + ' 冥鑰', '#9fd8ff'); Sfx.play('coin'); break; }
+    case 'bossloot': { const n = Math.round(40 * (run.biome + 1) * (1 + 0.15 * run.heat) * wealth); run.dark += n; run.keys += 1; healPlayer(P.maxHp * 0.4); notice('+' + n + ' 暗晶　+1 冥鑰', '#c08bff'); Sfx.play('heal'); break; }
+  }
+  done();
+}
+function makeShop() {
+  const run = G.run, m = 1 + 0.25 * run.biome, items = [];
+  items.push({ id: 'food', name: '亡者的石榴酒', desc: '回復 40% 生命。', icon: 'heal', color: '#7dff9a', price: Math.round(45 * m) });
+  const pool = [
+    { id: 'boon', name: '神祇的私語', desc: '隨機一位神祇的祝福。', icon: 'boonq', color: '#ffe066', price: Math.round(95 * m) },
+    { id: 'pom', name: '強化石榴', desc: '提升一個現有祝福的等級。', icon: 'pom', color: '#ff7aa8', price: Math.round(80 * m) },
+    { id: 'heart', name: '生命之心', desc: '生命上限 +25。', icon: 'heart', color: '#ff5a6e', price: Math.round(110 * m) },
+    { id: 'defy', name: '冥河之誓', desc: '獲得 1 次死亡抗拒。', icon: 'skull', color: '#ff8a5a', price: Math.round(150 * m) }
+  ];
+  if (run.hammers < 2) pool.push({ id: 'hammer', name: '匠神之鎚', desc: '強化你的武器。', icon: 'hammer', color: '#ffb347', price: Math.round(160 * m) });
+  return items.concat(shuffle(pool).slice(0, 3));
+}
+function buyItem(it, done) {
+  const run = G.run, P = G.P; if (it.sold || run.gold < it.price) { Sfx.play('deny'); return false; }
+  if (it.id === 'pom' && !rollPoms().length) { Sfx.play('deny'); notice('尚無可強化的祝福'); return false; }
+  run.gold -= it.price; it.sold = true; Sfx.play('coin');
+  switch (it.id) {
+    case 'food': healPlayer(P.maxHp * 0.4); Sfx.play('heal'); break;
+    case 'heart': P.maxHp += 25; healPlayer(25); break;
+    case 'defy': P.defy++; notice('死亡抗拒 +1', '#ff8a5a'); break;
+    case 'boon': giveReward({ type: 'boon', god: pick(MAIN_GODS.concat('hermes')) }, done); return true;
+    case 'pom': giveReward({ type: 'pom' }, done); return true;
+    case 'hammer': giveReward({ type: 'hammer' }, done); return true;
+  }
+  done(); return true;
+}
+function useDoor(d) {
+  if (G.fade.dir === 1) return; Sfx.play('door'); G.P.inv = 2;
+  fadeTo(() => enterRoom(d));
+}
+function endRun(win) {
+  const run = G.run; const bonus = win ? 100 : 0;
+  run.dark += bonus; SAVE.dark += run.dark; SAVE.keys += run.keys;
+  if (win) { SAVE.stats.wins++; SAVE.heat = Math.min(SAVE.stats.wins, Math.max(SAVE.heat, run.heat)); Sfx.play('win'); }
+  saveGame(); G.state = 'menu'; Music.set('hub'); resetLists();
+  UI.end(win, run);
+}
+function findInteract() {
+  const P = G.P, room = G.room; let best = null, bd = 1e9;
+  const test = (x, y, r, label, fn) => { const d = Math.hypot(P.x - x, P.y - y); if (d < r && d < bd) { bd = d; best = { x, y, label, fn }; } };
+  if (room.pickup) test(room.pickup.x, room.pickup.y, 78, '領取　' + rewardName(room.pickup.reward), takePickup);
+  for (const d of room.doors) if (d.open) test(d.ix, d.iy, 92, d.nextBiome ? '前往下一層' : '進入　' + rewardName(d.reward), () => useDoor(d));
+  for (const o of room.objs) if (!o.used) test(o.x, o.y, o.r + 62, o.label, () => o.fn(o));
+  G.interact = best;
+}
+function updateRoom(dt) {
+  const room = G.room;
+  if (!room.cleared) {
+    if (!G.enemies.length) {
+      room.waveDelay -= dt;
+      if (room.waveDelay <= 0) { if (room.waveIdx < room.waves.length) { spawnWave(room.waves[room.waveIdx++]); room.waveDelay = 0.7; } else clearRoom(); }
+    }
+  }
+  if (room.pickup) room.pickup.t += dt;
+  for (const d of room.doors) d.glow = lerp(d.glow, d.open ? 1 : 0, Math.min(1, dt * 4));
+  if (room.cleared && !G.P.dead) findInteract(); else G.interact = null;
+}
+
+/* ===== 主更新 ===== */
+function update(rawDt) {
+  G.t += rawDt;
+  const f = G.fade;
+  if (f.dir) { f.a += f.dir * rawDt * 3.2; if (f.a >= 1) { f.a = 1; f.dir = -1; const fn = f.fn; f.fn = null; if (fn) fn(); } else if (f.a <= 0) { f.a = 0; f.dir = 0; } }
+  if (G.banner) { G.banner.t += rawDt; if (G.banner.t > G.banner.dur) G.banner = null; }
+  for (const n of G.notices) n.t += rawDt; G.notices = G.notices.filter(n => n.t < 2.6);
+  G.hurtFlash = Math.max(0, G.hurtFlash - rawDt * 2.5);
+  G.shakeAmt = Math.max(0, G.shakeAmt - rawDt * 40);
+  G.shakeX = rand(-1, 1) * G.shakeAmt; G.shakeY = rand(-1, 1) * G.shakeAmt;
+  if (G.state !== 'play' || G.paused) { G.dt = 0; return; }
+  if (Input.take('pause') && !G.P.dead && G.fade.dir !== 1) { UI.pause(); return; }
+  if (G.hitstopT > 0) { G.hitstopT -= rawDt; G.dt = 0; return; }
+  let dt = rawDt; if (G.slowT > 0) { G.slowT -= rawDt; dt *= 0.3; }
+  G.dt = dt; G.run.time += dt;
+  for (const t of G.timers) { t.t -= dt; if (t.t <= 0) { t.done = true; t.fn(); } }
+  G.timers = G.timers.filter(t => !t.done);
+  updatePlayer(dt);
+  if (G.state !== 'play') return;
+  updateEnemies(dt); updateProjs(dt); updateTeles(dt); updateZones(dt);
+  G.enemies = G.enemies.filter(e => !e.dead);
+  updateRoom(dt);
+  // 特效
+  for (const p of G.parts) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vz -= p.g * dt; if (p.z < 0) { p.z = 0; p.vz *= -0.4; p.vx *= 0.6; p.vy *= 0.6; } }
+  G.parts = G.parts.filter(p => p.t < p.life);
+  for (const t of G.texts) { t.t += dt; t.z += 70 * dt; t.x += t.vx * dt; } G.texts = G.texts.filter(t => t.t < 0.8);
+  for (const s of G.slashes) s.t += dt; G.slashes = G.slashes.filter(s => s.t < s.dur);
+  for (const b of G.bolts) b.t += dt; G.bolts = G.bolts.filter(b => b.t < 0.22);
+  for (const l of G.lobs) l.t += dt; G.lobs = G.lobs.filter(l => l.t < l.dur);
+  for (const r of G.rings) r.t += dt; G.rings = G.rings.filter(r => r.t < r.dur);
+  // 鏡頭
+  const P = G.P, la = mouseAim() ? 0 : 40;
+  const tx = isoX(P.x + Math.cos(P.moveAng) * la, P.y + Math.sin(P.moveAng) * la), ty = isoY(P.x, P.y) - 40 + (G.vh > G.vw ? G.vh * 0.07 / G.Z : 0);
+  const k = 1 - Math.exp(-7 * rawDt); G.cam.x = lerp(G.cam.x, tx, k); G.cam.y = lerp(G.cam.y, ty, k);
+}

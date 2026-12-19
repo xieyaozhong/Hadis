@@ -1,0 +1,13 @@
+{
+  "name": "HADIS 冥途",
+  "short_name": "HADIS",
+  "description": "等角視角動作 Roguelike：自冥府最深處殺出一條生路。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#07040c",
+  "theme_color": "#07040c",
+  "lang": "zh-Hant",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
