@@ -139,7 +139,7 @@ const BOSS_AI = {
     const m = b.dmgMul; yield 1.3; let sum = 0;
     for (;;) {
       const P = G.P, ph = b.hp < b.maxHp * 0.5 ? 1 : 0;
-      if (sum < 2 && b.hp < b.maxHp * (sum ? 0.35 : 0.7)) { sum++; b.mode = 'still'; b.anim = 'roar'; Sfx.play('roar'); summon(sum > 1 ? 'hound' : 'sluagh', b, 3 + ph); yield 1; }
+      if (sum < 2 && b.hp < b.maxHp * (sum ? 0.35 : 0.7)) { sum++; b.mode = 'still'; b.anim = 'roar'; Sfx.play('roar'); summon(sum > 1 ? 'hound' : 'sluagh', b, 3 + ph); if (sum === 2) Story.bark('dullahan', SCRIPT.boss.dullahan.mid, 'a'); yield 1; }
       b.mode = 'chase'; b.anim = null; yield rand(0.5, 1.0) * (ph ? 0.7 : 1);
       const r = Math.random(), d = dist(b, P);
       if (d < 190 && r < 0.55) {
@@ -166,7 +166,7 @@ const BOSS_AI = {
     const m = b.dmgMul, room = G.room; yield 1.5; let sum = 0;
     for (;;) {
       const ph = b.hp < b.maxHp * 0.5 ? 1 : 0;
-      if (sum < 1 && ph) { sum++; b.mode = 'still'; b.anim = 'roar'; Sfx.play('roar'); shake(10); summon('hound', b, 4, 200); yield 1.2; }
+      if (sum < 1 && ph) { sum++; b.mode = 'still'; b.anim = 'roar'; Sfx.play('roar'); shake(10); summon('hound', b, 4, 200); Story.bark('crom', SCRIPT.boss.crom.mid, 'a'); yield 1.2; }
       b.mode = 'serpent'; b.anim = null; b.sspeed = b.speed * (ph ? 1.4 : 1.1); yield rand(1.6, 2.6) * (ph ? 0.7 : 1);
       const r = Math.random();
       if (r < 0.36) {
@@ -195,7 +195,7 @@ const BOSS_AI = {
     const m = b.dmgMul, room = G.room; yield 1.7; let sum = 0;
     for (;;) {
       const ph = b.phase, P = G.P;
-      if (!ph && sum < 1 && b.hp < b.maxHp * 0.55) { sum++; b.mode = 'still'; b.anim = 'roar'; Sfx.play('roar'); summon('sluagh', b, 2); summon('banshee', b, 1, 260); yield 1; }
+      if (!ph && sum < 1 && b.hp < b.maxHp * 0.55) { sum++; b.mode = 'still'; b.anim = 'roar'; Sfx.play('roar'); summon('sluagh', b, 2); summon('banshee', b, 1, 260); Story.bark('balor', SCRIPT.boss.balor.mid, 'a'); yield 1; }
       b.mode = 'chase'; b.anim = null; yield rand(0.35, 0.75) * (ph ? 0.6 : 1);
       const opts = ph ? ['thrust', 'spin', 'orbs', 'vanish', 'beams', 'rain'] : ['thrust', 'spin', 'orbs', 'vanish'];
       let a = pick(opts); if (a === b.last) a = pick(opts); if (a === 'spin' && dist(b, P) > 280) a = 'thrust'; b.last = a;
@@ -242,7 +242,7 @@ function balorPhase2(b) {
   cancelTeles(b); G.projs = G.projs.filter(p => p.from !== 'e');
   for (const o of G.enemies) if (o !== b && !o.dead) { o.dead = true; burst(o.x, o.y, 10, '#ff7a3a'); }
   b.script = BOSS_AI.balor(b); b.wait = 0.8; b.speed *= 1.15;
-  banner('邪眼睜開', '巴羅爾．第二階段', '#ff5a1a', 2.6); Sfx.play('roar'); shake(18); G.slowT = 0.8;
+  banner('邪眼睜開', '巴羅爾．第二階段', '#ff5a1a', 2.6); Story.bark('balor', SCRIPT.boss.balor.phase, 'o'); Sfx.play('roar'); shake(18); G.slowT = 0.8;
   ringFx(b.x, b.y, 420, '#ff7a3a', 0.7, true); burst(b.x, b.y, 50, '#ff7a3a', { s1: 460, l1: 1.1 });
   return true;
 }

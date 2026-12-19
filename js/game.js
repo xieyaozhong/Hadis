@@ -299,7 +299,7 @@ function hurtPlayer(dmg, src, quiet) {
       for (const e of G.enemies) if (!e.boss && !e.dead) { const a = angTo(P, e); e.kx += Math.cos(a) * 600; e.ky += Math.sin(a) * 600; }
       G.projs = G.projs.filter(p => p.from !== 'e');
     } else playerDie();
-  }
+  } else if (P.hp / P.maxHp < 0.3) Story.lowHp();
   return true;
 }
 function playerDie() {
@@ -354,7 +354,7 @@ function killEnemy(e) {
   const gold = Math.round((e.def.gold || 2) * (e.elite ? 3 : 1) * (1 + bv('ma_wealth') / 100)); run.gold += gold;
   if (e.elite || e.boss) { const d = e.boss ? 0 : 3; if (d) { run.dark += d; notice('+' + d + ' 歐甘石', '#c08bff'); } }
   if (e.boss) {
-    G.slowT = 1.6; shake(22); Sfx.play('explode'); hitstop(0.2);
+    Story.bossKill(e.kind); G.slowT = 1.6; shake(22); Sfx.play('explode'); hitstop(0.2);
     for (const o of G.enemies) if (o !== e && !o.dead) { o.dead = true; burst(o.x, o.y, 10, '#9fffd8'); }
     G.projs = G.projs.filter(p => p.from !== 'e'); G.teles = G.teles.filter(t => t.from === 'p'); G.zones = G.zones.filter(z => z.from === 'p');
   }
@@ -555,7 +555,7 @@ function makeWaves(elite) {
 }
 function spawnWave(list) {
   for (const it of list) {
-    if (it.kind === 'boss') { spawnBoss(); continue; }
+    if (it.kind === 'boss') { Story.bossIntro(() => spawnBoss()); continue; }
     const s = randSpot(); spawnEnemy(it.kind, s.x, s.y, { elite: it.elite });
   }
   Sfx.play('spawn');
@@ -566,7 +566,11 @@ function clearRoom() {
   const rg = 2 * (SAVE.mirror.regen || 0); if (rg && P.hp < P.maxHp) healPlayer(rg);
   const hg = bv('ep_gold'); if (hg) { run.gold += Math.round(hg); notice('+' + Math.round(hg) + ' 環幣', '#ffd76a'); }
   P.blood = 0;
-  if (room.type === 'boss' && run.biome === 2) { after(2.4, () => fadeTo(() => endRun(true))); return; }
+  if (room.type === 'boss' && run.biome === 2) {
+    const w = SAVE.stats.wins, tr = w >= 2 && !Story.seen('trueEnd');
+    const lines = w === 0 ? SCRIPT.ending : tr ? SCRIPT.trueEnding : [['narr', 'n', '巨人再一次倒下。霧散開了一瞬——人間的風吹了進來。']];
+    after(2.4, () => Story.play(lines, () => { if (tr) Story.mark('trueEnd'); fadeTo(() => endRun(true)); })); return;
+  }
   const s = room.solids.some(q => Math.hypot(room.W / 2 - q.x, room.H / 2 - q.y) < q.r + 50) ? randSpot(0) : { x: room.W / 2, y: room.H / 2 };
   room.pickup = { x: s.x, y: s.y, reward: room.type === 'boss' ? { type: 'bossloot' } : room.reward, t: 0 };
   ringFx(s.x, s.y, 90, rewardColor(room.pickup.reward), 0.6);
@@ -647,6 +651,8 @@ function useDoor(d) {
 function endRun(win) {
   const run = G.run; const bonus = win ? 100 : 0;
   run.dark += bonus; SAVE.dark += run.dark; SAVE.keys += run.keys;
+  if (!win) Story.st().deaths++;
+  Story.hideBark(); Voice.stop();
   if (win) { SAVE.stats.wins++; SAVE.heat = Math.min(SAVE.stats.wins, Math.max(SAVE.heat, run.heat)); Sfx.play('win'); }
   saveGame(); G.state = 'menu'; Music.set('hub'); resetLists();
   UI.end(win, run);

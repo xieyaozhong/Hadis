@@ -1,0 +1,213 @@
+'use strict';
+/* ===== HADIS 彼世歸途 — 劇情、對話演出與配音 ===== */
+
+/* 角色表。v：配音參數（p 音高、r 語速、g 偏好的嗓音性別）；bf／bw：無語音時的擬聲音高與波形 */
+const CAST = {
+  narr: { name: '', color: '#cfe6d8', v: { p: 1.0, r: 0.95, g: 'f' }, bf: 0 },
+  cael: { name: '凱爾', title: '歸途的戰士', color: '#f2c14a', v: { p: 1.1, r: 1.05, g: 'm' }, bf: 230, bw: 'triangle', bio: '倒在戰場上的年輕戰士。名字還沒被無頭騎士喊出口，所以還算半個活人。', line: '我要回去。我的族人還在打仗。' },
+  dagda: { name: '達格達', title: '善神．大釜之主', color: '#ffb066', v: { p: 0.55, r: 0.92, g: 'm' }, bf: 110, bw: 'square', bio: '達努神族的父神。守著一口永不見底的大釜，誰來都先盛一碗粥。', line: '倒下了，就再回我這口大釜來。粥管夠。' },
+  taranis: { name: '塔拉尼斯', title: '雷輪之主', color: '#ffe066', v: { p: 0.45, r: 0.86, g: 'm' }, bf: 95, bw: 'sawtooth', bio: '高盧的雷神。他的輪子滾過天空時，佛摩爾人的船不敢靠岸。', line: '抬頭挺胸。我的雷不借給駝背的人。' },
+  manannan: { name: '馬南南', title: '海之子', color: '#4fc3f7', v: { p: 0.8, r: 0.88, g: 'm' }, bf: 150, bw: 'sine', bio: '海與霧的主人。每一條通往彼世的路，都得先過他的海。', line: '浪來了，孩子。站穩。' },
+  morrigan: { name: '茉莉甘', title: '戰鴉女王', color: '#ff5a5a', v: { p: 0.85, r: 0.92, g: 'f' }, bf: 260, bw: 'sawtooth', bio: '戰爭與命運的女神。她在渡口洗誰的血衣，誰就要死——除了這一次。', line: '別讓我白洗那件衣服。' },
+  lugh: { name: '魯格', title: '長臂的光之神', color: '#ffb347', v: { p: 1.25, r: 1.08, g: 'm' }, bf: 300, bw: 'triangle', bio: '百藝皆通的光之神，巴羅爾的外孫。曾用一顆石頭打穿過那隻邪眼。', line: '塔頂那個老頭是我外公。家醜。' },
+  brigid: { name: '布麗姬', title: '聖焰女神', color: '#f7e3a6', v: { p: 1.2, r: 0.98, g: 'f' }, bf: 340, bw: 'sine', bio: '鍛冶、醫療與詩歌的女神。她的火不只會燒，也會守護。', line: '你身上很冷。過來，靠近火一點。' },
+  cailleach: { name: '凱莉亞赫', title: '寒冬老嫗', color: '#b8ecff', v: { p: 0.6, r: 0.85, g: 'f' }, bf: 170, bw: 'square', bio: '藍面獨眼的冬之老嫗。山是她堆的，湖是她忘了蓋井蓋淹出來的。', line: '我把山堆起來的時候，你們的祖先還沒學會生火！' },
+  epona: { name: '艾波娜', title: '馬之女神', color: '#9be86b', v: { p: 1.5, r: 1.2, g: 'f' }, bf: 420, bw: 'triangle', bio: '馬匹與旅人的守護女神。受不了任何用走的人。', line: '嘿！你跑得太慢了！' },
+  puca: { name: '普卡', title: '變形的妖精商人', color: '#ffd76a', v: { p: 1.7, r: 1.3, g: 'm' }, bf: 520, bw: 'square', bio: '有時候是馬，有時候是山羊，今天是做生意的。不二價。', line: '環幣拿來，東西拿去，不二價！' },
+  dullahan: { name: '杜拉漢', title: '無頭的報死騎士', color: '#b8ff7a', v: { p: 0.3, r: 0.75, g: 'm' }, bf: 80, bw: 'sawtooth', bio: '把自己的頭提在手上的黑騎士。他喊出誰的名字，誰就得死。', line: '還差一個音節。讓我把它說完，你就可以休息了。' },
+  crom: { name: '克羅姆．克魯赫', title: '俯伏之原的血偶像', color: '#ff8a2a', v: { p: 0.1, r: 0.62, g: 'm' }, bf: 60, bw: 'sawtooth', bio: '曾經接受頭生子獻祭的黃金偶像。在人間被推倒了，在彼世還倒著活。', line: '頭生子……把頭生子……獻上來……' },
+  balor: { name: '巴羅爾', title: '佛摩爾的邪眼之王', color: '#ff5a1a', v: { p: 0.2, r: 0.7, g: 'm' }, bf: 70, bw: 'square', bio: '獨眼一睜，大地成灰。眼瞼重得要四個人才抬得動。', line: '看著我的眼睛。' }
+};
+const CODEX_ORDER = ['cael', 'dagda', 'taranis', 'manannan', 'morrigan', 'lugh', 'brigid', 'cailleach', 'epona', 'puca', 'dullahan', 'crom', 'balor'];
+
+/* 劇本：每句為 [角色, 表情, 台詞] */
+const SCRIPT = {
+  intro: [
+    ['narr', 'n', '戰鼓停了。'],
+    ['narr', 'n', '你記得矛尖穿過盾牌的聲音，記得倒下的時候，草地還是溫的。'],
+    ['narr', 'n', '然後是黑暗。很長、很安靜的黑暗——直到有人往你臉上潑了一瓢熱湯。'],
+    ['dagda', 's', '醒了？很好。我這鍋粥還沒煮壞過誰。'],
+    ['cael', 'n', '……這是哪裡？我記得我已經——'],
+    ['dagda', 'n', '死了？差一點。這裡是妖精塚的最深處，人間與彼世之間的門檻。'],
+    ['dagda', 'n', '你的名字還沒被那個無頭的傢伙喊出口。在他喊出來之前，你還算半個活人。'],
+    ['cael', 'a', '那我要回去。我的族人還在打仗。'],
+    ['dagda', 's', '年輕人就是性急。往上三層，層層有人看門：無頭騎士、黃金偶像，最頂上是巴羅爾那隻老眼睛。'],
+    ['dagda', 'n', '我們神族立過誓，不再踏進他的塔。但借點力氣給凡人——誓言可沒說不行。'],
+    ['dagda', 's', '去吧。倒下了，就再回我這口大釜來。粥管夠。']
+  ],
+  god: {
+    taranis: [['taranis', 'n', '凡人。抬頭。'], ['cael', 'n', '……雷聲在說話？'], ['taranis', 'a', '我的輪子滾過天空的時候，佛摩爾人的船就不敢靠岸。拿著，別讓它生鏽。']],
+    manannan: [['manannan', 's', '別緊張，孩子，只是一點霧。'], ['manannan', 'n', '我是馬南南。你腳下每一條通往彼世的路，都得先過我的海。'], ['cael', 'n', '那你能直接送我回去嗎？'], ['manannan', 's', '能啊。但你會忘了自己是誰。還是用走的吧，帶上我的浪。']],
+    morrigan: [['morrigan', 'n', '……'], ['cael', 'a', '你是誰？為什麼一直盯著我？'], ['morrigan', 's', '我在數，你還能死幾次。'], ['morrigan', 'n', '去吧，小戰士。讓他們看看厄兆長什麼樣子。']],
+    lugh: [['lugh', 's', '喔？達格達這次撿回來的人，眼神不錯。'], ['cael', 'n', '你是……長臂魯格？'], ['lugh', 'n', '塔頂那個老頭是我外公。家醜。'], ['lugh', 's', '我打穿過他的眼睛一次。這次換你，別打偏了。']],
+    brigid: [['brigid', 's', '你身上很冷。過來，靠近火一點。'], ['cael', 'n', '……謝謝。'], ['brigid', 'n', '我的火是用來打鐵、治病和寫詩的。不過要拿來擋幾支箭，也不是不行。']],
+    cailleach: [['cailleach', 'n', '哼。又一個不肯乖乖躺下的。'], ['cael', 'n', '老婆婆，我趕時間——'], ['cailleach', 'a', '我把山堆起來的時候，你們的祖先還沒學會生火！'], ['cailleach', 'n', '……拿去。冬天站在你這邊。別弄丟了。']],
+    epona: [['epona', 's', '嘿！你跑得太慢了！'], ['cael', 'n', '我是用走的。'], ['epona', 's', '所以才說慢嘛！來，跟著我的馬蹄聲。巴羅爾的走廊很長，用走的會老死在裡面。']]
+  },
+  godLines: {
+    taranis: ['雷輪又轉了一圈。伸手。', '佛摩爾人最怕打雷。讓他們多怕一點。', '抬頭挺胸。我的雷不借給駝背的人。'],
+    manannan: ['浪來了，孩子。站穩。', '霧會替你藏住腳步聲。', '我的海今天心情不錯，多拿一點。'],
+    morrigan: ['你還活著。真叫我意外。', '我的烏鴉說，下一個房間很熱鬧。', '別讓我白洗那件衣服。'],
+    lugh: ['手別抖。瞄準了再放。', '替我向外公問好。用力一點問。', '我會的，你也學得會。來。'],
+    brigid: ['來，先暖暖手。', '傷口讓我看看……好了，去吧。', '火會記得誰對它好。'],
+    cailleach: ['又是你。冬天都快被你借光了。', '站直！這點風就發抖？', '……拿去。別凍著自己。'],
+    epona: ['快快快！馬都等得打呵欠了！', '你今天跑得比昨天快一點點喔！', '抓好韁繩——啊，你沒有馬。那抓好自己！']
+  },
+  puca: [['puca', 's', '嘿嘿嘿，稀客！半死不活的客人最好了，付錢爽快。'], ['cael', 'n', '你是……妖精？'], ['puca', 'n', '普卡！有時候是馬，有時候是山羊，今天是做生意的。環幣拿來，東西拿去，不二價！']],
+  pucaLines: ['嘿嘿，又是你！錢帶夠了沒？', '今天的粥是昨天的，但價錢是今天的！', '不買也行，看一眼算你半個環幣——開玩笑的啦！'],
+  boss: {
+    dullahan: {
+      first: [['narr', 'n', '馬蹄聲停在你面前。騎士沒有頭——他把它提在手上，像提一盞燈。'], ['dullahan', 'n', '凱——爾——'], ['cael', 'a', '閉嘴。'], ['dullahan', 's', '還差一個音節。讓我把它說完，你就可以休息了。']],
+      again: [['dullahan', 'n', '又是你。你的名字在我舌頭上都放涼了。']],
+      won: [['dullahan', 'a', '上次你讓我很沒面子，小子。我的頭滾了三圈。'], ['cael', 's', '這次讓它滾遠一點。']],
+      mid: '我的馬餓了。', dead: '……我還……記得……你的名字……'
+    },
+    crom: {
+      first: [['narr', 'n', '十二塊立石圍成一圈。圓心的地面裂開，黃金在裂縫裡蠕動。'], ['crom', 'n', '頭生子……把頭生子……獻上來……'], ['cael', 'a', '這裡已經沒有人會向你下跪了。'], ['crom', 'a', '那就……用你的血……來澆我的田……']],
+      again: [['crom', 'n', '你又來了……你聞起來……像祭品……']],
+      won: [['crom', 'a', '我記得你的味道……上次……沒吃完……']],
+      mid: '獵犬……把祭品……趕過來……', dead: '田……會荒……的……'
+    },
+    balor: {
+      first: [['narr', 'n', '塔頂沒有牆，只有海風。一個山一樣的身影背對著你坐著。'], ['balor', 'n', '是誰讓凡人上來的。達格達？還是我那個不肖的外孫？'], ['cael', 'a', '我自己走上來的。把門打開，我要回家。'], ['balor', 'n', '門。你知道我這隻眼睛一睜開，你說的那個「家」會變成什麼樣子嗎？'], ['balor', 'a', '平常要四個人才抬得動我的眼瞼。今天我自己來。']],
+      again: [['balor', 'n', '又是你。我的眼睛才剛闔上。']],
+      won: [['balor', 'a', '你每打穿它一次，它就長回來一次。你撐得過我嗎，凡人？'], ['cael', 's', '撐不過也沒關係。下面有人替我熱著粥。']],
+      mid: '佛摩爾的子民，上來！', phase: '看著我的眼睛。'
+    }
+  },
+  ending: [
+    ['narr', 'n', '巨人向後倒下，像一座塔倒進海裡。那隻眼睛終於闔上。'],
+    ['narr', 'n', '霧散了。你看見了岸，看見了草，看見遠處的營火。'],
+    ['cael', 's', '……我回來了。'],
+    ['narr', 'n', '你向前踏出一步。然後，霧又輕輕地合了起來。'],
+    ['morrigan', 's', '別露出那種表情。門開了一瞬間——夠了。你的族人會以為那是一陣好風。'],
+    ['morrigan', 'n', '回釜裡去吧，小戰士。下個季節，那隻眼睛還會再睜開。']
+  ],
+  trueEnding: [
+    ['narr', 'n', '巨人倒下。眼瞼上的金環碎成了三截——這一次，它沒有再長回來。'],
+    ['lugh', 's', '打得好。比我當年還準。'],
+    ['morrigan', 's', '我把那件衣服燒了。以後不洗你的了。'],
+    ['dagda', 's', '門會一直開著了。小子，你想回哪裡？'],
+    ['cael', 'n', '……先回去看看他們。然後——'],
+    ['cael', 's', '然後我會回來喝粥。'],
+    ['narr', 'n', '你走進晨霧。這一次，霧沒有合上。'],
+    ['narr', 'n', '【真結局】彼世歸途']
+  ],
+  /* 大釜旁與達格達的對話：依進度逐段解鎖，每段只播一次 */
+  hub: [
+    { id: 'h1', if: s => s.deaths >= 1, lines: [['dagda', 's', '回來啦。別擺那張臉，我年輕時也死過幾次。'], ['cael', 'n', '……你們神也會死？'], ['dagda', 'n', '會痛、會餓、會被自己的兒子氣死。喝粥，然後再上去。']] },
+    { id: 'h2', if: s => s.deaths >= 2, lines: [['dagda', 'n', '你撿回來的歐甘石，丟進釜裡。每一塊都刻著某個亡者沒說完的話。'], ['cael', 'n', '這樣……不會冒犯他們嗎？'], ['dagda', 's', '他們比你更想看到那座塔倒下。']] },
+    { id: 'h3', if: s => s.met.morrigan, lines: [['cael', 'n', '那位烏鴉女王……她看我的眼神，像在看一件洗不乾淨的衣服。'], ['dagda', 's', '哈！她在渡口洗誰的血衣，誰就要死。你那件她洗了三天——'], ['dagda', 'n', '——然後擰乾，收起來了。我活這麼久，沒見過她這樣。']] },
+    { id: 'h4', if: s => s.kills.dullahan >= 1, lines: [['dagda', 's', '你把那無頭鬼打下馬了？好！'], ['cael', 'n', '可是他倒下前還在笑。他說我的名字，他「還記得」。'], ['dagda', 'a', '他是記名字的。只要巴羅爾的塔還在，他就能從霧裡再騎出來。要讓他永遠閉嘴，得去塔頂。']] },
+    { id: 'h5', if: () => SAVE.stats.best >= 8, lines: [['dagda', 'n', '俯伏之原……以前人們把頭生的孩子獻給那尊金偶像，換牛奶和穀子。'], ['cael', 'a', '為什麼沒有人阻止？'], ['dagda', 'n', '有。後來有個拿曲柄杖的外鄉人把它推倒了。但在彼世，被推倒的東西會一直倒著活下去。']] },
+    { id: 'h6', if: s => s.kills.crom >= 1, lines: [['cael', 'n', '那條蛇的身體裡……全是孩子的哭聲。'], ['dagda', 'n', '現在安靜一點了，對吧。'], ['cael', 'n', '……嗯。'], ['dagda', 's', '那就值得。再來一碗？']] },
+    { id: 'h7', if: () => SAVE.stats.best >= 15, lines: [['dagda', 'n', '看見那座玻璃塔了吧。巴羅爾把自己的女兒關在裡面，就為了躲一個預言。'], ['dagda', 'n', '預言說他會死在外孫手上。結果呢？魯格還是出生了，還是用一顆石頭把他的眼睛打穿了。'], ['cael', 'n', '那他為什麼還在？'], ['dagda', 'a', '在人間他死了。但恨意這種東西，在彼世會留下形狀。']] },
+    { id: 'h8', if: s => s.deaths >= 6, lines: [['cael', 'n', '達格達。我每次從釜裡爬出來，都覺得……少了點什麼。'], ['dagda', 'a', '……你發現了。'], ['dagda', 'n', '重生不是白給的。釜會拿走一點你在人間的「被記得」。倒下太多次，上面就不再有人記得你的名字。'], ['cael', 'a', '那我就在被忘光之前打上去。'], ['dagda', 's', '這才像話。']] },
+    { id: 'h9', if: () => SAVE.stats.wins >= 1, lines: [['dagda', 's', '聽說塔頂的眼睛閉上了。整個彼世都在說你的名字，小子。'], ['cael', 'n', '我走到岸邊了。我聞到了草的味道。然後霧又合起來……我在這裡醒來。'], ['dagda', 'n', '巴羅爾的眼睛只閉一個季節。但門開的那一瞬間，夠讓人間的風吹進來，夠讓你的族人多撐一個冬天。'], ['dagda', 'n', '你可以不再上去。沒人會怪你。'], ['cael', 's', '……粥還有嗎？'], ['dagda', 's', '哈哈哈！管夠！']] },
+    { id: 'h10', if: () => SAVE.stats.wins >= 2, lines: [['dagda', 'n', '魯格那孩子從不輕易把力量借給人。你知道他為什麼選你？'], ['cael', 'n', '因為我石頭丟得準？'], ['dagda', 's', '因為他當年也是這樣，一個人、一層一層打上去的。只是那時候，沒有人在下面替他熱粥。']] },
+    { id: 'h11', if: () => SAVE.stats.wins >= 2, lines: [['dagda', 'n', '巴羅爾眼瞼上的那個金環，已經被你敲出裂痕了。'], ['dagda', 'n', '再一次。再打穿它一次，它就再也睜不開。到那時，門會一直開著。'], ['cael', 'a', '到那時，我就能回去了。'], ['dagda', 's', '到那時，你想回哪裡就回哪裡。……不過我這裡，隨時歡迎你來喝粥。']] }
+  ],
+  hubIdle: ['粥在釜裡，路在上面。兩樣都別客氣。', '我的棍子一頭能打死九個人，另一頭能把他們救活。可惜今天輪不到我出手。', '豎琴？等你回來再彈給你聽。先上去。', '巴羅爾那老傢伙，年輕時其實是個不錯的酒伴。別說是我講的。'],
+  deathLines: ['回來啦。粥還熱著。', '倒下不丟人。躺著不起來才丟人。', '我數過了，你這次比上次多走了幾步。', '先喝一碗，再罵巴羅爾。順序不能錯。'],
+  winLines: ['哈哈哈！整個彼世都聽見那座塔在晃！', '閉上了！那隻老眼睛閉上了！來，今天粥裡加肉！'],
+  lowHp: ['還沒完……', '只是擦傷。', '達格達的粥……我還不想喝。']
+};
+
+/* ===== 配音：優先使用裝置的中文語音合成，沒有時改用角色擬聲 ===== */
+const Voice = {
+  list: [], male: null, female: null, ok: false, unlocked: false,
+  init() {
+    if (!('speechSynthesis' in window)) return;
+    const load = () => {
+      let vs = []; try { vs = speechSynthesis.getVoices() || []; } catch (e) { /* ignore */ }
+      const norm = v => (v.lang || '').replace('_', '-');
+      let z = vs.filter(v => /^zh-TW/i.test(norm(v))); if (!z.length) z = vs.filter(v => /^(zh|cmn)/i.test(norm(v)) && !/HK|yue/i.test(norm(v)));
+      this.list = z; this.ok = z.length > 0;
+      this.male = z.find(v => /Zhiwei|YunJhe|Yunxi|Yunjian|Yunyang|Kangkang|male|男/i.test(v.name) && !/female/i.test(v.name)) || null;
+      this.female = z.find(v => v !== this.male) || z[0] || null;
+    };
+    load(); try { speechSynthesis.addEventListener('voiceschanged', load); } catch (e) { speechSynthesis.onvoiceschanged = load; }
+  },
+  mode() { return SAVE.voice || 'tts'; },
+  speaking() { return this.mode() === 'tts' && this.ok; },
+  label() { const m = this.mode(); return m === 'off' ? '關' : m === 'blip' ? '擬聲' : (this.ok ? '語音' : '語音（此裝置改用擬聲）'); },
+  cycle() { const m = this.mode(); SAVE.voice = m === 'tts' ? 'blip' : m === 'blip' ? 'off' : 'tts'; saveGame(); this.stop(); },
+  /* 行動裝置要求第一次發聲必須來自使用者手勢 */
+  unlock() { if (this.unlocked || !('speechSynthesis' in window)) return; this.unlocked = true; try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) { /* ignore */ } },
+  say(who, text) {
+    this.stop(); if (!this.speaking()) return false;
+    try {
+      const cs = CAST[who] || CAST.narr, u = new SpeechSynthesisUtterance(String(text).replace(/[「」『』【】（）—…·．]/g, '，').replace(/，+/g, '，'));
+      const v = (cs.v.g === 'm' ? this.male : this.female) || this.female || this.list[0];
+      if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'zh-TW';
+      // 沒有專屬男聲時，用壓低音高來區分
+      u.pitch = clamp(cs.v.p * (cs.v.g === 'm' && !this.male ? 0.8 : 1), 0, 2); u.rate = clamp(cs.v.r, 0.5, 1.6); u.volume = 1;
+      this.t = setTimeout(() => { try { speechSynthesis.speak(u); } catch (e) { /* ignore */ } }, 50);
+    } catch (e) { return false; }
+    return true;
+  },
+  stop() { clearTimeout(this.t); try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) { /* ignore */ } },
+  blip(who) { const m = this.mode(); if (m === 'off' || (m === 'tts' && this.ok) || !SAVE.sfx) return; const cs = CAST[who]; if (!cs || !cs.bf) return; Sfx.tone(cs.bf * (0.92 + Math.random() * 0.2), 0.055, cs.bw || 'triangle', 0.06, cs.bf * 0.08); }
+};
+
+/* ===== 對話演出 ===== */
+const Story = {
+  active: false, auto: false, lines: null, i: 0, done: null, typing: false, full: '', shown: 0, timer: 0, wasPaused: false, barkT: 0, lastLow: -99,
+  st() { const s = SAVE.story || (SAVE.story = {}); s.seen = s.seen || {}; s.met = s.met || {}; s.kills = s.kills || {}; s.deaths = s.deaths || 0; return s; },
+  seen(id) { return !!this.st().seen[id]; },
+  mark(id) { this.st().seen[id] = true; saveGame(); },
+  init() {
+    const d = this.el = document.createElement('div'); d.id = 'dlg';
+    d.innerHTML = '<button class="dlg-skip" type="button">略過</button><div class="dlg-pt"><canvas width="800" height="1040"></canvas></div><div class="dlg-box"><div class="dlg-name"></div><div class="dlg-text"></div><div class="dlg-hint">輕觸繼續</div></div>';
+    document.body.appendChild(d);
+    this.cv = d.querySelector('canvas'); this.nameEl = d.querySelector('.dlg-name'); this.textEl = d.querySelector('.dlg-text'); this.ptEl = d.querySelector('.dlg-pt');
+    d.addEventListener('click', e => { if (e.target.closest('.dlg-skip')) this.skip(); else this.tap(); });
+    const b = this.barkEl = document.createElement('div'); b.id = 'bark'; document.body.appendChild(b);
+    Voice.init();
+  },
+  play(lines, done) {
+    if (this.auto || !lines || !lines.length) { if (done) done(); return; }
+    if (this.active) { const prev = this.done; this.done = () => { if (prev) prev(); this.play(lines, done); }; return; }
+    this.active = true; this.lines = lines; this.i = -1; this.done = done; this.wasPaused = G.paused; G.paused = true; Input.clear();
+    this.hideBark(); this.el.classList.add('on'); if (Music.gain && SAVE.music) Music.gain.gain.value = 0.18;
+    this.next();
+  },
+  show(ln) {
+    const who = ln[0], cs = CAST[who] || CAST.narr, narr = who === 'narr';
+    this.el.classList.toggle('narr', narr); this.el.classList.toggle('right', who === 'cael'); this.el.style.setProperty('--c', cs.color);
+    this.nameEl.innerHTML = narr ? '' : `<b>${cs.name}</b>${cs.title ? `<span>${cs.title}</span>` : ''}`;
+    if (!narr) { const c = this.cv.getContext('2d'); c.clearRect(0, 0, 800, 1040); c.drawImage(portraitCanvas(who, ln[1] || 'n'), 0, 0); this.ptEl.classList.remove('in'); void this.ptEl.offsetWidth; this.ptEl.classList.add('in'); }
+    this.full = ln[2]; this.shown = 0; this.typing = true; this.textEl.textContent = ''; this.who = who;
+    Voice.say(who, ln[2]);
+    clearInterval(this.timer); this.timer = setInterval(() => {
+      this.shown++; this.textEl.textContent = this.full.slice(0, this.shown); if (this.shown % 2 === 1) Voice.blip(who);
+      if (this.shown >= this.full.length) { this.typing = false; clearInterval(this.timer); }
+    }, 34);
+  },
+  next() { this.i++; if (this.i >= this.lines.length) return this.end(); this.show(this.lines[this.i]); },
+  tap() { if (!this.active) return; if (this.typing) { this.typing = false; clearInterval(this.timer); this.textEl.textContent = this.full; } else { Sfx.play('select'); this.next(); } },
+  skip() { if (this.active) this.end(); },
+  end() {
+    clearInterval(this.timer); Voice.stop(); this.active = false; this.el.classList.remove('on'); G.paused = this.wasPaused; Input.clear();
+    if (Music.gain) Music.gain.gain.value = SAVE.music ? 0.5 : 0;
+    const d = this.done; this.done = null; this.lines = null; if (d) d();
+  },
+  /* 不中斷遊戲的短句（戰鬥中的喊話） */
+  bark(who, text, ex = 'n') {
+    if (this.auto || this.active || !text) return; const cs = CAST[who] || CAST.narr, b = this.barkEl;
+    b.style.setProperty('--c', cs.color); b.innerHTML = `<i style="background-image:url(${portraitURL(who, ex, 160)})"></i><div><b>${cs.name}</b><span></span></div>`; b.querySelector('span').textContent = text;
+    b.classList.remove('on'); void b.offsetWidth; b.classList.add('on'); clearTimeout(this.barkT); this.barkT = setTimeout(() => this.hideBark(), 2600 + text.length * 110);
+    if (!Voice.say(who, text)) for (let i = 0; i < 4; i++) setTimeout(() => Voice.blip(who), i * 70);
+  },
+  hideBark() { clearTimeout(this.barkT); if (this.barkEl) this.barkEl.classList.remove('on'); },
+  /* 下一段可播的大釜對話 */
+  hubNext() { const s = this.st(); return SCRIPT.hub.find(h => !s.seen[h.id] && h.if(s)) || null; },
+  talkDagda(done) { const h = this.hubNext(); if (h) this.play(h.lines, () => { this.mark(h.id); done(); }); else this.play([['dagda', 's', pick(SCRIPT.hubIdle)]], done); },
+  bossIntro(done) {
+    const id = BOSSES[G.run.biome].id, s = this.st(), b = SCRIPT.boss[id], key = 'boss_' + id;
+    const lines = !s.seen[key] ? b.first : s.kills[id] ? b.won : b.again; this.play(lines, () => { this.mark(key); done(); });
+  },
+  bossKill(id) { const s = this.st(); s.kills[id] = (s.kills[id] || 0) + 1; saveGame(); const b = SCRIPT.boss[id]; if (b && b.dead) setTimeout(() => this.bark(id, b.dead, 'a'), 500); },
+  lowHp() { if (G.t - this.lastLow < 25) return; this.lastLow = G.t; this.bark('cael', pick(SCRIPT.lowHp), 'a'); },
+  met(id) { return id === 'cael' || (id === 'dagda' ? this.seen('intro') : id === 'puca' ? this.seen('puca') : CAST[id] && GODS[id] ? !!this.st().met[id] : this.seen('boss_' + id)); }
+};

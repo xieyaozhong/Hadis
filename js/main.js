@@ -56,6 +56,7 @@
   cv.addEventListener('touchend', e => { Input.lastTouch = e.timeStamp; });
   cv.addEventListener('contextmenu', e => e.preventDefault());
   window.addEventListener('keydown', e => {
+    if (Story.active) { if (e.repeat) return; if (e.code === 'Escape') Story.skip(); else if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE' || e.code === 'KeyJ') { e.preventDefault(); Story.tap(); } return; }
     if (UI.open) {
       if (e.code.startsWith('Digit')) { const c = UI.el.querySelectorAll('.card')[+e.code.slice(5) - 1]; if (c) c.click(); }
       else if (e.code === 'Escape' && UI.on.resume) UI.on.resume();
@@ -74,7 +75,7 @@
   });
   window.addEventListener('keyup', e => { Input.keys[e.code] = false; });
   window.addEventListener('blur', () => { Input.keys = {}; Input.btn = {}; });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play' && !G.paused && !UI.open && !G.P.dead) UI.pause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) Voice.stop(); if (document.hidden && G.state === 'play' && !G.paused && !UI.open && !G.P.dead) UI.pause(); });
 
   let last = performance.now(), slowAvg = 0.016, slowN = 0;
   function frame(now) {
@@ -84,6 +85,6 @@
     try { update(dt); render(); } catch (err) { console.error(err); G.lastError = String(err && err.stack || err); }
     requestAnimationFrame(frame);
   }
-  UI.menu();
+  Story.init(); UI.menu();
   requestAnimationFrame(frame);
 })();

@@ -23,7 +23,7 @@ function scrAng(a) { const c = Math.cos(a), s = Math.sin(a); return Math.atan2((
 const SAVE_KEY = 'hadis_save_v1';
 const defaultSave = () => ({
   dark: 0, keys: 0, mirror: {}, weapons: { sword: true }, weapon: 'sword', heat: 0,
-  stats: { runs: 0, wins: 0, best: 0, kills: 0 }, sfx: true, music: true, seenHelp: false
+  stats: { runs: 0, wins: 0, best: 0, kills: 0 }, sfx: true, music: true, voice: 'tts', story: {}, seenHelp: false
 });
 function loadSave() {
   try {

@@ -19,11 +19,20 @@ const UI = {
       <div class="res"><span>${this.img('dark', '#c08bff')}<b>${s.dark}</b> 歐甘石</span><span>${this.img('key', '#cfe6ff')}<b>${s.keys}</b> 銀枝</span></div>
       <button class="btn primary" data-act="start">踏上歸途<small>${w.name}</small></button>
       <div class="row"><button class="btn" data-act="weapons">${this.img('attack', '#ffe9b0')}神器庫</button><button class="btn" data-act="mirror">${this.img('cauldron', '#c08bff')}大釜</button></div>
+      <div class="row">${Story.seen('intro') ? `<button class="btn" data-act="talk"><i class="av" style="background-image:url(${portraitURL('dagda', 's', 160)})"></i>達格達${Story.hubNext() ? '<em class="dot"></em>' : ''}</button>` : ''}<button class="btn" data-act="codex">${this.img('triskele', '#a8e8c0')}人物誌</button></div>
       <div class="row"><button class="btn ghost" data-act="help">操作說明</button><button class="btn ghost" data-act="sfx">音效：${s.sfx ? '開' : '關'}</button><button class="btn ghost" data-act="music">音樂：${s.music ? '開' : '關'}</button></div>
+      <div class="row"><button class="btn ghost" data-act="voice">配音：${Voice.label()}</button></div>
       ${heat}
       <p class="stats">出征 ${s.stats.runs} 次　·　逃脫 ${wins} 次　·　最深抵達第 ${s.stats.best} 間　·　擊殺 ${s.stats.kills}</p>
       <p class="tip">${pick(TIPS)}</p>`, {
-      start: () => { Sfx.init(); Sfx.play('boon'); if (!SAVE.seenHelp) { SAVE.seenHelp = true; saveGame(); this.help(true); } else startRun(); },
+      start: () => {
+        Sfx.init(); Voice.unlock(); Sfx.play('boon');
+        const go = () => { if (!SAVE.seenHelp) { SAVE.seenHelp = true; saveGame(); this.help(true); } else startRun(); };
+        if (!Story.seen('intro')) { this.hide(); Story.play(SCRIPT.intro, () => { Story.mark('intro'); go(); }); } else go();
+      },
+      talk: () => { Sfx.init(); Voice.unlock(); this.hide(); Story.talkDagda(() => this.menu()); },
+      codex: () => this.codex(),
+      voice: () => { Sfx.init(); Voice.cycle(); Voice.unlock(); this.menu(); },
       weapons: () => this.weapons(), mirror: () => this.mirror(), help: () => this.help(false),
       sfx: () => { SAVE.sfx = !SAVE.sfx; saveGame(); Sfx.init(); this.menu(); },
       music: () => { SAVE.music = !SAVE.music; saveGame(); Sfx.init(); Music.setOn(SAVE.music); this.menu(); },
@@ -40,6 +49,18 @@ const UI = {
       <h4>流程</h4>
       <p class="para">清空房間裡的敵人 → 領取獎勵 → 從門上的圖示挑選下一間的獎勵。每一層有 ${ROOMS_PER_BIOME} 個房間，最後一間是首領。倒下後會回到這裡，但<b>歐甘石</b>與<b>銀枝</b>會保留：歐甘石可在達格達的大釜換取永久強化，銀枝能喚醒新的神器。</p>
       <button class="btn primary" data-act="ok">${thenStart ? '出發' : '返回'}</button>`, { ok: () => thenStart ? startRun() : this.menu() });
+  },
+  /* 人物誌：已遇見的角色立繪與介紹，點選可重聽台詞 */
+  codex() {
+    const rows = CODEX_ORDER.map(id => {
+      const cs = CAST[id], met = Story.met(id);
+      return met ? `<button class="item cx" data-act="see" data-id="${id}" style="--c:${cs.color}"><i class="av big" style="background-image:url(${portraitURL(id, 'n', 200)})"></i><div class="info"><b>${cs.name}</b><span class="sub">${cs.title}</span><p>${cs.bio}</p></div></button>`
+        : `<div class="item cx unk"><i class="av big"></i><div class="info"><b>？？？</b><span class="sub">尚未相遇</span></div></div>`;
+    }).join('');
+    this.show('list', `<h3>人物誌</h3><p class="para c">在歸途上遇見的神祇、妖精與敵人。點選可以看立繪、聽他們說話。</p><div class="items">${rows}</div><button class="btn" data-act="back">返回</button>`, {
+      back: () => this.menu(),
+      see: d => { Sfx.init(); Voice.unlock(); const sc = this.el.firstChild.scrollTop; this.hide(); Story.play([[d.id, d.id === 'balor' ? 'o' : 'n', CAST[d.id].line]], () => { this.codex(); this.el.firstChild.scrollTop = sc; }); }
+    });
   },
   weapons() {
     const cards = WEAPON_ORDER.map(id => {
@@ -74,14 +95,17 @@ const UI = {
     });
   },
   boonChoice(god, opts, done) {
-    const g = GODS[god];
+    const st = Story.st();
+    if (!st.met[god]) { st.met[god] = true; saveGame(); G.paused = true; this._metNow = god; Story.play(SCRIPT.god[god], () => this.boonChoice(god, opts, done)); return; }
+    const g = GODS[god], first = this._metNow === god, line = first ? g.quote : pick(SCRIPT.godLines[god]); this._metNow = null;
     const cards = opts.map(o => {
       if (o.kind === 'up') { const b = o.boon, nv = boonVal({ def: b.def, rarity: b.rarity, lv: b.lv + 1 }); return { icon: god, color: g.color, cls: RARITY[b.rarity].cls, name: b.def.name, tag: `升級　Lv.${b.lv} → Lv.${b.lv + 1}`, desc: b.def.desc(nv), pick: () => { b.lv++; } }; }
       const d = o.def, v = boonVal({ def: d, rarity: o.rarity, lv: 1 });
       return { icon: god, color: g.color, cls: RARITY[o.rarity].cls, name: d.name, tag: `${d.fixed ? '特殊' : RARITY[o.rarity].name}　·　${SLOT_NAME[d.slot]}`, desc: d.desc(v), pick: () => addBoon(d.id, o.rarity) };
     });
     Sfx.play('boon');
-    this.choice(`<div class="god" style="--c:${g.color}">${this.img(god, g.color, 'god-ic')}<h3>${g.name}的祝福</h3><span class="sub">${g.title}</span><p class="quote">「${g.quote}」</p></div>`, cards, done);
+    this.choice(`<div class="god" style="--c:${g.color}"><i class="av god-av" style="background-image:url(${portraitURL(god, 's', 200)})"></i><h3>${g.name}的祝福</h3><span class="sub">${g.title}</span><p class="quote">「${line}」</p></div>`, cards, done);
+    if (!Voice.say(god, line)) Voice.blip(god);
   },
   pomChoice(opts, done) {
     const cards = opts.map(b => { const g = GODS[b.def.god], nv = boonVal({ def: b.def, rarity: b.rarity, lv: b.lv + 1 }); return { icon: b.def.god, color: g.color, cls: RARITY[b.rarity].cls, name: b.def.name, tag: `Lv.${b.lv} → Lv.${b.lv + 1}`, desc: b.def.desc(nv), pick: () => { b.lv++; } }; });
@@ -92,10 +116,12 @@ const UI = {
     this.choice(`<div class="god" style="--c:#ffb347">${this.img('hammer', '#ffb347', 'god-ic')}<h3>戈布紐之鎚</h3><p class="quote">匠神三鎚成器。重新鍛造你的武器。</p></div>`, cards, done);
   },
   shop() {
-    G.paused = true; const run = G.run, items = G.room.shop;
+    if (!Story.seen('puca')) { Story.mark('puca'); G.paused = true; Story.play(SCRIPT.puca, () => this.shop()); return; }
+    G.paused = true; const run = G.run, items = G.room.shop, line = this._shopLine || (this._shopLine = pick(SCRIPT.pucaLines));
     const html = items.map((it, i) => `<button class="card shopc ${it.sold ? 'sold' : run.gold < it.price ? 'poor' : ''}" data-act="buy" data-i="${i}" style="--c:${it.color}"><div class="cic">${this.img(it.icon, it.color)}</div><div class="ctx"><b>${it.name}</b><p>${it.desc}</p></div><div class="price">${it.sold ? '已售出' : this.img('gold', '#ffd76a') + it.price}</div></button>`).join('');
-    this.show('choice', `<div class="god" style="--c:#ffd76a">${this.img('shop', '#ffd76a', 'god-ic')}<h3>普卡的營火</h3><p class="quote">「嘿嘿，迷路的亡魂。環幣拿來，好東西拿去。」</p><div class="res"><span>${this.img('gold', '#ffd76a')}<b>${run.gold}</b> 環幣</span></div></div><div class="cards">${html}</div><button class="btn" data-act="leave">離開</button>`, {
-      leave: () => { this.hide(); G.paused = false; },
+    if (this._shopSaid !== G.room) { this._shopSaid = G.room; if (!Voice.say('puca', line)) Voice.blip('puca'); }
+    this.show('choice', `<div class="god" style="--c:#ffd76a"><i class="av god-av" style="background-image:url(${portraitURL('puca', 's', 200)})"></i><h3>普卡的營火</h3><p class="quote">「${line}」</p><div class="res"><span>${this.img('gold', '#ffd76a')}<b>${run.gold}</b> 環幣</span></div></div><div class="cards">${html}</div><button class="btn" data-act="leave">離開</button>`, {
+      leave: () => { this._shopLine = null; Voice.stop(); this.hide(); G.paused = false; },
       buy: d => { const it = items[+d.i]; this.hide(); G.paused = false; if (!buyItem(it, () => this.shop())) this.shop(); }
     });
   },
@@ -106,22 +132,26 @@ const UI = {
     this.show('list', `<h3>暫停</h3><p class="para c">${BIOMES[run.biome].name}　第 ${run.roomNo} 間　·　${WEAPONS[P.weapon].name}</p>
       <button class="btn primary" data-act="resume">繼續</button>
       <div class="row"><button class="btn ghost" data-act="sfx">音效：${SAVE.sfx ? '開' : '關'}</button><button class="btn ghost" data-act="music">音樂：${SAVE.music ? '開' : '關'}</button><button class="btn ghost danger" data-act="quit">放棄</button></div>
+      <div class="row"><button class="btn ghost" data-act="voice">配音：${Voice.label()}</button></div>
       <h4>持有的祝福</h4><div class="items">${boons || mods ? mods + boons : '<p class="para c">尚未獲得任何祝福。</p>'}</div>`, {
       resume: () => { this.hide(); G.paused = false; },
       sfx: () => { SAVE.sfx = !SAVE.sfx; saveGame(); this.pause(); },
       music: () => { SAVE.music = !SAVE.music; saveGame(); Music.setOn(SAVE.music); this.pause(); },
+      voice: () => { Voice.cycle(); this.pause(); },
       quit: d => { if (d.sure) { this.hide(); G.paused = false; endRun(false); } else { const b = this.el.querySelector('[data-act=quit]'); b.dataset.sure = '1'; b.textContent = '確定放棄？'; } }
     });
   },
   end(win, run) {
-    const m = Math.floor(run.time / 60), s = Math.floor(run.time % 60);
+    const m = Math.floor(run.time / 60), s = Math.floor(run.time % 60), dl = pick(win ? SCRIPT.winLines : SCRIPT.deathLines);
     this.show('end', `
       <div class="logo ${win ? 'win' : 'lose'}"><div class="crest">${this.img(win ? 'triskele' : 'skull', win ? '#ffd76a' : '#ff5a4a', 'crest-ic')}</div><h2>${win ? '重返人間' : '魂歸彼世'}</h2>
       <p class="tag">${win ? '邪眼之王轟然倒下，迷霧散開，你聞到了人間青草的氣味。但彼世不會忘記你——下一次，立下禁制再來。' : '迷霧再次合攏。但你每倒下一次，達格達的大釜就多添一把柴。'}</p></div>
       <div class="sum"><div><span>抵達</span><b>${BIOMES[Math.min(2, run.biome)].name}　第 ${run.roomNo} 間</b></div><div><span>擊殺</span><b>${run.kills}</b></div><div><span>時間</span><b>${m}:${String(s).padStart(2, '0')}</b></div>
       <div><span>帶回歐甘石</span><b class="dk">+${run.dark}${win ? '（含逃脫獎勵 100）' : ''}</b></div><div><span>帶回銀枝</span><b class="ky">+${run.keys}</b></div></div>
       ${win ? '<p class="para c">已可立下更高的<b>禁制（蓋許）</b>，可在主選單調整。</p>' : ''}
-      <button class="btn primary" data-act="ok">回到妖精塚</button>`, { ok: () => this.menu() });
+      <div class="say" style="--c:${CAST.dagda.color}"><i class="av big" style="background-image:url(${portraitURL('dagda', 's', 200)})"></i><div><b>達格達</b><p>「${dl}」</p></div></div>
+      <button class="btn primary" data-act="ok">回到妖精塚</button>`, { ok: () => { Voice.stop(); const h = Story.hubNext(); if (h) { this.hide(); Story.play(h.lines, () => { Story.mark(h.id); this.menu(); }); } else this.menu(); } });
+    Voice.say('dagda', dl);
   }
 };
 UI.el.addEventListener('click', e => {

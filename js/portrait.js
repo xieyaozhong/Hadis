@@ -1,0 +1,284 @@
+'use strict';
+/* ===== HADIS 彼世歸途 — 立繪（全向量程序繪製，無外部圖檔） =====
+ * 風格取自凱爾特泥金手抄本與彩繪玻璃：粗墨線、平塗色塊、單側陰影、身後的光環紋樣。
+ * 每張立繪以 400×520 的座標繪製，表情參數 ex：n 平常／s 微笑／a 嚴厲／o 張口。 */
+const PT = { W: 400, H: 520, INK: '#170e16', cache: {}, urls: {} };
+function ptPath(c, pts, close = true) {
+  const n = pts.length; c.beginPath();
+  if (close) { c.moveTo((pts[n - 1][0] + pts[0][0]) / 2, (pts[n - 1][1] + pts[0][1]) / 2); for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n]; c.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); } c.closePath(); }
+  else { c.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < n - 1; i++) { const a = pts[i], b = pts[i + 1]; c.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); } c.lineTo(pts[n - 1][0], pts[n - 1][1]); }
+}
+function ptPoly(c, pts) { c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]); c.closePath(); }
+function ptFill(c, fill, lw, stroke) { if (fill) { c.fillStyle = fill; c.fill(); } if (lw) { c.strokeStyle = stroke || PT.INK; c.lineWidth = lw; c.lineJoin = 'round'; c.lineCap = 'round'; c.stroke(); } }
+function ptS(c, pts, fill, lw = 3, stroke) { ptPath(c, pts); ptFill(c, fill, lw, stroke); }
+function ptG(c, pts, fill, lw = 3, stroke) { ptPoly(c, pts); ptFill(c, fill, lw, stroke); }
+function ptL(c, pts, lw = 2.5, stroke) { ptPath(c, pts, false); c.strokeStyle = stroke || PT.INK; c.lineWidth = lw; c.lineCap = 'round'; c.lineJoin = 'round'; c.stroke(); }
+function ptM(pts) { return pts.concat(pts.slice().reverse().filter(p => p[0] !== 200).map(p => [400 - p[0], p[1]])); }
+function ptClip(c, pts, fn, smooth = true) { c.save(); smooth ? ptPath(c, pts) : ptPoly(c, pts); c.clip(); fn(); c.restore(); }
+function ptC(c, x, y, r, fill, lw = 0, stroke) { c.beginPath(); c.arc(x, y, r, 0, TAU); ptFill(c, fill, lw, stroke); }
+function ptSpikes(cx, cy, r0, r1, a0, a1, n, seed = 1) { const p = []; for (let i = 0; i <= n * 2; i++) { const a = lerp(a0, a1, i / (n * 2)), tip = i % 2 === 1, r = tip ? r1 * (0.86 + ((i * 37 * seed) % 10) / 36) : r0; p.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } return p; }
+function ptSpiral(c, x, y, r, col, lw = 2, turns = 2, a0 = 0, dir = 1) { c.beginPath(); spiralPath(c, x, y, r, r * 0.08, turns, a0, dir); c.strokeStyle = col; c.lineWidth = lw; c.lineCap = 'round'; c.stroke(); }
+function ptDark(col, k) { const n = parseInt(col.slice(1), 16), r = (n >> 16 & 255) * (1 - k * 0.8), g = (n >> 8 & 255) * (1 - k * 1.1), b = (n & 255) * (1 - k); return '#' + ((1 << 24) | (r << 16) | (g << 8) | (b | 0)).toString(16).slice(1); }
+function ptGlow(c, x, y, r, col, a) { c.save(); c.globalCompositeOperation = 'lighter'; glow(c, x, y, r, col, a); c.restore(); }
+/* 身後光環：漸層、雙環、環上小珠與三螺旋 */
+function ptHalo(c, col, o = {}) {
+  const x = 200, y = o.y || 205, r = o.r || 172;
+  const g = c.createRadialGradient(x, y, 20, x, y, r * 1.25); g.addColorStop(0, rgba(col, 0.5)); g.addColorStop(0.6, rgba(col, 0.16)); g.addColorStop(1, rgba(col, 0)); c.fillStyle = g; c.fillRect(0, 0, 400, 520);
+  c.strokeStyle = rgba(col, 0.75); c.lineWidth = 5; c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke(); c.lineWidth = 1.6; c.beginPath(); c.arc(x, y, r - 13, 0, TAU); c.stroke(); c.beginPath(); c.arc(x, y, r + 9, 0, TAU); c.stroke();
+  c.fillStyle = rgba(col, 0.8); for (let i = 0; i < 28; i++) { const a = i / 28 * TAU; c.beginPath(); c.arc(x + Math.cos(a) * (r - 6.5), y + Math.sin(a) * (r - 6.5), 2.3, 0, TAU); c.fill(); }
+  c.strokeStyle = rgba(col, 0.28); c.lineWidth = 9; c.beginPath(); triskele(c, x, y, r * 0.8, o.a || -0.5); c.stroke();
+}
+function ptHeadPts(o) { const cy = o.cy, w = o.w, h = o.h; return ptM([[200, cy - h], [200 - w * 0.62, cy - h * 0.97], [200 - w, cy - h * 0.45], [200 - w * 0.98, cy + h * 0.1], [200 - w * o.jaw, cy + h * 0.6], [200 - w * o.chin, cy + h * 0.96], [200, cy + h * 1.02]]); }
+function ptEyes(c, o, e, lidX = 0) {
+  const lid = clamp((e.lid || 0) + lidX, 0, 0.9);
+  for (const s of [-1, 1]) {
+    if (e.only && e.only !== s) continue;
+    const cx = 200 + s * e.dx, y = e.y, ew = e.ew || 15, eh = e.eh || 8, xi = cx - s * ew * 0.9, yi = y + 1.5, xo = cx + s * ew, yo = y - (e.tilt || 0);
+    const path = () => { c.beginPath(); c.moveTo(xi, yi); c.quadraticCurveTo(cx, y - eh * 2 * (1 - lid * 0.8), xo, yo); c.quadraticCurveTo(cx, y + eh * 1.3, xi, yi); };
+    path(); c.fillStyle = e.sclera || '#f7f1e6'; c.fill();
+    c.save(); path(); c.clip(); const ir = e.ir || 6.6; ptC(c, cx + (e.look || 0), y - 0.5, ir, e.iris); if (e.pupil !== false) ptC(c, cx + (e.look || 0), y - 0.5, ir * 0.45, '#0c0810'); ptC(c, cx - 2.2 + (e.look || 0), y - 3, 1.9, '#ffffff'); c.fillStyle = 'rgba(20,10,20,0.28)'; c.fillRect(cx - ew, y - eh * 2, ew * 2, eh * 0.9); c.restore();
+    c.strokeStyle = PT.INK; c.lineCap = 'round'; c.lineWidth = 3.6; c.beginPath(); c.moveTo(xi, yi); c.quadraticCurveTo(cx, y - eh * 2 * (1 - lid * 0.8), xo, yo); if (e.lash) c.lineTo(xo + s * 5, yo - 4); c.stroke();
+    c.lineWidth = 1.2; c.beginPath(); c.moveTo(xo, yo); c.quadraticCurveTo(cx, y + eh * 1.3, xi, yi); c.stroke();
+    if (e.glow) ptGlow(c, cx, y, 26, e.glow, 0.55);
+  }
+}
+function ptBrows(c, e, b, ang) { for (const s of [-1, 1]) { const cx = 200 + s * e.dx, by = e.y + (b.y || -17), w = b.w || 20, th = b.th || 5.5; ptG(c, [[cx - s * w * 0.6, by + ang * 7], [cx, by + 1 - ang], [cx + s * w * 0.7, by - ang * 3 + 2], [cx, by - th - ang], [cx - s * w * 0.62, by + ang * 7 - th]], b.col, 0); } }
+function ptNose(c, o, y, w = 7) { const ey = o.eye.y; c.fillStyle = o.sh; c.beginPath(); c.moveTo(204, ey + 8); c.lineTo(200 + w + 4, y - 1); c.lineTo(204, y + 2); c.fill(); ptL(c, [[203, ey + 8], [200 + w + 2, y - 7], [200 + w * 0.7, y]], 2); ptL(c, [[200 - w, y + 1], [200, y + 5], [200 + w, y + 1]], 2); }
+function ptMouth(c, y, w, type, lip) {
+  const L = 200 - w, R = 200 + w; c.strokeStyle = lip || PT.INK; c.lineWidth = 2.8; c.lineCap = 'round'; c.beginPath();
+  if (type === 'smile') { c.moveTo(L, y - 2); c.quadraticCurveTo(200, y + 8, R, y - 2); c.stroke(); }
+  else if (type === 'smirk') { c.moveTo(L, y + 1); c.quadraticCurveTo(202, y + 5, R + 2, y - 5); c.stroke(); }
+  else if (type === 'frown') { c.moveTo(L, y + 3); c.quadraticCurveTo(200, y - 4, R, y + 3); c.stroke(); }
+  else if (type === 'open' || type === 'grin') { const d = type === 'grin' ? 15 : 13, up = type === 'grin' ? -3 : 0; c.moveTo(L, y + up); c.quadraticCurveTo(200, y + (type === 'grin' ? 4 : -4), R, y + up); c.quadraticCurveTo(200, y + d + 6, L, y + up); c.closePath(); c.fillStyle = '#3a0f16'; c.fill(); c.save(); c.clip(); c.fillStyle = '#f3ead8'; c.fillRect(L, y - 6, w * 2, type === 'grin' ? 10 : 7); c.fillStyle = '#c2475a'; c.beginPath(); c.ellipse(200, y + d + 2, w * 0.6, 6, 0, 0, TAU); c.fill(); c.restore(); c.strokeStyle = PT.INK; c.lineWidth = 2.6; c.stroke(); }
+  else { c.moveTo(L, y); c.quadraticCurveTo(200, y + 2.5, R, y); c.stroke(); }
+  c.strokeStyle = 'rgba(20,10,20,0.3)'; c.lineWidth = 2; c.beginPath(); c.moveTo(200 - w * 0.45, y + (type === 'open' || type === 'grin' ? 21 : 9)); c.quadraticCurveTo(200, y + (type === 'open' || type === 'grin' ? 24 : 12), 200 + w * 0.45, y + (type === 'open' || type === 'grin' ? 21 : 9)); c.stroke();
+}
+function ptTorc(c, y, w = 30, col = '#f2c14a') { c.strokeStyle = PT.INK; c.lineWidth = 12; c.lineCap = 'round'; c.beginPath(); c.moveTo(200 - w, y - 12); c.quadraticCurveTo(200, y + 22, 200 + w, y - 12); c.stroke(); c.strokeStyle = col; c.lineWidth = 7.5; c.stroke(); c.strokeStyle = shade(col, 0.45); c.lineWidth = 2; c.beginPath(); c.moveTo(200 - w + 4, y - 9); c.quadraticCurveTo(200, y + 16, 200 + w - 12, y - 2); c.stroke(); ptC(c, 200 - 7, y + 6, 6.5, col, 2.5); ptC(c, 200 + 7, y + 6, 6.5, col, 2.5); }
+function ptBrooch(c, x, y, r = 13, col = '#f2c14a') { ptC(c, x, y, r, null, 7, PT.INK); ptC(c, x, y, r, null, 4, col); ptL(c, [[x - r - 6, y + r + 5], [x + r + 5, y - r - 6]], 5.5); ptL(c, [[x - r - 6, y + r + 5], [x + r + 5, y - r - 6]], 2.5, shade(col, 0.4)); }
+function ptPlaid(c, col, a = 0.5, gap = 34) { c.save(); c.globalAlpha = a; c.strokeStyle = col; c.lineWidth = 3; c.beginPath(); for (let i = -520; i < 520; i += gap) { c.moveTo(i, 250); c.lineTo(i + 300, 550); c.moveTo(i + 300 + 60, 250); c.lineTo(i + 60, 550); } c.stroke(); c.restore(); }
+/* 一般人形胸像：依序畫後髮→頸→衣→頭→五官→前髮 */
+function ptHuman(c, o, ex) {
+  const e = o.eye, sy = o.sy || 320, sw = o.sw || 122, nw = o.nw || 25; o.sh = o.sh || ptDark(o.skin, 0.2);
+  if (o.back) o.back(c);
+  ptG(c, [[200 - nw, o.cy + o.h * 0.5], [200 - nw - 4, sy + 10], [200 + nw + 4, sy + 10], [200 + nw, o.cy + o.h * 0.5]], o.skin, 3);
+  ptClip(c, [[200 - nw, o.cy], [200 - nw - 4, sy + 10], [200 + nw + 4, sy + 10], [200 + nw, o.cy]], () => { c.fillStyle = o.sh; c.beginPath(); c.ellipse(204, o.cy + o.h * 0.98, o.w * 0.95, 27, 0, 0, TAU); c.fill(); }, false);
+  const torso = ptM([[200, sy + 2], [200 - nw - 8, sy - 5], [200 - sw * 0.72, sy + 6], [200 - sw, sy + 30], [200 - sw - 14, sy + 110], [200 - sw - 8, 580], [200, 580]]);
+  ptS(c, torso, o.cloth, 3.4); ptClip(c, torso, () => { c.fillStyle = 'rgba(12,6,16,0.2)'; ptPath(c, [[250, 250], [236, 400], [262, 600], [460, 600], [460, 250]]); c.fill(); if (o.clothIn) o.clothIn(c); c.strokeStyle = 'rgba(23,14,22,0.55)'; c.lineWidth = 2.6; for (const sd of [-1, 1]) { c.beginPath(); c.moveTo(200 + sd * sw * 0.8, sy + 52); c.quadraticCurveTo(200 + sd * sw * 0.7, sy + 130, 200 + sd * sw * 0.76, 580); c.stroke(); } });
+  if (o.cloak) o.cloak(c, torso);
+  const head = ptHeadPts(o); ptS(c, head, o.skin, 3.4);
+  ptClip(c, head, () => { c.fillStyle = o.sh; ptPath(c, [[200 + o.w * 0.7, o.cy - o.h * 1.1], [200 + o.w * 0.52, o.cy - o.h * 0.25], [200 + o.w * 0.72, o.cy + o.h * 0.3], [200 + o.w * 0.3, o.cy + o.h * 1.1], [200 + o.w * 1.3, o.cy + o.h * 1.1], [200 + o.w * 1.3, o.cy - o.h * 1.1]]); c.fill(); c.globalAlpha = 0.5; for (const sd of [-1, 1]) { c.beginPath(); c.ellipse(200 + sd * e.dx, e.y - 9, (e.ew || 15) * 1.25, 9, 0, 0, TAU); c.fill(); } c.globalAlpha = 1; c.fillStyle = 'rgba(255,255,255,0.14)'; c.beginPath(); c.ellipse(200 - o.w * 0.42, o.cy - o.h * 0.5, o.w * 0.3, o.h * 0.2, -0.3, 0, TAU); c.fill(); if (o.skinIn) o.skinIn(c); });
+  if (o.mid) o.mid(c);
+  const ang = ex === 'a' ? 0.95 : ex === 's' ? -0.25 : (o.browAng === undefined ? 0.2 : o.browAng);
+  ptEyes(c, o, e, ex === 'a' ? 0.28 : ex === 's' ? 0.12 : 0); ptBrows(c, e, o.brow, ang); ptNose(c, o, o.noseY || e.y + 34, o.noseW || 7);
+  ptMouth(c, o.mouthY || e.y + 54, o.mouthW || 15, ex === 's' ? (o.smile || 'smile') : ex === 'a' ? (o.angry || 'frown') : ex === 'o' ? 'open' : (o.mouth || 'neutral'), o.lip);
+  if (o.front) o.front(c);
+}
+const PORTRAITS = {
+  /* 凱爾：主角。石灰刺髮、靛藍紋身、金頸環、番紅花長衫與茜紅格紋斗篷 */
+  cael(c, ex) {
+    ptHalo(c, '#f2c14a', { a: 0.3 });
+    ptHuman(c, { skin: '#e7c19a', cy: 205, w: 60, h: 78, jaw: 0.8, chin: 0.34, cloth: '#dfa233', nw: 26,
+      eye: { y: 205, dx: 27, iris: '#3fa8ff', glow: null, tilt: 2 }, brow: { col: '#6a5a44', w: 22, th: 6 }, mouth: 'neutral', browAng: 0.35,
+      back(c) { ptG(c, ptSpikes(200, 196, 64, 128, -Math.PI * 1.02, Math.PI * 0.02, 7, 3), '#e9dfc4', 3.4); },
+      clothIn(c) { c.fillStyle = '#b97f1e'; c.fillRect(120, 300, 160, 16); c.strokeStyle = PT.INK; c.lineWidth = 2.5; c.beginPath(); c.moveTo(200, 330); c.lineTo(200, 560); c.stroke(); },
+      cloak(c) { const k = [[62, 344], [120, 318], [215, 400], [318, 520], [330, 580], [50, 580]]; ptS(c, k, '#b5332d', 3.4); ptClip(c, k, () => { ptPlaid(c, '#f0c85a', 0.55); ptPlaid(c, '#5a141c', 0.5, 17); c.fillStyle = 'rgba(12,6,16,0.25)'; c.fillRect(40, 440, 320, 140); }); ptBrooch(c, 128, 348, 14); ptTorc(c, 306, 31); },
+      skinIn(c) { ptSpiral(c, 160, 236, 12, '#2f6fd0', 2.6, 1.8, 0.5, 1); c.strokeStyle = '#2f6fd0'; c.lineWidth = 2.6; c.beginPath(); c.moveTo(226, 226); c.lineTo(250, 222); c.moveTo(228, 235); c.lineTo(248, 233); c.moveTo(196, 140); c.lineTo(200, 160); c.lineTo(204, 140); c.stroke(); },
+      front(c) { ptG(c, [[140, 172], [146, 134], [160, 160], [172, 122], [186, 154], [200, 118], [214, 154], [228, 122], [240, 160], [254, 134], [260, 172], [262, 150], [250, 124], [200, 108], [150, 124], [138, 150]], '#f6efdc', 3.2); }
+    }, ex);
+  },
+  /* 達格達：善神、大釜之主。赤褐大鬍、編辮金環 */
+  dagda(c, ex) {
+    ptHalo(c, '#ffb066', { a: 1.2 });
+    ptHuman(c, { skin: '#dba882', cy: 196, w: 68, h: 80, jaw: 0.92, chin: 0.5, cloth: '#6a4a2c', sw: 140, sy: 318, nw: 34,
+      eye: { y: 192, dx: 30, ew: 14, eh: 6.5, iris: '#6a4a22', lid: 0.2 }, brow: { col: '#7a3a1c', w: 28, th: 9, y: -16 }, mouth: 'smile', smile: 'grin', browAng: -0.1, noseW: 10, noseY: 230, mouthY: 250, mouthW: 19,
+      back(c) { ptS(c, [[118, 150], [140, 96], [200, 78], [260, 96], [284, 150], [300, 250], [272, 300], [128, 300], [100, 250]], '#8a3f1c', 3.4); },
+      clothIn(c) { c.fillStyle = '#4a3220'; c.fillRect(0, 430, 400, 150); c.fillStyle = '#c9a24a'; c.fillRect(0, 424, 400, 9); },
+      cloak(c) { ptS(c, [[40, 372], [110, 322], [200, 352], [290, 322], [360, 372], [372, 440], [200, 412], [28, 440]], '#8a6a44', 3.2); ptC(c, 200, 392, 10, '#c9a24a', 3); },
+      front(c) {
+        const beard = [[132, 226], [140, 268], [128, 330], [150, 400], [182, 372], [200, 430], [218, 372], [250, 400], [272, 330], [260, 268], [268, 226], [246, 250], [222, 236], [200, 244], [178, 236], [154, 250]];
+        ptS(c, beard, '#a84f22', 3.4); ptClip(c, beard, () => { c.fillStyle = 'rgba(12,6,16,0.25)'; c.fillRect(214, 220, 80, 230); c.strokeStyle = 'rgba(60,20,8,0.55)'; c.lineWidth = 2.2; for (const x of [150, 168, 186, 214, 232, 250]) { c.beginPath(); c.moveTo(x, 262); c.quadraticCurveTo(x + (x < 200 ? -6 : 6), 320, x + (x < 200 ? 4 : -4), 392); c.stroke(); } });
+        ptS(c, [[150, 240], [172, 228], [198, 236], [200, 246], [202, 236], [228, 228], [250, 240], [226, 254], [200, 250], [174, 254]], '#b85a28', 3);
+        ptMouth(c, 262, 15, ex === 'a' ? 'frown' : ex === 'o' ? 'open' : 'smile');
+        for (const x of [164, 236]) { c.fillStyle = '#f2c14a'; c.strokeStyle = PT.INK; c.lineWidth = 2.4; c.beginPath(); c.roundRect(x - 9, 386, 18, 11, 3); c.fill(); c.stroke(); }
+        ptS(c, [[126, 176], [136, 126], [170, 104], [200, 112], [230, 104], [264, 126], [274, 176], [258, 148], [230, 134], [200, 142], [170, 134], [142, 148]], '#a84f22', 3.2);
+        c.strokeStyle = PT.INK; c.lineWidth = 8; c.beginPath(); c.moveTo(134, 150); c.quadraticCurveTo(200, 122, 266, 150); c.stroke(); c.strokeStyle = '#f2c14a'; c.lineWidth = 4.5; c.stroke(); ptC(c, 200, 135, 7, '#ff8a3c', 2.5);
+      }
+    }, ex);
+  },
+  /* 塔拉尼斯：雷輪之主 */
+  taranis(c, ex) {
+    ptHalo(c, '#ffe066', { a: 2 });
+    c.strokeStyle = rgba('#ffe066', 0.7); c.lineWidth = 7; for (let i = 0; i < 8; i++) { const a = i * TAU / 8 + 0.2; c.beginPath(); c.moveTo(200 + Math.cos(a) * 60, 205 + Math.sin(a) * 60); c.lineTo(200 + Math.cos(a) * 158, 205 + Math.sin(a) * 158); c.stroke(); }
+    ptHuman(c, { skin: '#cbb9a8', cy: 205, w: 61, h: 80, jaw: 0.84, chin: 0.4, cloth: '#27365e', sw: 128, nw: 28,
+      eye: { y: 203, dx: 27, iris: '#fff7c0', pupil: false, sclera: '#fffbe0', glow: '#ffe066', lid: 0.15 }, brow: { col: '#dfe4ea', w: 26, th: 8 }, mouth: 'frown', browAng: 0.7, noseW: 8,
+      back(c) { ptG(c, ptSpikes(200, 190, 64, 138, -Math.PI * 1.2, Math.PI * 0.2, 8, 5), '#aeb8c4', 3.4); },
+      clothIn(c) { c.strokeStyle = '#ffe066'; c.lineWidth = 3.5; c.beginPath(); c.moveTo(150, 410); c.lineTo(172, 440); c.lineTo(158, 446); c.lineTo(184, 490); c.stroke(); ptC(c, 250, 420, 22, null, 4, '#ffe066'); ptC(c, 250, 420, 5, '#ffe066'); c.lineWidth = 2.5; for (let i = 0; i < 6; i++) { const a = i * TAU / 6; c.beginPath(); c.moveTo(250, 420); c.lineTo(250 + Math.cos(a) * 21, 420 + Math.sin(a) * 21); c.stroke(); } },
+      cloak(c) { ptS(c, [[58, 350], [118, 316], [200, 348], [282, 316], [342, 350], [356, 400], [200, 384], [44, 400]], '#3a4c7c', 3.2); ptTorc(c, 304, 30, '#d8dde6'); },
+      front(c) {
+        const b = [[140, 236], [146, 290], [170, 380], [190, 330], [200, 400], [210, 330], [230, 380], [254, 290], [260, 236], [236, 262], [200, 250], [164, 262]]; ptS(c, b, '#c4ccd6', 3.4); ptClip(c, b, () => { c.fillStyle = 'rgba(12,6,16,0.25)'; c.fillRect(212, 230, 60, 180); });
+        ptS(c, [[156, 246], [178, 236], [200, 244], [222, 236], [244, 246], [222, 258], [200, 252], [178, 258]], '#dfe4ea', 2.8); ptMouth(c, 268, 12, ex === 'o' ? 'open' : ex === 's' ? 'smile' : 'frown');
+        ptG(c, [[138, 170], [150, 128], [166, 152], [182, 116], [200, 146], [218, 116], [234, 152], [250, 128], [262, 170], [246, 150], [200, 136], [154, 150]], '#dfe4ea', 3.2);
+        c.strokeStyle = '#ffe066'; c.lineWidth = 3; c.beginPath(); c.moveTo(236, 180); c.lineTo(244, 196); c.lineTo(238, 198); c.lineTo(248, 218); c.stroke();
+      }
+    }, ex);
+  },
+  /* 馬南南：海之子，霧的兜帽 */
+  manannan(c, ex) {
+    ptHalo(c, '#4fc3f7', { a: 3 });
+    c.strokeStyle = rgba('#bfefff', 0.5); c.lineWidth = 4; for (const y of [120, 170, 290]) { c.beginPath(); for (let x = 30; x <= 370; x += 10) { const yy = y + Math.sin(x * 0.05 + y) * 9; x === 30 ? c.moveTo(x, yy) : c.lineTo(x, yy); } c.stroke(); }
+    ptHuman(c, { skin: '#cddccc', cy: 208, w: 58, h: 78, jaw: 0.78, chin: 0.36, cloth: '#2c5f74', sw: 126,
+      eye: { y: 206, dx: 26, iris: '#2fb6c8', lid: 0.3, eh: 7 }, brow: { col: '#7fa8a8', w: 22, th: 5 }, mouth: 'smile', browAng: -0.1,
+      back(c) { ptS(c, [[104, 240], [96, 150], [140, 88], [200, 70], [260, 88], [304, 150], [296, 240], [318, 330], [82, 330]], '#3d7f96', 3.4); ptS(c, [[124, 226], [120, 160], [152, 110], [200, 96], [248, 110], [280, 160], [276, 226], [284, 300], [116, 300]], '#16303c', 0); },
+      clothIn(c) { c.strokeStyle = '#8fdcf0'; c.lineWidth = 3; for (const y of [420, 456, 492]) { c.beginPath(); for (let x = 60; x <= 340; x += 8) { const yy = y + Math.sin(x * 0.09 + y) * 6; x === 60 ? c.moveTo(x, yy) : c.lineTo(x, yy); } c.stroke(); } },
+      cloak(c) { ptS(c, [[52, 360], [112, 312], [176, 340], [200, 372], [224, 340], [288, 312], [348, 360], [360, 410], [200, 396], [40, 410]], '#3d7f96', 3.2); ptC(c, 200, 372, 13, '#e8f6f0', 3); ptSpiral(c, 200, 372, 9, '#3d7f96', 2, 1.6); },
+      front(c) {
+        const b = [[144, 240], [140, 300], [158, 372], [176, 336], [190, 410], [204, 344], [222, 396], [240, 330], [258, 300], [256, 240], [232, 262], [200, 252], [168, 262]]; ptS(c, b, '#8fc8c0', 3.4); ptClip(c, b, () => { c.fillStyle = 'rgba(12,6,16,0.22)'; c.fillRect(212, 230, 60, 190); c.strokeStyle = 'rgba(20,70,80,0.5)'; c.lineWidth = 2; for (const x of [160, 180, 220, 240]) { c.beginPath(); c.moveTo(x, 270); c.quadraticCurveTo(x - 8, 310, x + 4, 360); c.stroke(); } });
+        ptS(c, [[158, 248], [180, 238], [200, 246], [220, 238], [242, 248], [220, 260], [200, 254], [180, 260]], '#a8dcd4', 2.8); ptMouth(c, 268, 12, ex === 'a' ? 'frown' : ex === 'o' ? 'open' : 'smile');
+        ptS(c, [[122, 214], [118, 158], [150, 110], [200, 94], [250, 110], [282, 158], [278, 214], [262, 160], [236, 132], [200, 124], [164, 132], [138, 160]], '#4a94ac', 3.4);
+      }
+    }, ex);
+  },
+  /* 茉莉甘：戰鴉女王 */
+  morrigan(c, ex) {
+    ptHalo(c, '#ff5a5a', { a: 4 });
+    ptHuman(c, { skin: '#ece2e2', cy: 206, w: 56, h: 78, jaw: 0.7, chin: 0.22, cloth: '#1c1420', sw: 116, nw: 21, lip: '#8a1424',
+      eye: { y: 206, dx: 25, iris: '#e8203a', glow: '#ff3a4a', tilt: 5, lash: true, ew: 16 }, brow: { col: '#17101c', w: 22, th: 4.5 }, mouth: 'smirk', smile: 'smirk', browAng: 0.45, noseW: 5.5,
+      back(c) { ptS(c, [[120, 150], [140, 92], [200, 74], [260, 92], [280, 150], [300, 300], [322, 470], [262, 520], [138, 520], [78, 470], [100, 300]], '#17101c', 3.4);
+        for (let i = 0; i < 9; i++) { const a = -Math.PI * 0.93 + i * 0.26, x = 200 + Math.cos(a) * 82, y = 168 + Math.sin(a) * 82; c.save(); c.translate(x, y); c.rotate(a + Math.PI / 2); ptS(c, [[0, 8], [-9, -18], [0, -52], [9, -18]], i % 2 ? '#2a1c30' : '#17101c', 2.6); c.strokeStyle = '#7a2a3a'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(0, 4); c.lineTo(0, -44); c.stroke(); c.restore(); } },
+      cloak(c) { for (let i = 0; i < 9; i++) { const k = i - 4, x = 200 + k * 36, y = 348 + Math.abs(k) * 7; c.save(); c.translate(x, y); c.rotate(k * 0.16); ptS(c, [[0, -34], [-22, 10], [0, 78], [22, 10]], i % 2 ? '#2a1c30' : '#1c1420', 3); c.strokeStyle = '#7a2a3a'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, -22); c.lineTo(0, 62); c.stroke(); c.restore(); } ptTorc(c, 302, 26, '#c8ccd6'); },
+      skinIn(c) { c.fillStyle = 'rgba(200,24,44,0.78)'; c.fillRect(120, 195, 160, 21); },
+      front(c) { ptS(c, [[136, 250], [130, 170], [150, 120], [200, 100], [250, 120], [270, 170], [264, 250], [252, 180], [226, 138], [204, 150], [196, 132], [170, 142], [148, 184]], '#17101c', 3.2); ptL(c, [[150, 150], [144, 200], [140, 246]], 2, '#4a3a58'); ptL(c, [[250, 150], [256, 200], [260, 246]], 2, '#4a3a58'); }
+    }, ex);
+  },
+  /* 魯格：長臂的光之神 */
+  lugh(c, ex) {
+    ptHalo(c, '#ffb347', { a: 5 });
+    c.fillStyle = rgba('#ffe9a8', 0.55); for (let i = 0; i < 16; i++) { const a = i * TAU / 16; c.beginPath(); c.moveTo(200 + Math.cos(a - 0.05) * 96, 205 + Math.sin(a - 0.05) * 96); c.lineTo(200 + Math.cos(a) * (i % 2 ? 150 : 168), 205 + Math.sin(a) * (i % 2 ? 150 : 168)); c.lineTo(200 + Math.cos(a + 0.05) * 96, 205 + Math.sin(a + 0.05) * 96); c.fill(); }
+    c.save(); c.translate(326, 150); c.rotate(0.2); ptG(c, [[-5, 400], [-5, 20], [5, 20], [5, 400]], '#7a5a34', 3); ptG(c, [[0, -70], [17, -18], [7, 10], [7, 26], [-7, 26], [-7, 10], [-17, -18]], '#f6f2e0', 3.2); c.strokeStyle = '#ffb347'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(0, -56); c.lineTo(0, 18); c.stroke(); c.restore(); ptGlow(c, 318, 120, 60, '#ffd76a', 0.55);
+    ptHuman(c, { skin: '#f0cfa0', cy: 205, w: 57, h: 77, jaw: 0.74, chin: 0.28, cloth: '#f3ead2', sw: 120, nw: 23,
+      eye: { y: 205, dx: 26, iris: '#ff9a1a', glow: '#ffb347', tilt: 3 }, brow: { col: '#b8862a', w: 22, th: 5 }, mouth: 'smirk', smile: 'smile', browAng: 0.1, noseW: 6,
+      back(c) { ptS(c, [[118, 160], [136, 96], [200, 76], [264, 96], [282, 160], [296, 250], [286, 330], [246, 300], [154, 300], [114, 330], [104, 250]], '#e8b23a', 3.4); },
+      clothIn(c) { c.strokeStyle = '#e0a83a'; c.lineWidth = 3; c.beginPath(); triskele(c, 200, 440, 34, 0); c.stroke(); },
+      cloak(c) { const k = [[338, 344], [282, 318], [196, 396], [96, 520], [84, 580], [350, 580]]; ptS(c, k, '#2f8a5a', 3.4); ptClip(c, k, () => { ptPlaid(c, '#f2c14a', 0.45, 40); c.fillStyle = 'rgba(12,6,16,0.22)'; c.fillRect(250, 300, 120, 280); }); ptBrooch(c, 274, 348, 13); ptTorc(c, 304, 28); },
+      front(c) { ptS(c, [[132, 232], [126, 166], [148, 118], [200, 100], [252, 118], [274, 166], [268, 232], [254, 176], [232, 146], [214, 162], [196, 136], [176, 158], [150, 168], [142, 200]], '#f2c24a', 3.2); ptL(c, [[160, 128], [152, 160]], 2, '#b8862a'); ptL(c, [[238, 126], [246, 156]], 2, '#b8862a');
+        c.strokeStyle = PT.INK; c.lineWidth = 8; c.beginPath(); c.moveTo(136, 156); c.quadraticCurveTo(200, 134, 264, 156); c.stroke(); c.strokeStyle = '#fff3c0'; c.lineWidth = 4.5; c.stroke(); ptC(c, 200, 143, 9, '#ffb347', 2.6); ptGlow(c, 200, 143, 22, '#ffe9a8', 0.7); }
+    }, ex);
+  },
+  /* 布麗姬：聖焰女神 */
+  brigid(c, ex) {
+    ptHalo(c, '#f7e3a6', { a: 0.9 });
+    ptHuman(c, { skin: '#f3d3b4', cy: 207, w: 55, h: 76, jaw: 0.7, chin: 0.24, cloth: '#f3efe2', sw: 114, nw: 21, lip: '#b0443a',
+      eye: { y: 206, dx: 25, iris: '#3f9a5a', tilt: 3, lash: true }, brow: { col: '#a8431c', w: 21, th: 4.5 }, mouth: 'smile', browAng: -0.15, noseW: 5.5,
+      back(c) { const h = [[114, 170], [132, 100], [200, 78], [268, 100], [286, 170], [312, 260], [300, 330], [332, 400], [300, 470], [318, 540], [82, 540], [100, 470], [68, 400], [100, 330], [88, 260]]; ptS(c, h, '#d8501c', 3.4); ptClip(c, h, () => { c.fillStyle = '#ff9a2a'; for (const q of [[92, 420, 28], [306, 430, 30], [120, 500, 30], [280, 506, 30]]) { c.beginPath(); c.ellipse(q[0], q[1], q[2], q[2] * 1.7, 0, 0, TAU); c.fill(); } c.fillStyle = 'rgba(12,6,16,0.2)'; c.fillRect(250, 80, 120, 470); });
+        for (const q of [[70, 330, -0.4], [330, 322, 0.4], [56, 420, -0.2], [344, 414, 0.25]]) { c.save(); c.translate(q[0], q[1]); c.rotate(q[2]); ptS(c, [[0, 18], [-11, -4], [0, -34], [11, -4]], '#ffb43a', 2.4); c.restore(); ptGlow(c, q[0], q[1], 30, '#ff8a2a', 0.5); } },
+      clothIn(c) { c.fillStyle = '#3f8a5a'; c.fillRect(0, 300, 400, 12); c.fillRect(193, 310, 14, 270); },
+      cloak(c) { ptS(c, [[64, 352], [122, 316], [200, 356], [278, 316], [336, 352], [348, 404], [200, 388], [52, 404]], '#e8e2d0', 3.2); c.save(); c.translate(200, 372); for (let k = 0; k < 4; k++) { c.rotate(Math.PI / 2); ptG(c, [[-4.5, -17], [0.5, -17], [0.5, -4], [-4.5, -4]], '#c9a24a', 2); } ptG(c, [[-4.5, -4.5], [4.5, -4.5], [4.5, 4.5], [-4.5, 4.5]], '#e8c86a', 2); c.restore(); },
+      skinIn(c) { c.fillStyle = 'rgba(170,90,50,0.55)'; for (const q of [[166, 228], [174, 234], [160, 236], [226, 228], [234, 234], [240, 227], [200, 224]]) { c.beginPath(); c.arc(q[0], q[1], 1.7, 0, TAU); c.fill(); } c.fillStyle = 'rgba(230,110,90,0.22)'; c.beginPath(); c.ellipse(164, 238, 15, 9, 0, 0, TAU); c.fill(); c.beginPath(); c.ellipse(236, 238, 15, 9, 0, 0, TAU); c.fill(); },
+      front(c) { ptS(c, [[134, 240], [128, 168], [150, 120], [200, 102], [250, 120], [272, 168], [266, 240], [256, 184], [238, 150], [200, 164], [176, 140], [150, 176]], '#e8601f', 3.2); ptL(c, [[176, 122], [160, 160], [150, 210]], 2, '#ffb43a'); ptL(c, [[226, 122], [244, 160], [254, 214]], 2, '#a8380e');
+        c.strokeStyle = PT.INK; c.lineWidth = 7; c.beginPath(); c.moveTo(138, 160); c.quadraticCurveTo(200, 140, 262, 160); c.stroke(); c.strokeStyle = '#f2c14a'; c.lineWidth = 4; c.stroke(); ptS(c, [[200, 158], [191, 144], [200, 120], [209, 144]], '#ffb43a', 2.4); ptGlow(c, 200, 138, 22, '#ff9a2a', 0.7); }
+    }, ex);
+  },
+  /* 凱莉亞赫：寒冬老嫗，藍面獨眼 */
+  cailleach(c, ex) {
+    ptHalo(c, '#b8ecff', { a: 2.4 });
+    c.strokeStyle = rgba('#e6f8ff', 0.75); c.lineWidth = 2.5; for (const q of [[70, 120, 16], [330, 150, 20], [60, 290, 13], [342, 300, 15], [200, 48, 12]]) { for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3; c.beginPath(); c.moveTo(q[0] - Math.cos(a) * q[2], q[1] - Math.sin(a) * q[2]); c.lineTo(q[0] + Math.cos(a) * q[2], q[1] + Math.sin(a) * q[2]); c.stroke(); } }
+    ptHuman(c, { skin: '#9fb9cc', cy: 212, w: 57, h: 76, jaw: 0.72, chin: 0.26, cloth: '#3a3f5a', sw: 118, sy: 326, nw: 20,
+      eye: { y: 210, dx: 26, iris: '#e6fbff', glow: '#b8ecff', pupil: true, lid: 0.3, only: -1, eh: 7.5 }, brow: { col: '#eef4f8', w: 24, th: 6 }, mouth: 'frown', smile: 'smirk', browAng: 0.7, noseW: 10, noseY: 252, mouthY: 270,
+      back(c) { ptG(c, ptSpikes(200, 200, 70, 150, -Math.PI * 1.25, Math.PI * 0.25, 11, 7), '#eef4f8', 3.2); ptS(c, [[92, 300], [86, 170], [128, 96], [200, 74], [272, 96], [314, 170], [308, 300], [340, 380], [60, 380]], '#2c3048', 3.4); ptS(c, [[118, 280], [114, 176], [146, 118], [200, 102], [254, 118], [286, 176], [282, 280], [298, 340], [102, 340]], '#12141f', 0); },
+      cloak(c) { ptS(c, [[46, 372], [104, 322], [176, 346], [200, 388], [224, 346], [296, 322], [354, 372], [368, 440], [200, 420], [32, 440]], '#2c3048', 3.2); c.strokeStyle = '#b8ecff'; c.lineWidth = 2.5; c.beginPath(); for (let x = 60; x <= 340; x += 20) { c.moveTo(x, 420 + Math.abs(x - 200) * 0.06); c.lineTo(x + 10, 404 + Math.abs(x - 200) * 0.06); c.lineTo(x + 20, 420 + Math.abs(x - 200) * 0.06); } c.stroke(); ptC(c, 200, 384, 11, '#b8ecff', 3); },
+      skinIn(c) { c.strokeStyle = 'rgba(40,60,90,0.55)'; c.lineWidth = 1.8; c.beginPath(); for (const q of [[150, 176, 250, 176], [156, 166, 244, 166], [146, 232, 164, 244], [254, 232, 236, 244], [170, 262, 180, 284], [230, 262, 220, 284]]) { c.moveTo(q[0], q[1]); c.quadraticCurveTo((q[0] + q[2]) / 2, (q[1] + q[3]) / 2 - 5, q[2], q[3]); } c.stroke(); },
+      front(c) { ptL(c, [[210, 210], [226, 206], [244, 212]], 3.4); ptL(c, [[220, 196], [234, 224]], 2, '#5a7088'); ptL(c, [[230, 194], [242, 220]], 2, '#5a7088');
+        ptS(c, [[124, 238], [120, 172], [148, 124], [200, 106], [252, 124], [280, 172], [276, 238], [262, 176], [236, 146], [212, 158], [190, 138], [162, 150], [140, 186]], '#eef4f8', 3.2); ptL(c, [[148, 150], [136, 200], [132, 246]], 2, '#a8bccc'); }
+    }, ex);
+  },
+  /* 艾波娜：馬之女神 */
+  epona(c, ex) {
+    ptHalo(c, '#9be86b', { a: 1.6 });
+    ptHuman(c, { skin: '#eac6a0', cy: 207, w: 56, h: 76, jaw: 0.74, chin: 0.26, cloth: '#3f8a4a', sw: 116, nw: 22, lip: '#a8483a',
+      eye: { y: 206, dx: 25, iris: '#7a4a1c', tilt: 2, lash: true, ew: 16, eh: 9 }, brow: { col: '#5a2f14', w: 21, th: 5 }, mouth: 'smile', smile: 'smile', browAng: -0.25, noseW: 5.5,
+      back(c) { const m = [[250, 96], [300, 70], [346, 110], [352, 200], [330, 300], [352, 400], [318, 480], [300, 400], [296, 300], [280, 200], [262, 150]]; ptS(c, m, '#7a3f1a', 3.4); ptClip(c, m, () => { c.strokeStyle = '#a8602a'; c.lineWidth = 3; for (const k of [0, 14, 28]) { c.beginPath(); c.moveTo(280 + k, 100); c.quadraticCurveTo(330 + k, 240, 304 + k, 460); c.stroke(); } });
+        ptS(c, [[120, 180], [136, 100], [200, 80], [264, 100], [280, 180], [284, 260], [116, 260]], '#7a3f1a', 3.4); ptS(c, [[272, 96], [292, 84], [300, 106], [284, 116]], '#f2c14a', 2.6); },
+      clothIn(c) { c.strokeStyle = '#d8f0a8'; c.lineWidth = 3; c.beginPath(); c.moveTo(150, 520); c.quadraticCurveTo(170, 440, 160, 400); for (const q of [[156, 420, -14], [162, 440, 14], [158, 460, -14], [164, 480, 14]]) { c.moveTo(q[0], q[1]); c.lineTo(q[0] + q[2], q[1] - 16); } c.stroke(); },
+      cloak(c) { ptS(c, [[62, 354], [120, 316], [200, 350], [280, 316], [338, 354], [350, 404], [200, 386], [50, 404]], '#2f6a3a', 3.2); ptC(c, 200, 370, 14, '#f2c14a', 3); c.fillStyle = PT.INK; ptPoly(c, [[193, 378], [192, 368], [197, 362], [200, 357], [203, 362], [209, 368], [209, 374], [204, 373], [202, 378]]); c.fill(); ptTorc(c, 302, 26); },
+      skinIn(c) { c.fillStyle = 'rgba(230,110,80,0.25)'; c.beginPath(); c.ellipse(164, 238, 15, 9, 0, 0, TAU); c.fill(); c.beginPath(); c.ellipse(236, 238, 15, 9, 0, 0, TAU); c.fill(); },
+      front(c) { ptS(c, [[134, 226], [128, 164], [150, 118], [200, 100], [250, 118], [272, 164], [268, 226], [258, 176], [236, 142], [206, 150], [180, 172], [150, 174]], '#8a4a20', 3.2); ptL(c, [[236, 130], [252, 164], [258, 204]], 2, '#5a2f14'); ptL(c, [[170, 124], [152, 160]], 2, '#b8702f');
+        for (const q of [[140, 150, -0.5], [150, 132, -0.2], [166, 120, 0.1]]) { c.save(); c.translate(q[0], q[1]); c.rotate(q[2]); ptS(c, [[0, 6], [-5, -4], [0, -18], [5, -4]], '#f2d76a', 2); c.restore(); } }
+    }, ex);
+  },
+  /* 普卡：變形妖精商人 */
+  puca(c, ex) {
+    ptHalo(c, '#ffd76a', { a: 0.2 });
+    for (const s of [-1, 1]) { c.save(); c.translate(200 + s * 62, 196); c.rotate(s * 1.05 + (s > 0 ? 0.1 : 0)); ptS(c, [[-18, 10], [-14, -60], [0, -118], [14, -60], [18, 10]], '#2a2430', 3.4); ptS(c, [[-8, 0], [-6, -54], [0, -94], [6, -54], [8, 0]], '#8a5a6a', 0); c.restore(); }
+    for (const s of [-1, 1]) { c.save(); c.translate(200 + s * 30, 140); c.rotate(s * 0.25); ptS(c, [[-10, 6], [-7, -30], [s * 4, -58], [8, -28], [10, 6]], '#d9d2b0', 3.2); c.restore(); }
+    const body = ptM([[200, 330], [150, 326], [92, 352], [62, 440], [56, 580], [200, 580]]); ptS(c, body, '#5a3f2a', 3.4); ptClip(c, body, () => { ptPlaid(c, '#c9a24a', 0.35, 44); c.fillStyle = 'rgba(12,6,16,0.26)'; c.fillRect(230, 300, 200, 280); });
+    const head = ptM([[200, 122], [150, 128], [118, 176], [122, 230], [150, 276], [178, 304], [200, 312]]); ptS(c, head, '#2f2836', 3.4); ptClip(c, head, () => { c.fillStyle = 'rgba(8,4,12,0.4)'; c.fillRect(224, 110, 80, 220); c.fillStyle = '#463a50'; c.beginPath(); c.ellipse(200, 268, 34, 36, 0, 0, TAU); c.fill(); });
+    for (const s of [-1, 1]) { const x = 200 + s * 34, y = 202; ptC(c, x, y, 20, '#ffd76a', 3.2); ptC(c, x, y, 20, null, 0); c.fillStyle = '#12080a'; c.beginPath(); c.ellipse(x, y, ex === 'o' ? 7 : 4, 15, 0, 0, TAU); c.fill(); ptC(c, x - 6, y - 7, 4, '#fff'); ptGlow(c, x, y, 34, '#ffd76a', 0.5); if (ex === 'a' || ex === 's') { c.fillStyle = '#2f2836'; c.strokeStyle = PT.INK; c.lineWidth = 3; c.beginPath(); c.moveTo(x - 24, y - 24); c.lineTo(x + 24, y - 24); c.lineTo(x + 24, y - (ex === 'a' ? (s > 0 ? 14 : 4) : 9) + (ex === 'a' && s < 0 ? -10 : 0)); c.lineTo(x - 24, y - (ex === 'a' ? (s > 0 ? 4 : 14) : 9)); c.closePath(); c.fill(); c.stroke(); } }
+    ptS(c, [[190, 250], [200, 244], [210, 250], [204, 260], [196, 260]], '#12080a', 2); ptMouth(c, 276, 30, ex === 'a' ? 'frown' : 'grin');
+    ptS(c, [[186, 308], [200, 352], [214, 308]], '#2f2836', 3); ptS(c, [[170, 124], [184, 96], [200, 118], [216, 92], [232, 124], [200, 136]], '#2f2836', 3);
+    c.strokeStyle = PT.INK; c.lineWidth = 5; c.beginPath(); c.moveTo(318, 300); c.lineTo(318, 410); c.stroke(); c.strokeStyle = '#c9a24a'; c.lineWidth = 2.5; c.stroke(); ptG(c, [[300, 410], [336, 410], [342, 462], [294, 462]], '#ffe9a8', 3.2); ptG(c, [[296, 404], [340, 404], [336, 414], [300, 414]], '#c9a24a', 2.6); ptGlow(c, 318, 436, 80, '#ffd76a', 0.7);
+  },
+  /* 杜拉漢：無頭騎士，頭提在手上 */
+  dullahan(c, ex) {
+    ptHalo(c, '#b8ff7a', { a: 1, y: 215 });
+    const body = ptM([[200, 232], [150, 214], [84, 250], [50, 340], [40, 580], [200, 580]]); ptS(c, body, '#2e2338', 3.4); ptClip(c, body, () => { c.fillStyle = 'rgba(8,4,12,0.35)'; c.fillRect(236, 200, 200, 380); c.fillStyle = '#6a2a3a'; ptPoly(c, [[200, 250], [150, 560], [250, 560]]); c.fill(); c.strokeStyle = '#c9a24a'; c.lineWidth = 3; for (const y of [300, 350, 400, 450]) { c.beginPath(); c.moveTo(184, y); c.lineTo(216, y); c.stroke(); } });
+    ptS(c, [[132, 232], [118, 150], [150, 190], [200, 214], [250, 190], [282, 150], [268, 232], [200, 262]], '#3d2f4c', 3.4); ptS(c, [[156, 226], [200, 240], [244, 226], [200, 252]], '#07040a', 2.4);
+    for (let i = 0; i < 5; i++) { const x = 172 + i * 14, h = 40 + Math.sin(i * 2.1) * 16; ptS(c, [[x - 9, 232], [x - 4, 232 - h * 0.5], [x + (i - 2) * 3, 232 - h], [x + 6, 232 - h * 0.4], [x + 9, 232]], i % 2 ? '#d8ffa0' : '#8fe05a', 0); } ptGlow(c, 200, 196, 70, '#b8ff7a', 0.6);
+    const hx = 200, hy = 398; ptL(c, [[hx - 6, hy - 70], [hx - 2, hy - 100], [hx + 8, hy - 122]], 9, '#1c1424'); ptGlow(c, hx, hy, 110, '#b8ff7a', 0.45);
+    const hd = [[hx, hy - 66], [hx - 44, hy - 58], [hx - 58, hy - 14], [hx - 50, hy + 30], [hx - 22, hy + 60], [hx, hy + 64], [hx + 22, hy + 60], [hx + 50, hy + 30], [hx + 58, hy - 14], [hx + 44, hy - 58]]; ptS(c, hd, '#c9dba0', 3.4); ptClip(c, hd, () => { c.fillStyle = 'rgba(40,60,20,0.35)'; c.fillRect(hx + 16, hy - 80, 60, 160); c.fillStyle = 'rgba(40,60,20,0.3)'; for (const q of [[hx - 30, hy - 36, 9], [hx + 34, hy + 30, 7], [hx - 38, hy + 22, 6]]) { c.beginPath(); c.arc(q[0], q[1], q[2], 0, TAU); c.fill(); } });
+    for (const s of [-1, 1]) { const x = hx + s * 24, y = hy - 14; ptS(c, [[x - 15, y + (ex === 'a' ? -2 * s : 2)], [x, y - 12], [x + 15, y + (ex === 'a' ? 2 * s : 2)], [x, y + 11]], '#12080a', 2.6); ptC(c, x, y, 5.5, ex === 'a' ? '#ffe066' : '#ff8a1a'); ptGlow(c, x, y, 24, '#ffb43a', 0.7); }
+    c.fillStyle = '#12080a'; ptPoly(c, [[hx, hy + 2], [hx - 5, hy + 14], [hx + 5, hy + 14]]); c.fill();
+    c.beginPath(); c.moveTo(hx - 46, hy + 14); c.quadraticCurveTo(hx, hy + 34, hx + 46, hy + 14); c.quadraticCurveTo(hx, hy + 66, hx - 46, hy + 14); c.closePath(); c.fillStyle = '#1a0a0c'; c.fill(); c.save(); c.clip(); c.fillStyle = '#f3ead2'; c.strokeStyle = PT.INK; c.lineWidth = 1.6; for (let i = -4; i <= 4; i++) { c.fillRect(hx + i * 10 - 4.5, hy + 16, 9, 12 - Math.abs(i)); c.strokeRect(hx + i * 10 - 4.5, hy + 16, 9, 12 - Math.abs(i)); c.fillRect(hx + i * 10 - 4, hy + 38 + Math.abs(i) * -2.6 + 6, 8, 9); } c.restore(); c.strokeStyle = PT.INK; c.lineWidth = 3; c.stroke();
+    ptS(c, [[hx - 40, hy - 62], [hx - 20, hy - 82], [hx - 6, hy - 64], [hx + 8, hy - 86], [hx + 24, hy - 62], [hx + 44, hy - 70], [hx + 40, hy - 50], [hx, hy - 58], [hx - 44, hy - 48]], '#3a3040', 3);
+    for (const s of [-1, 1]) ptS(c, [[hx + s * 60, hy + 40], [hx + s * 84, hy + 24], [hx + s * 96, hy + 60], [hx + s * 76, hy + 86], [hx + s * 52, hy + 76]], '#1c1424', 3.2);
+  },
+  /* 克羅姆．克魯赫：黃金面具的公羊角巨蛇 */
+  crom(c, ex) {
+    ptHalo(c, '#ff8a2a', { a: 2.2 });
+    const neck = ptM([[200, 340], [130, 330], [100, 420], [96, 580], [200, 580]]); ptS(c, neck, '#4a352c', 3.4); ptClip(c, neck, () => { c.fillStyle = 'rgba(8,4,12,0.3)'; c.fillRect(236, 300, 100, 280); for (const y of [400, 452, 504]) { c.fillStyle = '#c9962a'; c.fillRect(80, y, 240, 15); c.strokeStyle = PT.INK; c.lineWidth = 2.4; c.strokeRect(80, y, 240, 15); } for (const q of [[160, 376], [240, 376], [200, 432], [150, 484], [250, 484]]) ptSpiral(c, q[0], q[1], 10, '#ff8a2a', 2, 1.6); });
+    for (const s of [-1, 1]) { c.save(); c.translate(200 + s * 74, 176); c.scale(s, 1); c.beginPath(); spiralPath(c, 34, 30, 62, 10, 1.35, -Math.PI * 0.75, 1); c.strokeStyle = PT.INK; c.lineWidth = 36; c.lineCap = 'round'; c.stroke(); c.strokeStyle = '#e6dcc0'; c.lineWidth = 29; c.stroke(); c.strokeStyle = 'rgba(90,70,40,0.5)'; c.lineWidth = 2; for (let i = 0; i < 12; i++) { const k = i / 12, a = -Math.PI * 0.75 + k * 1.35 * TAU, r = lerp(62, 10, k), x = 34 + Math.cos(a) * r, y = 30 + Math.sin(a) * r, w = 14 * (1 - k * 0.6); c.beginPath(); c.moveTo(x - Math.cos(a) * w, y - Math.sin(a) * w); c.lineTo(x + Math.cos(a) * w, y + Math.sin(a) * w); c.stroke(); } c.restore(); }
+    const head = ptM([[200, 96], [140, 106], [104, 170], [112, 240], [150, 312], [178, 362], [200, 372]]); ptS(c, head, '#d9a52e', 3.6); ptClip(c, head, () => { c.fillStyle = 'rgba(70,30,0,0.3)'; c.fillRect(226, 80, 100, 320); c.fillStyle = '#f2c85a'; c.beginPath(); c.ellipse(176, 150, 30, 44, 0.4, 0, TAU); c.fill(); ptSpiral(c, 200, 150, 26, '#8a5a12', 3, 2.2, 0, 1); ptSpiral(c, 150, 258, 13, '#8a5a12', 2.4, 1.6, 1, 1); ptSpiral(c, 250, 258, 13, '#8a5a12', 2.4, 1.6, 2, -1); c.strokeStyle = '#8a5a12'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(200, 180); c.lineTo(200, 300); c.stroke(); });
+    for (const s of [-1, 1]) { const x = 200 + s * 46, y = 214; ptS(c, [[x - s * 30, y + 10], [x - s * 4, y - 12 - (ex === 'a' ? 0 : 4)], [x + s * 30, y - 14], [x + s * 6, y + 12]], '#1a0805', 3); c.fillStyle = ex === 'a' || ex === 'o' ? '#ffe066' : '#ff6a1a'; c.beginPath(); c.ellipse(x + s * 2, y - 1, 9, 9, 0, 0, TAU); c.fill(); c.fillStyle = '#1a0805'; c.beginPath(); c.ellipse(x + s * 2, y - 1, 2.6, 9, 0, 0, TAU); c.fill(); ptGlow(c, x, y, 36, '#ff7a2a', 0.7); }
+    for (const s of [-1, 1]) ptS(c, [[200 + s * 10, 318], [200 + s * 18, 312], [200 + s * 20, 324]], '#3a1c08', 2);
+    if (ex === 'o' || ex === 'a') { const m = [[150, 330], [200, 346], [250, 330], [226, 398], [200, 410], [174, 398]]; ptS(c, m, '#2a0805', 3.2); for (const s of [-1, 1]) ptG(c, [[200 + s * 34, 338], [200 + s * 24, 342], [200 + s * 28, 378]], '#f3ead2', 2.4); ptL(c, [[200, 372], [196, 400], [190, 418]], 4, '#c2273a'); ptL(c, [[196, 400], [204, 420]], 4, '#c2273a'); ptGlow(c, 200, 372, 50, '#ff8a2a', 0.6); }
+    else ptL(c, [[154, 334], [200, 352], [246, 334]], 3.2);
+  },
+  /* 巴羅爾：邪眼之王。ex o＝邪眼全開 */
+  balor(c, ex) {
+    const open = ex === 'o' ? 1 : ex === 'a' ? 0.55 : 0.3, fire = ex === 'o';
+    ptHalo(c, fire ? '#ff3a0a' : '#ff7a3a', { a: 3.3, r: 180 });
+    const body = ptM([[200, 380], [120, 372], [40, 400], [-10, 480], [-10, 580], [200, 580]]); ptS(c, body, '#2a3f34', 3.4); ptClip(c, body, () => { c.fillStyle = 'rgba(8,4,12,0.3)'; c.fillRect(240, 360, 200, 220); c.strokeStyle = '#4f8a6a'; c.lineWidth = 3; for (const x of [40, 90, 310, 360]) { c.beginPath(); c.moveTo(x, 400); c.quadraticCurveTo(x + 14, 470, x - 6, 560); c.stroke(); } });
+    for (let i = 0; i < 7; i++) { const k = i - 3, x = 200 + k * 34, y = 92 + Math.abs(k) * 12; c.save(); c.translate(x, y); c.rotate(k * 0.14); ptS(c, [[-13, 26], [-7, -18], [0, -58 + Math.abs(k) * 6], [7, -18], [13, 26]], '#e6dcc0', 3.2); c.restore(); }
+    const head = ptM([[200, 84], [120, 92], [70, 160], [64, 250], [96, 330], [150, 386], [200, 396]]); ptS(c, head, '#77866f', 3.6); ptClip(c, head, () => { c.fillStyle = 'rgba(12,16,10,0.34)'; ptPath(c, [[250, 60], [228, 200], [262, 300], [220, 410], [360, 410], [360, 60]]); c.fill(); c.strokeStyle = 'rgba(30,40,26,0.6)'; c.lineWidth = 2.6; c.beginPath(); for (const q of [[110, 150, 150, 132], [250, 132, 290, 150], [96, 286, 130, 300], [270, 300, 304, 286], [150, 108, 250, 108]]) { c.moveTo(q[0], q[1]); c.quadraticCurveTo((q[0] + q[2]) / 2, (q[1] + q[3]) / 2 - 8, q[2], q[3]); } c.stroke(); });
+    // 邪眼
+    const ex0 = 200, ey = 196, RW = 76, RH = 50;
+    if (fire) ptGlow(c, ex0, ey, 170, '#ff3a0a', 0.75);
+    c.beginPath(); c.ellipse(ex0, ey, RW, RH, 0, 0, TAU); c.fillStyle = '#1a0805'; c.fill(); c.save(); c.clip();
+    const g = c.createRadialGradient(ex0, ey, 4, ex0, ey, RW); g.addColorStop(0, '#fff3c0'); g.addColorStop(0.3, fire ? '#ff5a1a' : '#e0a02a'); g.addColorStop(1, fire ? '#5a0a05' : '#4a2f08'); c.fillStyle = g; c.fillRect(ex0 - RW, ey - RH, RW * 2, RH * 2);
+    c.strokeStyle = 'rgba(40,10,0,0.5)'; c.lineWidth = 2; for (let i = 0; i < 24; i++) { const a = i * TAU / 24; c.beginPath(); c.moveTo(ex0 + Math.cos(a) * 16, ey + Math.sin(a) * 16); c.lineTo(ex0 + Math.cos(a) * 72, ey + Math.sin(a) * 50); c.stroke(); }
+    c.fillStyle = '#0a0406'; c.beginPath(); c.ellipse(ex0, ey, 9, 34, 0, 0, TAU); c.fill(); ptC(c, ex0 - 16, ey - 16, 6, 'rgba(255,255,255,0.85)');
+    c.fillStyle = '#66755f'; c.fillRect(ex0 - RW, ey - RH, RW * 2, RH * 2 * (1 - open) * 0.9); c.fillStyle = '#56644f'; c.fillRect(ex0 - RW, ey + RH - RH * 2 * (1 - open) * 0.14, RW * 2, RH);
+    c.strokeStyle = PT.INK; c.lineWidth = 3; c.beginPath(); c.moveTo(ex0 - RW, ey - RH + RH * 2 * (1 - open) * 0.9); c.lineTo(ex0 + RW, ey - RH + RH * 2 * (1 - open) * 0.9); c.stroke(); c.restore();
+    c.beginPath(); c.ellipse(ex0, ey, RW, RH, 0, 0, TAU); c.strokeStyle = PT.INK; c.lineWidth = 5; c.stroke();
+    if (!fire) { const ry = ey - RH + RH * 2 * (1 - open) * 0.9; ptC(c, ex0, ry + 6, 13, null, 7, PT.INK); ptC(c, ex0, ry + 6, 13, null, 3.6, '#e8b84a'); }
+    ptS(c, [[110, 146], [150, 120], [200, 128], [250, 120], [290, 146], [250, 136], [200, 144], [150, 136]], '#4a5846', 3.2);
+    ptS(c, [[176, 262], [200, 252], [224, 262], [232, 300], [200, 312], [168, 300]], '#66755f', 3); ptC(c, 188, 298, 4, '#1a1410'); ptC(c, 212, 298, 4, '#1a1410');
+    c.beginPath(); c.moveTo(136, 330); c.quadraticCurveTo(200, fire ? 322 : 344, 264, 330); c.quadraticCurveTo(200, fire ? 384 : 356, 136, 330); c.closePath(); c.fillStyle = '#1a0a0c'; c.fill(); c.strokeStyle = PT.INK; c.lineWidth = 3; c.stroke();
+    for (const s of [-1, 1]) { ptS(c, [[200 + s * 58, 344], [200 + s * 44, 340], [200 + s * 52, 286], [200 + s * 64, 318]], '#f3ead2', 3); ptS(c, [[200 + s * 22, 350], [200 + s * 12, 348], [200 + s * 18, 322]], '#f3ead2', 2.4); }
+    for (let i = 0; i < 7; i++) { const k = i - 3, x = 200 + k * 24; ptS(c, [[x - 12, 378 - Math.abs(k) * 7], [x - 5 + k * 2, 440], [x + k * 5, 500 - Math.abs(k) * 16], [x + 7 + k * 2, 440], [x + 12, 378 - Math.abs(k) * 7]], i % 2 ? '#2f4a3a' : '#3a5a46', 3); }
+  }
+};
+function portraitCanvas(id, ex = 'n') {
+  const key = id + ex; if (PT.cache[key]) return PT.cache[key];
+  const S = 2, cv2 = document.createElement('canvas'); cv2.width = PT.W * S; cv2.height = PT.H * S;
+  const c = cv2.getContext('2d'); c.scale(S, S); c.lineJoin = 'round'; c.lineCap = 'round';
+  (PORTRAITS[id] || PORTRAITS.cael)(c, ex);
+  // 下緣淡出，讓立繪能融進對話框
+  c.globalCompositeOperation = 'destination-out'; const g = c.createLinearGradient(0, PT.H - 90, 0, PT.H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,1)'); c.fillStyle = g; c.fillRect(0, PT.H - 90, PT.W, 90);
+  return PT.cache[key] = cv2;
+}
+function portraitURL(id, ex = 'n', w = 200) {
+  const key = id + ex + w; if (PT.urls[key]) return PT.urls[key];
+  const src = portraitCanvas(id, ex), cv2 = document.createElement('canvas'); cv2.width = w; cv2.height = Math.round(w * PT.H / PT.W);
+  const c = cv2.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(src, 0, 0, cv2.width, cv2.height);
+  return PT.urls[key] = cv2.toDataURL('image/png');
+}
