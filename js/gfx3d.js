@@ -1,0 +1,473 @@
+'use strict';
+/* ===== HADIS 彼世歸途 — 3D 圖層 =====
+   角色：KayKit 的 CC0 低多邊形模型（骨架動畫），用 three.js 即時算圖。
+   房間：進房時把 3D 場景（巨石牆、旗幟、壁火的光）算成一張底圖，之後每幀只畫角色、立石與門，手機負擔小。
+   鏡頭：正交投影，與 core.js 的等角換算（ISO_A／ISO_B）完全對齊，2D 的預警圈、特效與介面可以直接疊上。
+   載入失敗或裝置不支援 WebGL 時 GFX.on 為 false，遊戲退回 model.js 的 2D 畫法。 */
+const GFX = { on: false, state: 'none', progress: 0, err: null, shadows: true };
+(function () {
+  if (!window.T3) { GFX.state = 'failed'; GFX.err = 'three.js 未載入'; return; }
+  const { THREE, GLTFLoader, SkeletonUtils } = T3, V3 = THREE.Vector3;
+  const U = 43;                                           // KayKit 模型單位 → 遊戲世界單位（角色高約 2.3 → 92）
+  const KX = ISO_A * Math.SQRT2, KY = Math.sqrt(2 * ISO_B * ISO_B + 1);
+  // 鏡頭的右、上、後三軸（three 座標：X＝遊戲 x、Y＝高度、Z＝遊戲 y）
+  const R3 = new V3(Math.SQRT1_2, 0, -Math.SQRT1_2), U3 = new V3(-ISO_B, 1, -ISO_B).divideScalar(KY), B3 = new V3().crossVectors(R3, U3);
+  const SUN = new V3(-0.45, 1.75, 1.0).normalize();       // 主光來向：畫面左上、略偏前方
+  const FILES = ['anims', 'knight', 'barbarian', 'mage', 'rogue_hooded', 'sk_minion', 'sk_warrior', 'sk_rogue', 'sk_mage', 'fox', 'weapons', 'props'];
+  const TPL = {}, CLIPS = {}, SUB = {}, MATC = {};
+  let renderer, cv3, scene, cam, sun, hemi, rim, catcher, GLOW, waiters = [];
+  const CLIP = [new THREE.Plane(new V3(0, 1, 0), 0)];       // 地面以下不畫：敵人從地裡爬出、倒下後沉入地面
+  let player = null, lastT = 0; const actors = new Map(), dying = [], roomObjs = [], roomTrash = [];
+
+  /* ---------- 小工具 ---------- */
+  const lam = (c, o) => new THREE.MeshLambertMaterial(Object.assign({ color: c, flatShading: true }, o));
+  const basic = (c, o) => new THREE.MeshBasicMaterial(Object.assign({ color: c }, o));
+  const hash = (x, y, z, s) => { const v = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719 + s * 4.1414) * 43758.5453; return v - Math.floor(v); };
+  const angLerp = (a, b, k) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return a + d * k; };
+  const yawOf = a => Math.PI / 2 - a;                    // 遊戲平面角度 → 繞 Y 軸的轉角（模型原本面向 +Z）
+  /* 不規則石塊：把方塊的頂點依位置雜湊擾動，底部不動；flatShading 讓每個面各自受光 */
+  function rockGeo(w, h, d, taper, jit, seed, sx, sy) {
+    const g = new THREE.BoxGeometry(w, h, d, sx || Math.max(1, Math.round(w / 42)), sy || 3, 1), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), t = y / h + 0.5, k = 1 - taper * t * t, e = t < 0.02 ? 0 : 1;
+      const rx = Math.round(x * 8), ry = Math.round(y * 8), rz = Math.round(z * 8);
+      p.setXYZ(i, x * k + (hash(rx, ry, rz, seed) - 0.5) * jit * e, y + (hash(rx, ry, rz, seed + 7) - 0.5) * jit * (t > 0.95 ? 1.6 : 0.5) * e, z * k + (hash(rx, ry, rz, seed + 13) - 0.5) * jit * 0.6 * e);
+    }
+    g.translate(0, h / 2, 0); return g;
+  }
+  function stoneGeo(r, h, seed, sides) {
+    const g = new THREE.CylinderGeometry(r * 0.62, r * 1.02, h, sides || 7, 4), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), t = y / h + 0.5, e = t < 0.02 ? 0 : 1, rx = Math.round(x * 8), ry = Math.round(y * 8), rz = Math.round(z * 8), j = r * 0.3;
+      p.setXYZ(i, x + (hash(rx, ry, rz, seed) - 0.5) * j * e, y + (hash(rx, ry, rz, seed + 7) - 0.5) * j * (t > 0.95 ? 1.4 : 0.4) * e, z + (hash(rx, ry, rz, seed + 13) - 0.5) * j * e);
+    }
+    g.translate(0, h / 2, 0); return g;
+  }
+  /* 紋樣貼圖：螺旋、菱格、鋸齒、三螺旋（白線、透明底，顏色由材質決定） */
+  let MOTIF = null;
+  function motifs() {
+    if (MOTIF) return MOTIF; MOTIF = [];
+    for (let k = 0; k < 4; k++) {
+      const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.strokeStyle = '#fff'; x.lineWidth = 6; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath();
+      if (k === 0) { spiralPath(x, 48, 70, 34, 3, 2.4, 1, 1); spiralPath(x, 92, 44, 24, 3, 2, 3, -1); }
+      else if (k === 1) { for (let r = 0; r < 3; r++) for (let q = 0; q < 2; q++) { const lx = 40 + q * 48, ly = 26 + r * 38, s = 18; x.moveTo(lx, ly - s); x.lineTo(lx + s, ly); x.lineTo(lx, ly + s); x.lineTo(lx - s, ly); x.closePath(); } }
+      else if (k === 2) { for (let r = 0; r < 3; r++) { x.moveTo(14, 30 + r * 30); for (let q = 1; q <= 6; q++) x.lineTo(14 + q * 17, 30 + r * 30 + (q % 2 ? 16 : 0)); } }
+      else { x.lineWidth = 7; triskele(x, 64, 64, 50, -Math.PI / 2); }
+      x.stroke(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; MOTIF.push(t);
+    }
+    return MOTIF;
+  }
+
+  /* ---------- 啟動與載入 ---------- */
+  function fail(msg) { GFX.on = false; GFX.state = 'failed'; GFX.err = msg; const c3 = document.getElementById('cv3'), cb = document.getElementById('cvb'); if (c3) c3.style.display = 'none'; if (cb) cb.style.display = 'none'; flush(); }
+  function flush() { const w = waiters; waiters = []; for (const f of w) f(); }
+  GFX.wait = fn => { if (GFX.state === 'loading') waiters.push(fn); else fn(); };
+  GFX.init = function () {
+    cv3 = document.getElementById('cv3'); if (!cv3) return fail('缺少 3D 畫布');
+    try { renderer = new THREE.WebGLRenderer({ canvas: cv3, antialias: true, alpha: true, powerPreference: 'high-performance' }); } catch (e) { return fail('WebGL 無法啟動'); }
+    renderer.setClearColor(0x000000, 0); renderer.shadowMap.enabled = true; renderer.localClippingEnabled = true;
+    scene = new THREE.Scene();
+    cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 10, 9000); cam.matrixAutoUpdate = false;
+    hemi = new THREE.HemisphereLight(0xe6eeff, 0x3a3028, 1.25); scene.add(hemi);
+    sun = new THREE.DirectionalLight(0xfff0da, 2.5); sun.castShadow = true; scene.add(sun, sun.target);
+    const big = Math.min(window.innerWidth, window.innerHeight) > 620, sc = sun.shadow.camera;
+    sun.shadow.mapSize.set(big ? 2048 : 1024, big ? 2048 : 1024); sc.left = -760; sc.right = 760; sc.top = 760; sc.bottom = -760; sc.near = 200; sc.far = 4200; sun.shadow.bias = -0.0008; sun.shadow.normalBias = 1.2;
+    rim = new THREE.DirectionalLight(0xa8ccff, 1.1); rim.position.set(1, 0.7, -0.8); scene.add(rim);
+    GLOW = basic(0xfff2a0);
+    cv3.addEventListener('webglcontextlost', e => { e.preventDefault(); fail('WebGL 內容遺失'); if (G.room) buildRoomCanvas(G.room); });
+    GFX.state = 'loading'; GFX.resize();
+    const ld = new GLTFLoader(); let done = 0;
+    Promise.all(FILES.map(n => new Promise((res, rej) => ld.load('assets/models/' + n + '.glb', g => { TPL[n] = g; GFX.progress = ++done / FILES.length; res(); }, undefined, rej))))
+      .then(() => { prep(); GFX.on = true; GFX.state = 'ready'; flush(); if (G.room) { buildRoomCanvas(G.room); GFX.enterRoom(G.room); } })
+      .catch(e => { console.warn('3D 模型載入失敗', e); fail('模型載入失敗'); });
+  };
+  GFX.resize = function () { if (!renderer) return; renderer.setPixelRatio(G.dpr || 1); renderer.setSize(G.vw || 300, G.vh || 300, false); };
+
+  function prep() {
+    for (const c of TPL.anims.animations) CLIPS[c.name] = c;
+    for (const n of FILES) {
+      if (n === 'anims') continue;
+      TPL[n].scene.traverse(o => {
+        if (!o.isMesh) return; o.castShadow = true; if (o.isSkinnedMesh) o.frustumCulled = false;
+        const m = o.material;
+        if (m.name === 'Glow') o.material = GLOW; else o.material = MATC[m.uuid] || (MATC[m.uuid] = new THREE.MeshLambertMaterial({ map: m.map, color: 0xffffff }));
+      });
+    }
+    // 安溫獵犬：把狐狸貼圖改成白身、紅耳紅足（原圖的深色部位轉紅，其餘轉白）
+    TPL.fox.scene.traverse(o => {
+      if (!o.isMesh || !o.material.map || !o.material.map.image) return;
+      try {
+        const im = o.material.map.image, c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+        const d = x.getImageData(0, 0, c.width, c.height), p = d.data;
+        for (let i = 0; i < p.length; i += 4) { const l = (p[i] * 0.3 + p[i + 1] * 0.59 + p[i + 2] * 0.11) / 255; if (l < 0.3) { p[i] = 150 + l * 300; p[i + 1] = 26; p[i + 2] = 22; } else { const v = 205 + Math.min(1, l) * 50; p[i] = v; p[i + 1] = v * 0.98; p[i + 2] = v * 0.94; } }
+        x.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = o.material.map.flipY; o.material = new THREE.MeshLambertMaterial({ map: t });
+      } catch (e) { /* 貼圖讀不到就維持原色 */ }
+    });
+  }
+  const LOWER = /^(root|hips|upperleg|lowerleg|foot|toes)/;
+  function sub(name, ch) {                                // 把動作拆成下半身（L）與上半身（U），可以邊跑邊揮砍
+    const key = name + '|' + ch; if (SUB[key]) return SUB[key];
+    const c = CLIPS[name]; if (!c) return null;
+    return SUB[key] = new THREE.AnimationClip(key, c.duration, c.tracks.filter(t => LOWER.test(t.name) === (ch === 'L')));
+  }
+  function part(file, name) { const o = TPL[file].scene.getObjectByName(name); return o ? o.clone() : new THREE.Group(); }
+
+  /* ---------- 角色 ---------- */
+  class Actor {
+    constructor(kind) {
+      const K = this.K = KINDS[kind]; this.kind = kind; this.grp = new THREE.Group(); this.mats = []; this.bones = {}; this.parts = {}; this.own = [];
+      this.root = SkeletonUtils.clone(TPL[K.tpl].scene); this.grp.add(this.root); this.s = U * (K.s || 1); this.root.scale.setScalar(this.s);
+      const mine = {};
+      this.root.traverse(o => {
+        if (o.isBone) this.bones[o.name] = o;
+        if (!o.isMesh) return; this.parts[o.name] = o;
+        if (!o.isSkinnedMesh) o.visible = !!(K.show && K.show.includes(o.name)); else if (K.hide && K.hide.includes(o.name)) o.visible = false;
+        if (o.material === GLOW) { if (K.eye) { o.material = basic(K.eye); this.own.push(o.material); } return; }
+        const k = o.material.uuid; if (!mine[k]) { mine[k] = o.material.clone(); this.mats.push(mine[k]); } o.material = mine[k];
+      });
+      for (const m of this.mats) { if (K.tint) m.color.setHex(K.tint); m.emissive.setHex(K.emis || 0); m.clippingPlanes = CLIP; m.clipShadows = true; }
+      this.em = new THREE.Color(K.emis || 0); this.mixer = new THREE.AnimationMixer(this.root); this.acts = {}; this.cur = { L: null, U: null };
+      this.st = ''; this.lock = 0; this.yaw = null; this.fade = 1; this.dead = 0;
+      if (K.R) this.hold('handslotr', part('weapons', K.R), K.Rt);
+      if (K.L) this.hold('handslotl', part('weapons', K.L), K.Lt);
+      if (K.build) K.build(this);
+      scene.add(this.grp);
+    }
+    hold(bone, obj, t) {                                  // 把物件掛到骨頭上；t＝[x,y,z, rx,ry,rz, scale]
+      const b = this.bones[bone]; if (!b) return obj; t = t || [];
+      obj.position.set(t[0] || 0, t[1] || 0, t[2] || 0); obj.rotation.set(t[3] || 0, t[4] || 0, t[5] || 0); obj.scale.setScalar(t[6] || 1); obj.traverse(o => { if (o.isMesh) { o.castShadow = true; o.visible = true; } }); b.add(obj); return obj;
+    }
+    mesh(bone, geo, mat, t) { const m = new THREE.Mesh(geo, mat); this.own.push(geo, mat); return this.hold(bone, m, t); }
+    play(ch, name, o) {
+      o = o || {}; const cur = this.cur[ch], key = name + '|' + ch;
+      if (cur && cur.key === key && !o.restart) { if (o.speed !== undefined && !cur.a.paused) cur.a.timeScale = o.speed; return cur.a; }
+      const clip = sub(name, ch); if (!clip) return null;
+      const a = this.acts[key] || (this.acts[key] = this.mixer.clipAction(clip)), fade = o.fade === undefined ? 0.14 : o.fade;
+      a.reset(); a.setLoop(o.once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity); a.clampWhenFinished = !!o.once; a.timeScale = o.speed === undefined ? 1 : o.speed; a.time = o.from || 0;
+      if (cur && cur.a !== a) { if (fade > 0) { a.play(); a.crossFadeFrom(cur.a, fade, false); } else { cur.a.stop(); a.play(); } } else a.play();
+      this.cur[ch] = { key, a, name, holdAt: o.holdAt }; return a;
+    }
+    set(name, o) { this.play('L', name, o); this.play('U', name, o); }
+    resume(speed) { for (const ch of ['L', 'U']) { const c = this.cur[ch]; if (c) { c.holdAt = undefined; c.a.paused = false; c.a.timeScale = speed; } } }
+    tick(dt) {
+      this.mixer.update(dt); this.lock -= dt;
+      for (const ch of ['L', 'U']) { const c = this.cur[ch]; if (c && c.holdAt !== undefined && c.a.time >= c.holdAt) { c.a.time = c.holdAt; c.a.paused = true; } }
+    }
+    look(flash, alpha, tintEm) {
+      const tr = alpha < 0.985;
+      for (const m of this.mats) {
+        if (flash) m.emissive.setRGB(0.9, 0.9, 0.9); else if (tintEm) m.emissive.copy(tintEm); else m.emissive.copy(this.em);
+        if (m.transparent !== tr) { m.transparent = tr; m.needsUpdate = true; } m.opacity = tr ? alpha : 1;
+      }
+    }
+    place(x, y, z, ang, snap) { this.grp.position.set(x, z || 0, y); const t = yawOf(ang); this.yaw = this.yaw === null || snap ? t : angLerp(this.yaw, t, 0.3); this.grp.rotation.y = this.yaw; }
+    dispose() { scene.remove(this.grp); this.mixer.stopAllAction(); this.mixer.uncacheRoot(this.root); for (const m of this.mats) m.dispose(); for (const o of this.own) o.dispose(); }
+  }
+  /* 動作表：hit＝武器揮到最快的時間點（由手部速度量出） */
+  const HIT = { '1H_Melee_Attack_Chop': 0.57, '1H_Melee_Attack_Slice_Diagonal': 0.37, '1H_Melee_Attack_Slice_Horizontal': 0.25, '1H_Melee_Attack_Stab': 0.37, '1H_Melee_Attack_Jump_Chop': 0.71, '2H_Melee_Attack_Chop': 0.75, '2H_Melee_Attack_Slice': 0.37,
+    '2H_Melee_Attack_Spin': 0.64, '2H_Melee_Attack_Stab': 0.37, Dualwield_Melee_Attack_Slice: 0.56, Dualwield_Melee_Attack_Chop: 0.55, Throw: 0.71, Unarmed_Melee_Attack_Punch_A: 0.42, Unarmed_Melee_Attack_Punch_B: 0.47, Unarmed_Melee_Attack_Kick: 0.31, Spellcast_Shoot: 0.2 };
+  const A_MELEE = { idle: 'Idle', move: 'Running_A', atk: '1H_Melee_Attack_Slice_Diagonal', death: 'Death_A' };
+  const GEO = { sph: new THREE.SphereGeometry(1, 12, 9), ico: new THREE.IcosahedronGeometry(1, 0), cyl: new THREE.CylinderGeometry(1, 1, 1, 8), cone: new THREE.ConeGeometry(1, 1, 7), box: new THREE.BoxGeometry(1, 1, 1), dod: new THREE.DodecahedronGeometry(1, 0), oct: new THREE.OctahedronGeometry(1, 0) };
+  const sk = (o, extra) => Object.assign({ idle: 'Idle', move: 'Walking_D_Skeletons', death: 'Death_C_Skeletons', deathSpeed: 1.7, spawn: 'Spawn_Ground_Skeletons', spawnFrom: 1.75 }, o, extra);
+  const KINDS = {
+    player: { tpl: 'knight', s: 1, top: 96, show: ['Knight_Cape', '1H_Sword'], build(a) {
+      const gold = lam(0xf2c14a, { emissive: 0x5a3a00 }), wood = lam(0x6a4428), tip = lam(0xf4f8ff, { emissive: 0x39424a }), stone = basic(0xfff6d8); a.own.push(gold, wood, tip, stone);
+      // 蓋伯格（長槍）、塔斯蘭（投石）、金頸環
+      const sp = new THREE.Group(), sh = new THREE.Mesh(GEO.cyl, wood); sh.scale.set(0.035, 2.5, 0.035); sh.position.y = 0.55; const hd = new THREE.Mesh(GEO.cone, tip); hd.scale.set(0.1, 0.5, 0.1); hd.position.y = 2.02; const bd = new THREE.Mesh(GEO.cyl, gold); bd.scale.set(0.055, 0.1, 0.055); bd.position.y = 1.74; sp.add(sh, hd, bd); a.spear = a.hold('handslotr', sp);
+      const st = new THREE.Mesh(GEO.sph, stone); a.stone = a.hold('handslotr', st, [0, 0.1, 0, 0, 0, 0, 0.13]);
+      const torc = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.05, 6, 14, 5.2), gold); a.own.push(torc.geometry); a.hold('chest', torc, [0, 0.5, 0.03, Math.PI / 2, 0, 2.1]);
+      a.sword = a.parts['1H_Sword']; a.arm = a.parts['Knight_ArmRight']; a.armBase = a.arm.material; a.armSilver = a.armBase.clone(); a.armSilver.color.setHex(0xe8f0ff); a.armSilver.emissive.setHex(0x8a98b0); a.armSilver.map = null; a.own.push(a.armSilver);
+      a.swordMat = a.sword.material = a.sword.material.clone(); a.own.push(a.swordMat);
+    } },
+    sluagh: { tpl: 'sk_minion', s: 0.9, top: 84, tint: 0xa8ffe2, emis: 0x0d3a2c, eye: 0xc8fff0, op: 0.92, R: 'Skeleton_Blade', L: 'Skeleton_Shield_Small_A', Lt: [0, 0, 0.1, 0, 0, 0, 0.9], anim: sk({ move: 'Running_A', atk: '1H_Melee_Attack_Slice_Diagonal' }) },
+    hunter: { tpl: 'sk_rogue', s: 0.95, top: 92, tint: 0xdfe8c8, eye: 0xffd76a, show: ['Skeleton_Rogue_Hood', 'Skeleton_Rogue_Cape'], R: 'Skeleton_Crossbow', Rt: [0, 0, 0, 0, Math.PI / 2, 0], anim: sk({ move: 'Walking_A', wind: '2H_Ranged_Aiming', rel: '2H_Ranged_Shoot' }), build(a) {
+      const m = lam(0xe6dcc0); a.own.push(m);                // 鹿角
+      for (const sd of [1, -1]) { a.mesh('head', GEO.cyl, m, [sd * 0.26, 0.92, 0, 0, 0, -sd * 0.5, 1]).scale.set(0.035, 0.55, 0.035); a.mesh('head', GEO.cyl, m, [sd * 0.42, 1.12, 0.02, 0, 0, -sd * 1.2, 1]).scale.set(0.028, 0.3, 0.028); a.mesh('head', GEO.cyl, m, [sd * 0.3, 1.2, 0, 0, 0, sd * 0.2, 1]).scale.set(0.028, 0.3, 0.028); }
+    } },
+    bogman: { tpl: 'barbarian', s: 0.95, top: 86, tint: 0x8a6848, emis: 0x120a04, anim: { idle: 'Idle', move: 'Walking_A', throw: 'Throw', death: 'Death_B' } },
+    fomor: { tpl: 'barbarian', s: 1.42, top: 136, tint: 0xc4ece2, emis: 0x04140f, show: ['Barbarian_Hat', '2H_Axe'], anim: { idle: '2H_Melee_Idle', move: 'Walking_A', wind: 'Taunt', charge: 'Running_B', death: 'Death_A' } },
+    banshee: { tpl: 'sk_mage', s: 0.98, top: 104, tint: 0xcfe6ff, emis: 0x22364a, eye: 0xff5a6e, op: 0.86, float: 12, show: ['Skeleton_Mage_Hat'], R: 'Skeleton_Staff', anim: sk({ move: 'Idle', wind: 'Spellcasting', rel: 'Spellcast_Shoot' }) },
+    darkman: { tpl: 'rogue_hooded', s: 1.1, top: 104, tint: 0x4a4266, emis: 0x06040c, show: ['Knife', 'Knife_Offhand', 'Rogue_Cape'], anim: { idle: 'Idle', move: 'Running_A', atk: 'Dualwield_Melee_Attack_Slice', death: 'Death_A' }, build(a) {
+      const m = basic(0xffffff); a.own.push(m); for (const sd of [1, -1]) a.mesh('head', GEO.sph, m, [sd * 0.17, 0.5, 0.36, 0, 0, 0, 0.055]);
+    } },
+    dullahan: { tpl: 'knight', s: 1.8, top: 150, tint: 0xa894d8, emis: 0x120a24, hide: ['Knight_Head'], show: ['2H_Sword', 'Knight_Cape'], anim: { idle: '2H_Melee_Idle', move: 'Running_B', atk: '2H_Melee_Attack_Chop', charge: 'Running_B', death: 'Death_B', boss: true }, build(a) {
+      // 左手提著自己的頭盔，盔裡是幽綠的鬼火
+      const h = a.parts['Knight_Helmet'], fire = basic(0xb8ff7a); a.own.push(fire);
+      if (h) { a.hold('handslotl', h, [0, -0.28, 0.1, 0, 0, 0, 0.62]); a.mesh('handslotl', GEO.sph, fire, [0, -0.3, 0.1, 0, 0, 0, 0.26]); }
+      a.mesh('chest', GEO.sph, fire, [0, 0.62, 0, 0, 0, 0, 0.14]);
+    } },
+    balor: { tpl: 'sk_warrior', s: 2.35, top: 232, tint: 0xd8b49a, emis: 0x1c0a04, eye: 0xff5a1a, show: ['Skeleton_Warrior_Helmet'], R: 'Skeleton_Axe', Rt: [0, 0, 0, 0, 0, 0, 1.35], anim: sk({ idle: 'Idle_Combat', move: 'Walking_A', atk: '2H_Melee_Attack_Chop', laser: 'Spellcasting', roar: 'Taunt', death: 'Death_B', deathSpeed: 1, boss: true, spawn: 'Spawn_Ground', spawnFrom: 0 }), build(a) {
+      a.eyeMat = basic(0xff7a1a); a.own.push(a.eyeMat); a.eye = a.mesh('head', GEO.sph, a.eyeMat, [0, 0.66, 0.5, 0, 0, 0, 0.12]);   // 額上的邪眼
+    } },
+    puca: { tpl: 'mage', s: 0.82, top: 100, tint: 0x9a8ab0, show: ['Mage_Hat', 'Mage_Cape', 'Spellbook_open'], anim: { idle: 'Idle' } }
+  };
+  function enemyAnim(a, e, dt) {
+    const A = a.K.anim; let st;
+    if (e.state === 'spawn') st = 'spawn'; else if (e.anim === 'windup') st = 'windup'; else if (e.anim === 'strike') st = 'strike'; else if (e.anim === 'roar') st = 'roar';
+    else if (e.anim === 'hurt' && e.stun > 0) st = 'hurt'; else if (e.lasers) st = 'laser'; else st = e.moving ? 'move' : 'idle';
+    if (st === a.st) { if (st === 'move') a.set(A.move, { speed: clamp(e.speed / 120, 0.8, 1.9) }); return; }
+    const prev = a.st;
+    if ((st === 'idle' || st === 'move') && a.lock > 0) return;            // 放完出手動作再回待機
+    a.st = st;
+    switch (st) {
+      case 'spawn': { const c = CLIPS[A.spawn || 'Spawn_Ground'], from = A.spawnFrom || 0; a.set(A.spawn || 'Spawn_Ground', { once: true, fade: 0, from, speed: (c.duration - from) / Math.max(0.3, e.st) }); break; }
+      case 'windup':
+        if (A.wind) a.set(A.wind, { fade: 0.12 });
+        else if (A.throw) { a.set(A.throw, { once: true, from: 0.32, speed: 1.15, restart: true }); a.lock = 0.6; }
+        else if (A.atk) { const h = HIT[A.atk] || 0.4; a.set(A.atk, { once: true, restart: true, from: Math.max(0, h - 0.4), speed: 1.3, holdAt: h - 0.13 }); }
+        break;
+      case 'strike':
+        if (A.charge && (e.mode === 'dir' || !A.atk)) a.set(A.charge, { speed: 2.1, fade: 0.08 });
+        else if (A.atk) { if (prev === 'windup') a.resume(1.7); else a.set(A.atk, { once: true, restart: true, from: Math.max(0, (HIT[A.atk] || 0.4) - 0.12), speed: 1.7 }); a.lock = 0.3; }
+        break;
+      case 'roar': a.set(A.roar || 'Taunt', { once: true, restart: true, speed: 0.6 }); break;
+      case 'laser': a.set(A.laser || A.idle); break;
+      case 'hurt': a.set('Hit_A', { once: true, restart: true, fade: 0.05, speed: 1.3 }); break;
+      case 'idle': case 'move':
+        if (prev === 'windup' && A.rel) { a.set(A.rel, { once: true, restart: true, fade: 0.05 }); a.lock = 0.32; a.st = 'rel'; }
+        else a.set(st === 'move' ? A.move : A.idle, { speed: st === 'move' ? clamp(e.speed / 120, 0.8, 1.9) : 1 });
+        break;
+    }
+  }
+  /* 主角：下半身跟著移動，上半身跟著出手 */
+  const WPN_ATK = { sword: ['1H_Melee_Attack_Slice_Diagonal', '1H_Melee_Attack_Slice_Horizontal', '1H_Melee_Attack_Chop'], spear: ['2H_Melee_Attack_Slice', '2H_Melee_Attack_Stab', '2H_Melee_Attack_Stab'], bow: ['Throw'], fists: ['Unarmed_Melee_Attack_Punch_A', 'Unarmed_Melee_Attack_Punch_B'] };
+  const WPN_SPC = { sword: '2H_Melee_Attack_Spin', spear: 'Throw', bow: 'Throw', fists: 'Unarmed_Melee_Attack_Kick' };
+  function playerAnim(a, P, dt) {
+    const W = P.weapon, atk = P.swingT > (a.pSwing || 0) + 0.5, spc = atk && P.spcCd > (a.pSpc || 0) + 0.01, cast = a.pCast !== undefined && P.cast < a.pCast, dash = P.dashT > 0;
+    a.pSwing = P.swingT; a.pSpc = P.spcCd; a.pCast = P.cast;
+    a.sword.visible = W === 'sword'; a.spear.visible = W === 'spear'; a.stone.visible = W === 'bow'; a.arm.material = W === 'fists' ? a.armSilver : a.armBase;
+    const sg = P.slots.attack; a.swordMat.emissive.set(sg ? GODS[sg.def.god].color : '#000000').multiplyScalar(0.45);
+    if (P.dead) { if (a.st !== 'dead') { a.st = 'dead'; a.set('Death_A', { once: true, fade: 0.06 }); } return; }
+    if (a.st === 'dead') { a.st = ''; a.cur.L = a.cur.U = null; a.mixer.stopAllAction(); }
+    a.oneT = (a.oneT || 0) - dt;
+    if (dash) { if (a.st !== 'dash') { a.st = 'dash'; a.oneT = 0; a.set('Dodge_Forward', { once: true, restart: true, fade: 0.05, speed: 0.4 / Math.max(0.12, P.dashT) }); } return; }
+    if (a.st === 'dash') a.st = '';
+    if (atk) {
+      const list = WPN_ATK[W] || WPN_ATK.sword, n = spc ? WPN_SPC[W] : list[(P.combo + list.length - 1) % list.length], h = HIT[n] || 0.4;
+      a.one = n; a.oneT = spc ? 0.42 : 0.34; a.play('U', n, { once: true, restart: true, fade: 0.04, from: Math.max(0, h - 0.14), speed: spc ? 1.9 : 1.55 });
+    } else if (cast) { a.one = 'Spellcast_Shoot'; a.oneT = 0.34; a.play('U', a.one, { once: true, restart: true, fade: 0.04, from: 0.06, speed: 1.5 }); }
+    const base = P.moving ? 'Running_A' : W === 'fists' ? 'Unarmed_Idle' : W === 'spear' ? '2H_Melee_Idle' : 'Idle', sp = P.moving ? 1.3 : 1;
+    if (a.oneT > 0) { if (P.moving) a.play('L', 'Running_A', { speed: 1.3, fade: 0.1 }); else { const u = a.cur.U; a.play('L', a.one, { once: true, fade: 0.06, from: u ? u.a.time : 0, speed: u ? u.a.timeScale : 1 }); } }
+    else { a.play('L', base, { speed: sp, fade: 0.12 }); a.play('U', base, { speed: sp, fade: 0.16 }); }
+  }
+
+  /* 安溫獵犬（狐狸骨架）、歐甘咒石與克羅姆：各自的簡單角色 */
+  class Hound {
+    constructor() {
+      this.grp = new THREE.Group(); this.root = SkeletonUtils.clone(TPL.fox.scene); this.root.scale.setScalar(0.62); this.grp.add(this.root); this.mats = []; const mine = {};
+      this.root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; const k = o.material.uuid; if (!mine[k]) { mine[k] = o.material.clone(); mine[k].clippingPlanes = CLIP; this.mats.push(mine[k]); } o.material = mine[k]; } });
+      this.mixer = new THREE.AnimationMixer(this.root); this.acts = {}; for (const c of TPL.fox.animations) this.acts[c.name] = this.mixer.clipAction(c);
+      this.cur = null; this.em = new THREE.Color(0); this.yaw = null; this.dead = 0; this.own = []; this.K = { top: 52 }; scene.add(this.grp);
+    }
+    go(n, sp) { const a = this.acts[n]; if (!a) return; a.timeScale = sp; if (this.cur === a) return; a.reset().play(); if (this.cur) a.crossFadeFrom(this.cur, 0.12, false); this.cur = a; }
+    update(e, dt) {
+      const wu = e.anim === 'windup', stk = e.anim === 'strike';
+      this.go(stk ? 'Run' : wu ? 'Survey' : e.moving ? 'Run' : 'Survey', stk ? 2.2 : wu ? 3 : e.moving ? 1.5 : 1);
+      this.root.rotation.x = wu ? 0.3 : stk ? -0.18 : 0; this.root.position.y = wu ? -4 : 0;      // 蓄力時壓低前身
+      this.mixer.update(dt);
+    }
+    die() { this.go('Survey', 0); this.fall = true; }
+  }
+  Hound.prototype.look = Actor.prototype.look; Hound.prototype.place = Actor.prototype.place; Hound.prototype.dispose = Actor.prototype.dispose;
+  class Ogham {
+    constructor() {
+      this.grp = new THREE.Group(); this.K = { top: 104 }; this.mat = lam(0x76828a); this.glow = basic(0x7df0c0); this.mats = [this.mat]; this.own = [this.glow]; this.em = new THREE.Color(0x06100c);
+      const g = rockGeo(34, 84, 20, 0.28, 7, 31, 2, 4); this.own.push(g); this.stone = new THREE.Mesh(g, this.mat); this.stone.castShadow = true; this.stone.position.y = 10; this.grp.add(this.stone);
+      for (let i = 0; i < 7; i++) { const b = new THREE.Mesh(GEO.box, this.glow); b.scale.set(i % 3 === 1 ? 20 : 12, 2.6, 1.5); b.position.set(i % 2 ? 4 : -4, 22 + i * 8.5, 11.5 - i * 0.5); b.rotation.z = i % 3 === 2 ? 0.5 : 0; this.stone.add(b); }
+      this.orb = new THREE.Mesh(GEO.oct, this.glow); this.orb.scale.setScalar(7); this.grp.add(this.orb); this.yaw = null; this.dead = 0; scene.add(this.grp);
+    }
+    update(e, dt) { const wu = e.anim === 'windup', t = G.t; this.stone.position.y = 10 + Math.sin(t * 2 + e.t) * 3; this.orb.position.set(0, 112 + Math.sin(t * 3 + e.t) * 4, 0); this.orb.rotation.y = t * 2; this.orb.scale.setScalar(wu ? 11 + Math.sin(t * 30) * 2 : 7); this.glow.color.set(wu ? '#ff5a4a' : '#7df0c0'); }
+    die() { this.fall = true; }
+  }
+  Ogham.prototype.look = Actor.prototype.look; Ogham.prototype.place = Actor.prototype.place; Ogham.prototype.dispose = function () { scene.remove(this.grp); this.mat.dispose(); for (const o of this.own) o.dispose(); };
+  class Crom {                                             // 黃金血偶像：一節節的金色脊骨與長角的頭
+    constructor(e) {
+      this.grp = new THREE.Group(); this.K = { top: 110 }; this.gold = lam(0xe0a83a, { emissive: 0x2a1602 }); this.dark = lam(0x7a3a1a); this.eyeM = basic(0xff4a2a); this.mats = [this.gold, this.dark]; this.own = [this.eyeM]; this.em = new THREE.Color(0x2a1602); this.segs = [];
+      e.segs.forEach((s, i) => { const g = new THREE.Group(), b = new THREE.Mesh(GEO.dod, this.gold); b.scale.setScalar(s.r * 1.05); b.position.y = s.r * 0.95; b.castShadow = true; g.add(b);
+        for (let k = 0; k < 3; k++) { const sp = new THREE.Mesh(GEO.cone, this.dark); sp.scale.set(s.r * 0.3, s.r * 0.95, s.r * 0.3); sp.position.set(Math.sin(k * 2.1 + i) * s.r * 0.5, s.r * 1.85, Math.cos(k * 2.1 + i) * s.r * 0.5); sp.rotation.set(Math.cos(k * 2.1 + i) * 0.5, 0, -Math.sin(k * 2.1 + i) * 0.5); g.add(sp); }
+        this.grp.add(g); this.segs.push(g); });
+      const h = this.head = new THREE.Group(), R = e.r; const sk = new THREE.Mesh(GEO.ico, this.gold); sk.scale.set(R * 1.15, R * 1.05, R * 1.3); sk.position.y = R * 1.25; sk.castShadow = true; h.add(sk);
+      for (const sd of [1, -1]) { const hn = new THREE.Mesh(GEO.cone, this.dark); hn.scale.set(R * 0.26, R * 1.5, R * 0.26); hn.position.set(sd * R * 0.85, R * 2.3, -R * 0.1); hn.rotation.z = -sd * 0.6; h.add(hn); const ey = new THREE.Mesh(GEO.sph, this.eyeM); ey.scale.setScalar(R * 0.2); ey.position.set(sd * R * 0.45, R * 1.5, R * 1.05); h.add(ey); }
+      const jaw = new THREE.Mesh(GEO.box, this.dark); jaw.scale.set(R * 1.2, R * 0.3, R * 0.9); jaw.position.set(0, R * 0.55, R * 0.7); h.add(jaw); this.jaw = jaw; this.grp.add(h); this.dead = 0; scene.add(this.grp);
+    }
+    update(e, dt) {
+      e.segs.forEach((s, i) => { const g = this.segs[i]; if (g) { g.position.set(s.x, Math.sin(G.t * 4 + i * 0.7) * 3, s.y); g.rotation.y = i * 0.9; } });
+      this.head.position.set(e.x, e.anim === 'windup' ? 16 : 4 + Math.sin(G.t * 3) * 3, e.y); this.hy = this.hy === undefined ? yawOf(e.head || 0) : angLerp(this.hy, yawOf(e.head || e.facing || 0), 0.25); this.head.rotation.y = this.hy; this.jaw.position.y = e.r * (e.anim === 'windup' ? 0.3 : 0.55);
+    }
+    place() { /* 各節自己定位 */ }
+    die() { }
+  }
+  Crom.prototype.look = Actor.prototype.look; Crom.prototype.dispose = Ogham.prototype.dispose = function () { scene.remove(this.grp); for (const m of this.mats) m.dispose(); for (const o of this.own) o.dispose(); };
+
+  function actorFor(e) {
+    let a = actors.get(e); if (a) return a;
+    a = e.kind === 'hound' ? new Hound() : e.kind === 'ogham' ? new Ogham() : e.kind === 'crom' ? new Crom(e) : new Actor(KINDS[e.kind] ? e.kind : 'sluagh');
+    a.chill = new THREE.Color(0x12303f); a.gold = new THREE.Color(0x3a2800); actors.set(e, a); return a;
+  }
+  GFX.top = e => { const K = KINDS[e.kind], t = K ? K.top : e.kind === 'hound' ? 52 : e.kind === 'ogham' ? 118 : 110; return t * (e.elite ? 1.25 : 1); };
+
+  /* ---------- 每幀同步與算圖 ---------- */
+  function syncCam() {
+    const w = unIso(G.cam.x - G.shakeX / G.Z, G.cam.y - G.shakeY / G.Z);
+    cam.matrix.makeBasis(R3, U3, B3).setPosition(w.x + B3.x * 3000, B3.y * 3000, w.y + B3.z * 3000); cam.matrixWorldNeedsUpdate = true;
+    const hw = G.vw / 2 / (G.Z * KX), hh = G.vh / 2 / (G.Z * KY); cam.left = -hw; cam.right = hw; cam.top = hh; cam.bottom = -hh; cam.updateProjectionMatrix();
+    const q = 8, tx = Math.round(w.x / q) * q, tz = Math.round(w.y / q) * q;
+    sun.target.position.set(tx, 0, tz); sun.position.set(tx + SUN.x * 2000, SUN.y * 2000, tz + SUN.z * 2000); sun.target.updateMatrixWorld();
+  }
+  GFX.render = function () {
+    if (!GFX.on) return;
+    const t = G.t, dt = clamp(t - lastT, 0, 0.05), P = G.P, room = G.room; lastT = t;
+    if (G.state !== 'play' || !room) { if (GFX.shown) { renderer.clear(); GFX.shown = false; } return; }
+    GFX.shown = true; syncCam();
+    // 主角
+    if (!player) player = new Actor('player');
+    player.grp.visible = true; playerAnim(player, P, dt); player.tick(dt); player.place(P.x, P.y, 0, P.aim, false);
+    player.look(false, P.inv > 0 && P.dashT <= 0 && !P.dead && Math.sin(t * 40) > 0 ? 0.45 : 1, P.huntT > 0 ? player.hunt || (player.hunt = new THREE.Color(0x4a3000)) : null);
+    // 敵人
+    for (const a of actors.values()) a.seen = false;
+    for (const e of G.enemies) {
+      const a = actorFor(e), sp = e.state === 'spawn'; a.seen = true;
+      if (a instanceof Actor) { enemyAnim(a, e, dt); a.tick(dt); } else a.update(e, dt);
+      const fl = a.K.float ? a.K.float + Math.sin(t * 2.4 + e.t) * 4 : 0; a.place(e.x, e.y, fl, e.facing, sp || e.anim === 'windup');
+      const sc = e.elite ? 1.25 : 1; if (a.grp.scale.x !== sc) a.grp.scale.setScalar(sc);
+      const total = e.boss ? 1.5 : 0.75, k = sp ? clamp(1 - e.st / total, 0, 1) : 1;
+      a.look(e.flash > 0, e.alpha * (a.K.op || 1) * (sp ? Math.min(1, k * 2.5) : 1), e.chill > 0 ? a.chill : e.elite ? a.gold : null);
+      if (a.eyeMat) { const hot = e.lasers ? 1.7 : e.anim === 'windup' ? 1.35 : e.phase ? 1.2 : 1; a.eye.scale.setScalar(0.12 * hot * (1 + Math.sin(t * 9) * 0.06)); a.eyeMat.color.set(e.lasers ? '#fff0c0' : e.phase ? '#ff3a0a' : '#ff7a1a'); }
+    }
+    for (const [e, a] of actors) if (!a.seen) {                      // 不在場上了：倒下、沉入地面後移除
+      actors.delete(e); a.dead = 0.0001; dying.push(a);
+      if (a instanceof Actor) { const A = a.K.anim; a.set(A.death || 'Death_A', { once: true, restart: true, fade: 0.05, speed: A.deathSpeed || 1.2 }); } else a.die();
+    }
+    for (let i = dying.length - 1; i >= 0; i--) {
+      const a = dying[i]; a.dead += dt; if (a instanceof Actor) a.tick(dt); else if (a.mixer) a.mixer.update(dt);
+      const hold = a.K && a.K.anim && a.K.anim.boss ? 2.2 : 0.95, k = clamp((a.dead - hold) / 0.5, 0, 1);
+      if (a.fall) { a.grp.rotation.z = Math.min(1.5, a.dead * 5); a.grp.position.y = -a.dead * 14; }
+      a.look(a.dead < 0.09, 1 - k, null); if (k > 0) a.grp.position.y -= dt * 40;
+      if (k >= 1) { a.dispose(); dying.splice(i, 1); }
+    }
+    // 立石、門與物件
+    for (const o of roomObjs) o.update(t, dt);
+    sun.castShadow = GFX.shadows; if (catcher) catcher.visible = GFX.shadows;
+    renderer.render(scene, cam);
+  };
+  GFX.playerTop = () => 96;
+
+  /* ---------- 房間：動態物件（立石、門、商人、井、接影子的地面） ---------- */
+  function clearRoom() {
+    for (const o of roomObjs) scene.remove(o.obj); roomObjs.length = 0;
+    for (const o of roomTrash) o.dispose(); roomTrash.length = 0;
+    for (const a of actors.values()) a.dispose(); actors.clear(); for (const a of dying) a.dispose(); dying.length = 0;
+    if (catcher) { scene.remove(catcher); catcher = null; }
+  }
+  const keepR = o => { roomTrash.push(o); return o; };
+  GFX.enterRoom = function (room) {
+    if (!GFX.on) return; clearRoom();
+    const pal = BIOMES[room.biome].pal, W = room.W, H = room.H, seed = room.seed || 1;
+    hemi.color.set(pal.ember).lerp(new THREE.Color(0xffffff), 0.55); hemi.groundColor.set(pal.wall1); rim.color.set(pal.glow).lerp(new THREE.Color(0xffffff), 0.35);
+    catcher = new THREE.Mesh(keepR(new THREE.PlaneGeometry(W, H)), keepR(new THREE.ShadowMaterial({ opacity: 0.46 }))); catcher.rotation.x = -Math.PI / 2; catcher.position.set(W / 2, 0.3, H / 2); catcher.receiveShadow = true; catcher.renderOrder = -1; scene.add(catcher);
+    // 立石
+    room.pillars.forEach((p, i) => {
+      const crystal = room.biome === 2, h = p.r * (crystal ? 5.2 : 4.4) + hash(i, 3, 1, seed) * 30, m = keepR(crystal ? new THREE.MeshStandardMaterial({ color: pal.stone, roughness: 0.3, metalness: 0.1, emissive: pal.glow, emissiveIntensity: 0.18, flatShading: true }) : lam(pal.stone));
+      const g = keepR(crystal ? new THREE.CylinderGeometry(p.r * 0.22, p.r * 0.95, h, 6).translate(0, h / 2, 0) : stoneGeo(p.r, h, seed + i * 5)), mesh = new THREE.Mesh(g, m); mesh.castShadow = true; mesh.position.set(p.x, 0, p.y); mesh.rotation.y = hash(i, 1, 1, seed) * TAU;
+      if (!crystal) { const moss = new THREE.Mesh(GEO.sph, keepR(lam(pal.moss))); moss.scale.set(p.r * 0.62, 5, p.r * 0.62); moss.position.y = h * 0.985; mesh.add(moss); const dc = new THREE.Mesh(keepR(new THREE.PlaneGeometry(p.r * 1.3, p.r * 1.3)), keepR(basic(pal.trim, { map: motifs()[i % 3 === 0 ? 3 : 0], transparent: true, opacity: 0.6, depthWrite: false }))); dc.position.set(0, h * 0.52, p.r * 0.86); mesh.add(dc); mesh.rotation.y = Math.PI / 4 + (hash(i, 1, 1, seed) - 0.5) * 0.5; }
+      scene.add(mesh); roomObjs.push({ obj: mesh, update() { const a = p.a === undefined ? 1 : p.a, tr = a < 0.98; if (m.transparent !== tr) { m.transparent = tr; m.needsUpdate = true; } m.opacity = a; mesh.castShadow = a > 0.6; } });
+    });
+    // 門：三石牌坊（兩柱一楣）、門洞與封門石
+    for (const d of room.doors) {
+      const g = new THREE.Group(), right = d.wall === 'y'; g.position.set(right ? d.p : 0, 0, right ? 0 : d.p); g.rotation.y = right ? 0 : Math.PI / 2;
+      const sm = keepR(lam(pal.stone)), sd = (d.p * 7 + seed) % 97;
+      const j1 = new THREE.Mesh(keepR(rockGeo(20, 122, 26, 0.12, 5, sd, 1, 3)), sm), j2 = new THREE.Mesh(keepR(rockGeo(20, 126, 26, 0.12, 5, sd + 3, 1, 3)), sm), lt = new THREE.Mesh(keepR(rockGeo(138, 26, 32, 0.05, 5, sd + 5, 3, 1)), sm);
+      j1.position.set(-52, 0, -4); j2.position.set(52, 0, -4); lt.position.set(0, 120, -4); for (const o of [j1, j2, lt]) { o.castShadow = true; g.add(o); }
+      const inner = keepR(basic(0x050308)), hole = new THREE.Mesh(keepR(new THREE.PlaneGeometry(88, 122)), inner); hole.position.set(0, 61, -12); g.add(hole);
+      const slab = new THREE.Mesh(keepR(rockGeo(86, 118, 10, 0.02, 3, sd + 9, 2, 3)), keepR(lam(new THREE.Color(pal.wall1).lerp(new THREE.Color(pal.stone), 0.35)))); slab.position.set(0, 0, -9); g.add(slab);
+      const em = keepR(basic(pal.trim, { map: motifs()[3], transparent: true, depthWrite: false })), tri = new THREE.Mesh(keepR(new THREE.PlaneGeometry(22, 22)), em); tri.position.set(0, 133, 13.5); g.add(tri);
+      const sp = new THREE.Mesh(keepR(new THREE.PlaneGeometry(52, 52)), keepR(basic(pal.trim, { map: motifs()[0], transparent: true, opacity: 0.45, depthWrite: false }))); sp.position.set(0, 62, 6.5); slab.add(sp);
+      scene.add(g); const c0 = new THREE.Color(0x050308), c1 = new THREE.Color();
+      roomObjs.push({ obj: g, update(t) { slab.visible = !d.open; c1.set(d.reward ? rewardColor(d.reward) : pal.trim); inner.color.copy(c0).lerp(c1, clamp(d.glow, 0, 1) * (0.5 + Math.sin(t * 3) * 0.08)); em.color.set(d.open ? c1 : pal.trim); em.opacity = d.open ? 1 : 0.45; tri.rotation.z = d.open ? -t * 0.6 : 0; } });
+    }
+    // 商人普卡的攤子、智慧之井
+    for (const o of room.objs) {
+      const g = new THREE.Group(); g.position.set(o.x, 0, o.y); let up = () => {};
+      if (o.kind === 'merchant') {
+        const a = new Actor('puca'); scene.remove(a.grp); g.add(a.grp); a.grp.rotation.y = Math.PI / 4; a.set('Idle'); roomTrash.push({ dispose: () => { a.mixer.stopAllAction(); for (const m of a.mats) m.dispose(); for (const q of a.own) q.dispose(); } });
+        const add = (n, x, z, s, ry) => { const p = part('props', n); p.scale.setScalar(U * s); p.position.set(x, 0, z); p.rotation.y = ry || 0; p.traverse(q => { if (q.isMesh) q.castShadow = true; }); g.add(p); };
+        add('chest_gold', 46, -34, 0.62, -0.5); add('coin_stack_large', 60, 2, 0.5, 0); add('barrel_large', -50, -30, 0.6, 0); add('crates_stacked', -40, 30, 0.5, 0.4); add('coin_stack_small', 30, 34, 0.6, 1);
+        const lamp = new THREE.PointLight(0xffd890, 1.4, 260, 0); lamp.position.set(10, 70, 30); g.add(lamp); roomTrash.push(lamp);
+        up = (t, dt) => { a.tick(dt); a.look(false, 1, null); };
+      } else {
+        const sm = keepR(lam(0x6f7c84)), wm = keepR(basic(0x2fc7b0)), R = o.r * 1.05;
+        for (let i = 0; i < 11; i++) { const an = i / 11 * TAU, s = new THREE.Mesh(GEO.dod, sm); s.scale.set(10 + i * 7 % 4, 9 + i * 5 % 4, 9); s.position.set(Math.cos(an) * R, 8, Math.sin(an) * R); s.rotation.y = i; s.castShadow = true; g.add(s); }
+        const w = new THREE.Mesh(keepR(new THREE.CircleGeometry(R * 0.95, 20)), wm); w.rotation.x = -Math.PI / 2; w.position.y = 9; g.add(w);
+        const wood = keepR(lam(0x5a4028)), leaf = keepR(lam(0x3f8a4a)), tr = new THREE.Mesh(GEO.cyl, wood); tr.scale.set(3.4, 74, 3.4); tr.position.set(-R * 0.9, 37, -R * 0.5); tr.rotation.z = -0.22; tr.castShadow = true; g.add(tr);
+        for (const q of [[-0.5, 80, -0.4, 15], [-1.2, 70, -0.1, 11], [-0.1, 72, -0.7, 12], [-0.8, 92, -0.6, 10]]) { const l = new THREE.Mesh(GEO.ico, leaf); l.scale.setScalar(q[3]); l.position.set(R * q[0], q[1], R * q[2]); l.castShadow = true; g.add(l); }
+        up = t => { wm.color.set(o.used ? '#1c2a30' : '#2fc7b0'); w.position.y = 9 + Math.sin(t * 2) * 0.6; };
+      }
+      scene.add(g); roomObjs.push({ obj: g, update: up });
+    }
+  };
+
+  /* ---------- 房間：預先算好的底圖（地板、巨石牆、旗幟、壁火） ---------- */
+  GFX.buildRoom = function (room) {
+    if (!GFX.on) return false;
+    const pal = BIOMES[room.biome].pal, W = room.W, H = room.H, RS = G.RS, b = room.biome, trash = [], keep = o => { trash.push(o); return o; };
+    room.seed = room.seed || (1 + Math.floor(Math.random() * 9999)); let sd = room.seed; const rnd = () => { sd = (sd * 16807) % 2147483647; return (sd & 0xffffff) / 0x1000000; }, rr = (a, c) => a + rnd() * (c - a);
+    const mr = Math.random; Math.random = rnd;
+    try {
+      const st = new THREE.Scene(), C = h => new THREE.Color(h);
+      st.add(new THREE.HemisphereLight(C(pal.ember).lerp(C('#ffffff'), 0.5), C(pal.wall1), 1.0));
+      const s = new THREE.DirectionalLight(0xfff0da, 2.5), ext = Math.max(W, H) * 0.9 + 260, sc = s.shadow.camera; s.position.copy(SUN).multiplyScalar(2600).add(new V3(W / 2, 0, H / 2)); s.target.position.set(W / 2, 0, H / 2);
+      s.castShadow = true; s.shadow.mapSize.set(2048, 2048); sc.left = -ext; sc.right = ext; sc.top = ext; sc.bottom = -ext; sc.near = 200; sc.far = 6000; s.shadow.bias = -0.0006; s.shadow.normalBias = 2; st.add(s, s.target);
+      // 地板：沿用石板、三螺旋與繩結飾邊的 2D 圖樣當貼圖，再由 3D 光源打亮
+      const fs = clamp(RS, 1, 1.5), fc = document.createElement('canvas'); fc.width = Math.round(W * fs); fc.height = Math.round(H * fs); const fx = fc.getContext('2d'); fx.scale(fs, fs); fx.lineCap = 'round'; fx.lineJoin = 'round'; paintFloor(fx, room, pal);
+      const ft = keep(new THREE.CanvasTexture(fc)); ft.colorSpace = THREE.SRGBColorSpace; ft.anisotropy = 4;
+      const floor = new THREE.Mesh(keep(new THREE.PlaneGeometry(W, H)), keep(new THREE.MeshStandardMaterial({ map: ft, roughness: 0.94 }))); floor.rotation.x = -Math.PI / 2; floor.position.set(W / 2, 0, H / 2); floor.receiveShadow = true; st.add(floor);
+      // 平台側面：往下淡入虛空
+      const gc = document.createElement('canvas'); gc.width = 4; gc.height = 64; const gx = gc.getContext('2d'), gg = gx.createLinearGradient(0, 0, 0, 64); gg.addColorStop(0, pal.wall0); gg.addColorStop(0.12, pal.wall1); gg.addColorStop(1, rgba(pal.wall1, 0)); gx.fillStyle = gg; gx.fillRect(0, 0, 4, 64);
+      const gt = keep(new THREE.CanvasTexture(gc)); gt.colorSpace = THREE.SRGBColorSpace; const ledge = new THREE.Mesh(keep(new THREE.BoxGeometry(W, 96, H)), keep(basic(0xffffff, { map: gt, transparent: true }))); ledge.position.set(W / 2, -48.6, H / 2); st.add(ledge);
+      // 牆：一塊塊立石；第三區是玻璃塔的冰晶柱
+      const mats = [-0.1, -0.03, 0.04, 0.1].map(k => keep(b === 2 ? new THREE.MeshStandardMaterial({ color: C(shade(pal.wall0, k)), roughness: 0.28, metalness: 0.15, emissive: C(pal.glow), emissiveIntensity: 0.1, flatShading: true }) : new THREE.MeshStandardMaterial({ color: C(shade(pal.wall0, k + 0.06)), roughness: 0.96, flatShading: true })));
+      const mossM = keep(lam(pal.moss)), backM = keep(lam(C(pal.wall1))), carve = motifs().map(t => keep(basic(pal.trim, { map: t, transparent: true, opacity: b === 2 ? 0.75 : 0.5, depthWrite: false })));
+      const banners = [['banner_patternA_green', 'banner_shield_green', 'banner_green'], ['banner_patternB_red', 'banner_shield_red', 'banner_red'], ['banner_patternC_blue', 'banner_shield_blue', 'banner_blue']][b];
+      const lights = [];
+      const wall = right => {                               // right：沿 y=0 的右牆；否則是沿 x=0 的左牆
+        const len = right ? W : H, grp = new THREE.Group(); if (!right) { grp.rotation.y = -Math.PI / 2; grp.scale.z = -1; }   // 左牆＝右牆沿對角線鏡射
+        const gaps = room.doors.filter(d => (d.wall === 'y') === right).map(d => d.p).sort((p, q) => p - q), tor = room.torches.filter(t => (t.wall === 'y') === right).map(t => t.p), segs = []; let a0 = -6;
+        for (const p of gaps) { segs.push([a0, p - 62]); a0 = p + 62; } segs.push([a0, len + 6]);
+        const back = new THREE.Mesh(keep(new THREE.BoxGeometry(len + 60, WALL_H + 10, 14)), backM); back.position.set(len / 2, (WALL_H + 10) / 2 - 20, -34); grp.add(back);
+        let n = 0;
+        for (const [s0, s1] of segs) for (let d = s0; d < s1 - 20;) {
+          const w = Math.min(s1 - d, rr(58, 108)), h = WALL_H + rr(-14, 46), dep = rr(26, 36), cx = d + w / 2; let m;
+          if (b === 2) { m = new THREE.Mesh(keep(new THREE.CylinderGeometry(w * 0.2, w * 0.55, h + 30, 6).translate(0, (h + 30) / 2, 0)), mats[n % 4]); m.position.set(cx, -6, -dep / 2 - 2); m.rotation.set(rr(-0.06, 0.06), rr(0, 1), rr(-0.1, 0.1)); const m2 = new THREE.Mesh(keep(new THREE.CylinderGeometry(w * 0.1, w * 0.3, h * 0.6, 6).translate(0, h * 0.3, 0)), mats[(n + 2) % 4]); m2.position.set(cx + w * 0.34, -4, -4); m2.rotation.set(0.1, rr(0, 1), -0.22); m2.castShadow = true; grp.add(m2); }
+          else { m = new THREE.Mesh(keep(rockGeo(w - 3, h, dep, b === 1 ? 0.2 : 0.1, b === 1 ? 11 : 7, n * 3 + room.seed)), mats[n % 4]); m.position.set(cx, -6, -dep / 2 + 3); m.rotation.set(rr(-0.03, 0.03), 0, rr(-0.035, 0.035)); }
+          m.castShadow = true; m.receiveShadow = true; grp.add(m);
+          const clear = !tor.some(p => Math.abs(p - cx) < w / 2 + 34);
+          if (b !== 2 && w > 70 && clear && rnd() < 0.5) { const q = new THREE.Mesh(keep(new THREE.PlaneGeometry(w * 0.62, w * 0.62)), carve[Math.floor(rnd() * 3)]); q.position.set(cx, h * 0.5, 7.5); grp.add(q); }
+          else if (w > 74 && clear && rnd() < 0.42) { const bn = part('props', banners[Math.floor(rnd() * 3)]); bn.scale.setScalar(U * 0.92); bn.position.set(cx, 22, -8); bn.traverse(o => { if (o.isMesh) o.castShadow = true; }); grp.add(bn); }
+          if (b !== 2 && rnd() < 0.55) { const ms = new THREE.Mesh(GEO.sph, mossM); ms.scale.set(w * rr(0.2, 0.36), rr(4, 7), 12); ms.position.set(cx + rr(-10, 10), rnd() < 0.5 ? h - 8 : 2, rnd() < 0.5 ? -6 : 8); grp.add(ms); }
+          d += w; n++;
+        }
+        for (const p of tor) {                              // 壁火：火把模型加一盞暖色點光
+          const t = part('props', 'torch_mounted'); t.scale.setScalar(U * 0.95); t.position.set(p, 72, 4); grp.add(t);
+          const L = new THREE.PointLight(C(pal.glow).lerp(C('#fff2dc'), 0.5), 2.2, 430, 0); L.position.set(p, 104, 34); grp.add(L); lights.push(L);
+        }
+        st.add(grp);
+      };
+      wall(true); wall(false);
+      for (const [x, z, k] of [[-16, -16, 0], [-16, H + 4, 1], [W + 4, -16, 2]]) { const m = new THREE.Mesh(keep(b === 2 ? new THREE.CylinderGeometry(10, 30, WALL_H + 120, 6).translate(0, (WALL_H + 120) / 2, 0) : rockGeo(46, WALL_H + 78, 46, 0.3, 10, room.seed + k * 11, 2, 4)), mats[k]); m.position.set(x, -8, z); m.rotation.y = 0.5 + k; m.castShadow = true; st.add(m); }
+      // 分塊算圖：鏡頭方向與遊戲中相同，逐塊貼到 2D 畫布（省去超大的 WebGL 緩衝區）
+      const mar = 40, topM = WALL_H + 150, minX = -H * ISO_A, maxX = W * ISO_A, maxY = (W + H) * ISO_B, ox = -minX + mar, oy = topM + mar;
+      const fullW = Math.ceil((maxX - minX + mar * 2) * RS), fullH = Math.ceil((maxY + topM + mar + 110) * RS);
+      const c = document.createElement('canvas'); c.width = fullW; c.height = fullH; const x2 = c.getContext('2d');
+      const sc2 = new THREE.OrthographicCamera(-ox / KX, (fullW / RS - ox) / KX, oy / KY, -(fullH / RS - oy) / KY, 10, 9000); sc2.matrixAutoUpdate = false; sc2.matrix.makeBasis(R3, U3, B3).setPosition(B3.x * 3000, B3.y * 3000, B3.z * 3000); sc2.matrixWorldNeedsUpdate = true;
+      const bw = cv3.width, bh = cv3.height;
+      for (let ty = 0; ty < fullH; ty += bh) for (let tx = 0; tx < fullW; tx += bw) { sc2.setViewOffset(fullW, fullH, tx, ty, bw, bh); renderer.render(st, sc2); x2.drawImage(cv3, tx, ty); }
+      renderer.clear(); for (const o of trash) o.dispose(); s.dispose(); for (const L of lights) L.dispose();
+      room.cv = c; room.cvOx = ox; room.cvOy = oy; room.cvRS = RS; room.cv3d = true;
+      return true;
+    } catch (e) { console.warn('3D 房間算圖失敗', e); GFX.err = String(e && e.stack || e); return false; } finally { Math.random = mr; }
+  };
+
+  /* 測試用：把目前的 3D 畫面重畫一次並回傳畫布（截圖時合成三層） */
+  GFX.snap = () => { if (GFX.on) { lastT = G.t; GFX.render(); } return cv3; };
+  GFX.debug = { actors, KINDS, TPL, CLIPS, get scene() { return scene; }, get player() { return player; } };
+})();

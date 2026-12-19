@@ -473,6 +473,7 @@ function randSpot(minP = 250, mar = 80) {
 
 /* ===== 流程：開局／房間／獎勵 ===== */
 function startRun() {
+  if (GFX.state === 'loading') { UI.show('load', '<h2>彼世歸途</h2><p class="tip">正在載入 3D 模型……</p>'); GFX.wait(() => { UI.hide(); startRun(); }); return; }   // 模型還沒到齊就先等
   Sfx.init(); const heat = Math.min(SAVE.heat || 0, SAVE.stats.wins);
   G.run = { weapon: SAVE.weapon, biome: 0, roomNo: 0, depth: 0, gold: 40 * (SAVE.mirror.gold || 0), dark: 0, keys: 0, kills: 0, hammers: 0, heat, time: 0, hpScale: 1, dmgScale: 1 };
   G.P = newPlayer(SAVE.weapon); SAVE.stats.runs++; saveGame();
@@ -534,7 +535,7 @@ function buildRoom(type, reward, elite) {
   const slots = [{ wall: 'y', p: Math.round(W * 0.3) }, { wall: 'x', p: Math.round(H * 0.3) }, { wall: 'y', p: Math.round(W * 0.72) }];
   room.doors = slots.map(s => ({ wall: s.wall, p: s.p, ix: s.wall === 'y' ? s.p : 46, iy: s.wall === 'y' ? 46 : s.p, open: false, reward: null, glow: 0 }));
   room.torches = [{ wall: 'y', p: W * 0.51 }, { wall: 'y', p: W * 0.92 }, { wall: 'x', p: H * 0.55 }, { wall: 'x', p: H * 0.88 }, { wall: 'y', p: W * 0.08 }, { wall: 'x', p: H * 0.08 }];
-  buildRoomCanvas(room);
+  buildRoomCanvas(room); GFX.enterRoom(room);
   return room;
 }
 function makeWaves(elite) {

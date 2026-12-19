@@ -46,6 +46,7 @@ const UI = {
       </div>
       <h4>流程</h4>
       <p class="para">清空房間裡的敵人 → 領取獎勵 → 從門上的圖示挑選下一間的獎勵。每一層有 ${ROOMS_PER_BIOME} 個房間，最後一間是首領。倒下後會回到這裡，但<b>歐甘石</b>與<b>銀枝</b>會保留：歐甘石可在達格達的大釜換取永久強化，銀枝能喚醒新的神器。</p>
+      <p class="tip">3D 模型：KayKit（Kay Lousberg，CC0）　·　獵犬骨架與動畫：Fox，tomkranis（CC BY 4.0）　·　three.js（MIT）</p>
       <button class="btn primary" data-act="ok">${thenStart ? '出發' : '返回'}</button>`, { ok: () => thenStart ? startRun() : this.menu() });
   },
   /* 人物誌：已遇見的角色立繪與介紹，點選可重聽台詞 */

@@ -4,7 +4,7 @@
   const probe = document.getElementById('safe');
   function resize() {
     G.vw = window.innerWidth; G.vh = window.innerHeight; G.dpr = Math.min(window.devicePixelRatio || 1, G.dprCap || 2);
-    cv.width = Math.round(G.vw * G.dpr); cv.height = Math.round(G.vh * G.dpr);
+    cv.width = cvb.width = Math.round(G.vw * G.dpr); cv.height = cvb.height = Math.round(G.vh * G.dpr); GFX.resize();
     G.Z = clamp(Math.sqrt(G.vw * G.vh) / 900, 0.58, 1.35);
     const cs = getComputedStyle(probe);
     G.safeTop = parseFloat(cs.paddingTop) || 0; G.safeBottom = parseFloat(cs.paddingBottom) || 0; G.safeLeft = parseFloat(cs.paddingLeft) || 0; G.safeRight = parseFloat(cs.paddingRight) || 0;
@@ -81,10 +81,10 @@
   function frame(now) {
     const raw = (now - last) / 1000, dt = Math.min(0.05, Math.max(0, raw)); last = now;
     // 效能保護：連續掉幀時自動降低解析度
-    if (G.state === 'play' && !G.paused && raw < 0.25) { slowAvg = slowAvg * 0.97 + raw * 0.03; if (++slowN > 150 && slowAvg > 0.024 && (G.dprCap || 2) > 1) { G.dprCap = Math.max(1, Math.min(G.dpr, G.dprCap || 2) - 0.5); slowN = 0; slowAvg = 0.016; resize(); } }
+    if (G.state === 'play' && !G.paused && raw < 0.25) { slowAvg = slowAvg * 0.97 + raw * 0.03; if (++slowN > 150 && slowAvg > 0.024) { if ((G.dprCap || 2) > 1) { G.dprCap = Math.max(1, Math.min(G.dpr, G.dprCap || 2) - 0.5); resize(); } else GFX.shadows = false; slowN = 0; slowAvg = 0.016; } }   // 先降解析度，還是慢就關掉即時陰影
     try { update(dt); render(); } catch (err) { console.error(err); G.lastError = String(err && err.stack || err); }
     requestAnimationFrame(frame);
   }
-  Story.init(); UI.menu();
+  GFX.init(); Story.init(); UI.menu();
   requestAnimationFrame(frame);
 })();

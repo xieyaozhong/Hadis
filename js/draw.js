@@ -1,7 +1,8 @@
 'use strict';
-/* ===== HADIS 彼世歸途 — 場景、特效與 HUD 繪製（全程序化，無外部圖片；角色模型見 model.js） ===== */
-const cv = document.getElementById('cv');
-const ctx = cv.getContext('2d');
+/* ===== HADIS 彼世歸途 — 地面層、特效與 HUD 繪製（2D）；3D 角色與房間底圖見 gfx3d.js，備援的 2.5D 模型見 model.js ===== */
+const cv = document.getElementById('cv'), cvb = document.getElementById('cvb');
+const ctxT = cv.getContext('2d'), ctxB = cvb.getContext('2d');
+let ctx = ctxT;   // 目前作畫的圖層：3D 模式下，地面層畫在 cvb（最底）、3D 角色在 cv3（中間）、特效與介面畫在 cv（最上）
 const WALL_H = 150, MODEL_SCALE = 1.24;
 const FONT = '"Noto Serif TC","Songti TC","PingFang TC","Microsoft JhengHei",serif';
 
@@ -69,21 +70,10 @@ function iconURL(type, col, size = 72) {
   return _iconCache[k] = c.toDataURL();
 }
 
-/* ===== 房間預繪：巨石長廊（石板地、三螺旋、繩結飾邊、刻紋立石牆） ===== */
-function buildRoomCanvas(room) {
-  const RS = G.RS, W = room.W, H = room.H, pal = BIOMES[room.biome].pal, mar = 40, ledge = 80;
-  const minX = -H * ISO_A, maxX = W * ISO_A, maxY = (W + H) * ISO_B;
-  const c = document.createElement('canvas'); c.width = Math.ceil((maxX - minX + mar * 2) * RS); c.height = Math.ceil((maxY + WALL_H + mar * 2 + ledge + 20) * RS);
-  const x = c.getContext('2d'), ox = -minX + mar, oy = WALL_H + mar + 20;
-  room.cv = c; room.cvOx = ox; room.cvOy = oy; room.cvRS = RS;
-  const scr = () => x.setTransform(RS, 0, 0, RS, ox * RS, oy * RS), gnd = () => x.setTransform(RS * ISO_A, RS * ISO_B, -RS * ISO_A, RS * ISO_B, ox * RS, oy * RS);
-  const A = [isoX(0, H), isoY(0, H)], B = [isoX(W, H), isoY(W, H)], C = [isoX(W, 0), isoY(W, 0)], O = [0, 0];
-  x.lineCap = 'round'; x.lineJoin = 'round';
-  scr();
-  for (let i = 0; i < 8; i++) { const y0 = i * ledge / 8, y1 = y0 + ledge / 8 + 1; x.globalAlpha = (1 - i / 8) * 0.95; x.fillStyle = i === 0 ? pal.wall0 : pal.wall1; poly(x, [[A[0], A[1] + y0], [B[0], B[1] + y0], [C[0], C[1] + y0], [C[0], C[1] + y1], [B[0], B[1] + y1], [A[0], A[1] + y1]]); }
-  x.globalAlpha = 1;
-  // 石板地
-  gnd(); x.fillStyle = pal.grout; x.fillRect(0, 0, W, H);
+/* 地板圖樣（地面座標，寬 W、高 H）：石板、裂紋、中央三螺旋、繩結飾邊。2D 模式直接畫，3D 模式當地板貼圖 */
+function paintFloor(x, room, pal) {
+  const W = room.W, H = room.H;
+  x.fillStyle = pal.grout; x.fillRect(0, 0, W, H);
   const T = 90, skip = new Set();
   for (let i = 0; i < W / T; i++) for (let j = 0; j < H / T; j++) {
     if (skip.has(i + ',' + j)) continue;
@@ -108,6 +98,22 @@ function buildRoomCanvas(room) {
   let g = x.createRadialGradient(cx, cy, Math.min(W, H) * 0.25, cx, cy, Math.max(W, H) * 0.78); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.6)');
   x.fillStyle = g; x.fillRect(0, 0, W, H);
   for (const l of room.lava) { x.fillStyle = '#1a0805'; x.beginPath(); x.arc(l.x, l.y, l.r + 8, 0, TAU); x.fill(); }
+}
+/* ===== 房間預繪：巨石長廊（石板地、三螺旋、繩結飾邊、刻紋立石牆） ===== */
+function buildRoomCanvas(room) {
+  room.cv3d = false; if (GFX.on && GFX.buildRoom(room)) return;   // 3D 模式：由 gfx3d.js 算出底圖
+  const RS = G.RS, W = room.W, H = room.H, pal = BIOMES[room.biome].pal, mar = 40, ledge = 80;
+  const minX = -H * ISO_A, maxX = W * ISO_A, maxY = (W + H) * ISO_B;
+  const c = document.createElement('canvas'); c.width = Math.ceil((maxX - minX + mar * 2) * RS); c.height = Math.ceil((maxY + WALL_H + mar * 2 + ledge + 20) * RS);
+  const x = c.getContext('2d'), ox = -minX + mar, oy = WALL_H + mar + 20;
+  room.cv = c; room.cvOx = ox; room.cvOy = oy; room.cvRS = RS;
+  const scr = () => x.setTransform(RS, 0, 0, RS, ox * RS, oy * RS), gnd = () => x.setTransform(RS * ISO_A, RS * ISO_B, -RS * ISO_A, RS * ISO_B, ox * RS, oy * RS);
+  const A = [isoX(0, H), isoY(0, H)], B = [isoX(W, H), isoY(W, H)], C = [isoX(W, 0), isoY(W, 0)], O = [0, 0];
+  x.lineCap = 'round'; x.lineJoin = 'round';
+  scr();
+  for (let i = 0; i < 8; i++) { const y0 = i * ledge / 8, y1 = y0 + ledge / 8 + 1; x.globalAlpha = (1 - i / 8) * 0.95; x.fillStyle = i === 0 ? pal.wall0 : pal.wall1; poly(x, [[A[0], A[1] + y0], [B[0], B[1] + y0], [C[0], C[1] + y0], [C[0], C[1] + y1], [B[0], B[1] + y1], [A[0], A[1] + y1]]); }
+  x.globalAlpha = 1;
+  gnd(); paintFloor(x, room, pal);
   // 後牆：並排的巨石立板，部分刻有螺旋、菱格與鋸齒紋
   scr();
   const wall = (p0, p1, dark) => {
@@ -187,9 +193,9 @@ function drawDoor(d, pal, t) {
   }
 }
 function drawTorch(tc, pal, t) {
-  const wx = tc.wall === 'y' ? tc.p : 0, wy = tc.wall === 'y' ? 0 : tc.p, x = sX(wx, wy), y = sY(wx, wy, 92), c = ctx, Z = G.Z;
-  setScreen(); c.fillStyle = '#1a1414'; c.fillRect(x - 3 * Z, y, 6 * Z, 16 * Z); poly(c, [[x - 8 * Z, y], [x + 8 * Z, y], [x + 5 * Z, y + 7 * Z], [x - 5 * Z, y + 7 * Z]]);
-  c.globalCompositeOperation = 'lighter'; glow(c, x, y - 8 * Z, (70 + Math.sin(t * 9 + tc.p) * 8) * Z, pal.glow, 0.42);
+  const g3 = G.room.cv3d, off = g3 ? 25 : 0, wx = tc.wall === 'y' ? tc.p : off, wy = tc.wall === 'y' ? off : tc.p, x = sX(wx, wy), y = sY(wx, wy, g3 ? 99 : 92), c = ctx, Z = G.Z;
+  setScreen(); if (!g3) { c.fillStyle = '#1a1414'; c.fillRect(x - 3 * Z, y, 6 * Z, 16 * Z); poly(c, [[x - 8 * Z, y], [x + 8 * Z, y], [x + 5 * Z, y + 7 * Z], [x - 5 * Z, y + 7 * Z]]); }   // 3D 模式的火把座已經算進底圖
+  c.globalCompositeOperation = 'lighter'; glow(c, x, y - 8 * Z, (70 + Math.sin(t * 9 + tc.p) * 8) * Z, pal.glow, g3 ? 0.3 : 0.42);
   for (let i = 0; i < 3; i++) { const fh = (16 + Math.sin(t * 12 + i * 2 + tc.p) * 5) * Z, fx = x + (i - 1) * 3.5 * Z; c.fillStyle = i === 1 ? '#fff3c0' : pal.glow; c.beginPath(); c.moveTo(fx - 4 * Z, y); c.quadraticCurveTo(fx, y - fh * 0.5, fx + Math.sin(t * 8 + i) * 2 * Z, y - fh); c.quadraticCurveTo(fx + 3 * Z, y - fh * 0.4, fx + 4 * Z, y); c.fill(); }
   c.globalCompositeOperation = 'source-over';
 }
@@ -240,7 +246,8 @@ function drawGround(t) {
   // 首領腳下的氣場
   for (const e of G.enemies) if (e.boss && e.state !== 'spawn') { const bc = e.kind === 'dullahan' ? '#b8ff7a' : e.kind === 'crom' ? '#ff8a2a' : '#ff5a1a'; c.globalCompositeOperation = 'lighter'; glow(c, e.x, e.y, e.r * 5.5, bc, (0.2 + 0.06 * Math.sin(t * 4)) * e.alpha); c.globalCompositeOperation = 'source-over'; }
   // 投影：主光在左上，影子落向右下
-  const shadow = (x, y, r, a = 1, len = 1.4) => { c.fillStyle = `rgba(0,0,0,${0.3 * a})`; ell(c, x + r * 0.5 * len, y + r * 0.04, r * len, r * 0.88); c.fillStyle = `rgba(0,0,0,${0.24 * a})`; circ(c, x, y, r * 0.72); };
+  const blob = !(GFX.on && GFX.shadows);   // 3D 模式有即時陰影，不畫假影子
+  const shadow = (x, y, r, a = 1, len = 1.4) => { if (!blob) return; c.fillStyle = `rgba(0,0,0,${0.3 * a})`; ell(c, x + r * 0.5 * len, y + r * 0.04, r * len, r * 0.88); c.fillStyle = `rgba(0,0,0,${0.24 * a})`; circ(c, x, y, r * 0.72); };
   for (const p of room.pillars) shadow(p.x, p.y, p.r, 1, 2.3);
   for (const o of room.objs) shadow(o.x, o.y, o.r, 1, 1.8);
   for (const e of G.enemies) { if (e.state === 'spawn') continue; shadow(e.x, e.y, e.r * (e.kind === 'dullahan' ? 1.25 : 0.95), e.alpha, e.boss ? 1.7 : 1.45); if (e.segs) for (const s of e.segs) shadow(s.x, s.y, s.r * 0.9, 1, 1.3); }
@@ -254,6 +261,10 @@ function drawGround(t) {
     c.save(); c.translate(P.x, P.y); c.rotate(P.aim); c.fillStyle = 'rgba(255,240,220,0.55)'; poly(c, [[40, -9], [56, 0], [40, 9], [45, 0]]);
     c.strokeStyle = 'rgba(255,240,220,0.22)'; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, 30, -0.5, 0.5); c.stroke(); c.restore();
   }
+  if (GFX.on) {   // 3D 模式：菁英腳下的金環與衝刺殘影畫在地面
+    for (const e of G.enemies) if (e.elite && e.state !== 'spawn') { c.strokeStyle = rgba('#ffd76a', 0.8); c.lineWidth = 3; c.beginPath(); c.arc(e.x, e.y, e.r * 1.75, 0, TAU); c.stroke(); c.lineWidth = 1.4; c.beginPath(); c.arc(e.x, e.y, e.r * 2.05, 0, TAU); c.stroke(); }
+    c.fillStyle = '#ff9a5a'; for (const tr of P.trail) { c.globalAlpha = 0.4 * (1 - tr.t / 0.25); circ(c, tr.x, tr.y, 17); } c.globalAlpha = 1;
+  }
   if (room.pickup) { const pk = room.pickup; c.globalCompositeOperation = 'lighter'; glow(c, pk.x, pk.y, 130, rewardColor(pk.reward), 0.4 + 0.1 * Math.sin(t * 3)); c.globalCompositeOperation = 'source-over'; }
 }
 
@@ -263,8 +274,12 @@ function drawEnemy(e, t) {
   if (e.elite) { c.strokeStyle = rgba('#ffd76a', 0.75); c.lineWidth = 2.5; c.beginPath(); c.ellipse(0, 0, e.r * 1.6, e.r * 0.8, 0, 0, TAU); c.stroke(); c.lineWidth = 1.2; c.beginPath(); c.ellipse(0, 0, e.r * 1.85, e.r * 0.92, 0, 0, TAU); c.stroke(); }
   const fn = MDL[e.kind];
   if (fn) { setLocal(e.x, e.y, 0, sc); c.globalAlpha = e.alpha * (e.kind === 'sluagh' ? 0.9 : 1); m3begin(e.facing, e.flash > 0); fn(e, e.t); m3draw(c); c.globalAlpha = 1; setLocal(e.x, e.y); }
-  const top = (MDL_TOP[e.kind] || 80) * sc * 0.9;
-  if (e.chill > 0) { c.fillStyle = rgba('#b8ecff', 0.12 + e.chill * 0.03); ell(c, 0, -top * 0.42, e.r * 1.15, top * 0.5); drawIcon(c, 'cailleach', -e.r - 4, -top, 13, '#b8ecff'); }
+  enemyStatus(e, (MDL_TOP[e.kind] || 80) * sc * 0.9);
+}
+/* 頭頂的狀態圖示與血條（2D、3D 模式共用） */
+function enemyStatus(e, top) {
+  const c = ctx;
+  if (e.chill > 0) { if (!GFX.on) { c.fillStyle = rgba('#b8ecff', 0.12 + e.chill * 0.03); ell(c, 0, -top * 0.42, e.r * 1.15, top * 0.5); } drawIcon(c, 'cailleach', -e.r - 4, -top, 13, '#b8ecff'); }
   if (e.doom) { const k = 1 - e.doom.t; drawIcon(c, 'morrigan', 0, -top - 14 + k * 8, 15 + k * 7, GODS.morrigan.color); }
   if (!e.boss && (e.hpShow > 0 || e.elite) && e.alpha > 0.5) {
     const w = e.elite ? 54 : 40, y = -top - 6; c.fillStyle = 'rgba(0,0,0,0.65)'; c.fillRect(-w / 2 - 1, y - 1, w + 2, 7); c.fillStyle = '#e8453a'; c.fillRect(-w / 2, y, w * clamp(e.hp / e.maxHp, 0, 1), 5);
@@ -295,16 +310,17 @@ function drawPickup(pk, t) {
   drawIcon(c, rewardIcon(pk.reward), 0, 0, 36, col);
 }
 function drawEntities(t) {
-  const c = ctx, room = G.room, P = G.P, pal = BIOMES[room.biome].pal, list = [];
+  const c = ctx, room = G.room, P = G.P, pal = BIOMES[room.biome].pal, list = [], g3 = GFX.on;   // g3：角色、立石、物件由 3D 圖層畫，這裡只畫疊在上面的東西
   for (const p of room.pillars) {
     const py = isoY(p.x, p.y), dy = py - isoY(P.x, P.y), dx = Math.abs(isoX(p.x, p.y) - isoX(P.x, P.y));
     const hide = !P.dead && dy > 0 && dy < 150 && dx < p.r * 1.1 + 18;
     p.a = lerp(p.a === undefined ? 1 : p.a, hide ? 0.35 : 1, 0.2);
-    list.push({ y: py, f: () => { const sp = pillarSprite(p, pal); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = p.a; c.drawImage(sp, Math.round(G.dpr * sX(p.x, p.y) - p.ox), Math.round(G.dpr * sY(p.x, p.y) - p.oy)); c.globalAlpha = 1; } });
+    if (!g3) list.push({ y: py, f: () => { const sp = pillarSprite(p, pal); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = p.a; c.drawImage(sp, Math.round(G.dpr * sX(p.x, p.y) - p.ox), Math.round(G.dpr * sY(p.x, p.y) - p.oy)); c.globalAlpha = 1; } });
   }
-  for (const o of room.objs) list.push({ y: isoY(o.x, o.y), f: () => { setLocal(o.x, o.y, 0, o.kind === 'merchant' ? MODEL_SCALE : 1); mdlObj(o, t); } });
+  if (!g3) for (const o of room.objs) list.push({ y: isoY(o.x, o.y), f: () => { setLocal(o.x, o.y, 0, o.kind === 'merchant' ? MODEL_SCALE : 1); mdlObj(o, t); } });
   for (const e of G.enemies) {
     if (e.state === 'spawn') continue;
+    if (g3) { if (!e.segs) list.push({ y: isoY(e.x, e.y), f: () => { setLocal(e.x, e.y); enemyStatus(e, GFX.top(e)); } }); continue; }
     if (e.segs) {
       const fl = e.flash > 0;
       e.segs.forEach((sg, i) => list.push({ y: isoY(sg.x, sg.y), f: () => { setLocal(sg.x, sg.y); m3begin(0, fl); mdlCromSeg(sg, i, e.segs.length, t); } }));
@@ -314,12 +330,23 @@ function drawEntities(t) {
   for (const p of G.projs) if (p.kind !== 'rift') list.push({ y: isoY(p.x, p.y), f: () => drawProj(p, t) });
   for (const l of G.lobs) list.push({ y: isoY(l.x1, l.y1), f: () => { const k = l.t / l.dur; setLocal(lerp(l.x0, l.x1, k), lerp(l.y0, l.y1, k), Math.sin(k * Math.PI) * 190 + 20); c.fillStyle = '#1a0d08'; circ(c, 0, 0, 10); c.fillStyle = l.color; circ(c, 0, 0, 6.5); c.globalCompositeOperation = 'lighter'; glow(c, 0, 0, 26, l.color, 0.7); c.globalCompositeOperation = 'source-over'; } });
   if (room.pickup) list.push({ y: isoY(room.pickup.x, room.pickup.y), f: () => drawPickup(room.pickup, t) });
-  if (!P.dead) list.push({ y: isoY(P.x, P.y), f: () => {
+  if (g3) { if (!P.dead && P.huntT > 0) list.push({ y: isoY(P.x, P.y), f: () => { setLocal(P.x, P.y); c.globalCompositeOperation = 'lighter'; glow(c, 0, -48, 56, GODS.lugh.color, 0.3); c.globalCompositeOperation = 'source-over'; } }); }
+  else if (!P.dead) list.push({ y: isoY(P.x, P.y), f: () => {
     for (const tr of P.trail) { setLocal(tr.x, tr.y); c.globalAlpha = 0.4 * (1 - tr.t / 0.25); c.fillStyle = '#ff7a4a'; ell(c, 0, -40, 15, 38); }
     c.globalAlpha = P.inv > 0 && P.dashT <= 0 && Math.sin(t * 40) > 0 ? 0.45 : 1; setLocal(P.x, P.y, 0, MODEL_SCALE); m3begin(P.aim, false); mdlPlayer(P, t); c.globalAlpha = 1; setLocal(P.x, P.y);
     if (P.huntT > 0) { c.globalCompositeOperation = 'lighter'; glow(c, 0, -40, 50, GODS.lugh.color, 0.35); c.globalCompositeOperation = 'source-over'; }
   } });
   list.sort((a, b) => a.y - b.y); for (const it of list) it.f();
+  if (g3) for (const d of room.doors) drawDoorIcon(d, pal, t);
+}
+/* 3D 模式：門本身是 3D，楣石上方的獎勵圖示疊在最上層 */
+function drawDoorIcon(d, pal, t) {
+  if (!d.open || !d.reward) return;
+  const c = ctx, Z = G.Z, wx = d.wall === 'y' ? d.p : 0, wy = d.wall === 'y' ? 0 : d.p, col = rewardColor(d.reward), mx = sX(wx, wy), iy = sY(wx, wy, 196) + Math.sin(t * 2.4) * 4, s = 46 * Z;
+  setScreen(); c.globalCompositeOperation = 'lighter'; glow(c, mx, iy, s * 1.3, col, 0.55); c.globalCompositeOperation = 'source-over';
+  c.fillStyle = 'rgba(8,5,14,0.85)'; circ(c, mx, iy, s * 0.62); c.strokeStyle = d.elite ? '#ff5a4a' : col; c.lineWidth = 2.5 * Z; c.beginPath(); c.arc(mx, iy, s * 0.62, 0, TAU); c.stroke();
+  drawIcon(c, rewardIcon(d.reward), mx, iy, s * 0.78, col);
+  if (d.elite) { c.fillStyle = '#12060a'; circ(c, mx + s * 0.5, iy - s * 0.48, s * 0.27); drawIcon(c, 'skull', mx + s * 0.5, iy - s * 0.48, s * 0.36, '#ff5a4a'); }
 }
 function drawEffects(t) {
   const c = ctx;
@@ -445,22 +472,25 @@ function drawControls(t, u) {
 
 /* ===== 主繪製 ===== */
 function render() {
-  const c = ctx, t = G.t;
-  drawBackground();
-  if (G.state === 'play' && G.room) {
-    const room = G.room, pal = BIOMES[room.biome].pal;
+  const t = G.t, g3 = GFX.on, play = G.state === 'play' && G.room;
+  const toTop = () => { GFX.render(); ctx = ctxT; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); };
+  ctx = g3 ? ctxB : ctxT; drawBackground();
+  if (play) {
+    const room = G.room, pal = BIOMES[room.biome].pal; let c = ctx;
     setScreen();
     const s = G.Z / room.cvRS; c.imageSmoothingEnabled = true;
     c.drawImage(room.cv, sX(0, 0) - room.cvOx * G.Z, sY(0, 0) - room.cvOy * G.Z, room.cv.width * s, room.cv.height * s);
-    for (const d of room.doors) drawDoor(d, pal, t);
+    if (!room.cv3d) for (const d of room.doors) drawDoor(d, pal, t);
     for (const tc of room.torches) drawTorch(tc, pal, t);
-    drawGround(t); drawEntities(t); drawEffects(t);
+    drawGround(t);
+    if (g3) { toTop(); c = ctx; }
+    drawEntities(t); drawEffects(t);
     setScreen();
     const g = c.createRadialGradient(G.vw / 2, G.vh / 2, Math.min(G.vw, G.vh) * 0.35, G.vw / 2, G.vh / 2, Math.max(G.vw, G.vh) * 0.75); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.62)');
     c.fillStyle = g; c.fillRect(0, 0, G.vw, G.vh);
     const low = G.P.hp / G.P.maxHp < 0.3 && !G.P.dead ? 0.25 + 0.12 * Math.sin(t * 5) : 0, hf = Math.max(G.hurtFlash * 0.7, low);
     if (hf > 0.01) { const h = c.createRadialGradient(G.vw / 2, G.vh / 2, Math.min(G.vw, G.vh) * 0.3, G.vw / 2, G.vh / 2, Math.max(G.vw, G.vh) * 0.7); h.addColorStop(0, 'rgba(255,0,0,0)'); h.addColorStop(1, `rgba(255,20,20,${hf})`); c.fillStyle = h; c.fillRect(0, 0, G.vw, G.vh); }
     drawHUD(t);
-  }
-  if (G.fade.a > 0) { setScreen(); c.fillStyle = `rgba(3,2,6,${G.fade.a})`; c.fillRect(0, 0, G.vw, G.vh); }
+  } else if (g3) toTop();
+  if (G.fade.a > 0) { setScreen(); ctx.fillStyle = `rgba(3,2,6,${G.fade.a})`; ctx.fillRect(0, 0, G.vw, G.vh); }
 }
