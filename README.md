@@ -75,6 +75,7 @@ js/data.js     神祇、祝福、神器、敵人等資料
 js/game.js     玩家、戰鬥、房間與流程
 js/enemies.js  敵人 AI 與首領腳本
 js/draw.js     場景、特效與 HUD
+icons/         PWA 圖示（像素風的三石門與主角；由 icons/make-icons.py 產生，主角取自 0x72 的 CC0 素材）
 js/pixel.js    像素風圖層：圖塊房間、角色精靈圖、程式繪製的像素動物
 js/pxtiles.js  像素圖的圖塊座標表
 js/gfx3d.js    3D 圖層：模型載入、骨架動畫、房間底圖與即時陰影
