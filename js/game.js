@@ -1,5 +1,5 @@
 'use strict';
-/* ===== HADIS 冥途 — 遊戲狀態、玩家、戰鬥、房間流程 ===== */
+/* ===== HADIS 彼世歸途 — 遊戲狀態、玩家、戰鬥、房間流程 ===== */
 const PLAYER_SPEED = 335, DASH_DIST = 235, DASH_TIME = 0.17;
 
 const G = {
@@ -47,8 +47,8 @@ function slotVal(s) { const b = G.P.slots[s]; return b ? boonVal(b) : 0; }
 function addBoon(id, rarity) {
   const P = G.P, def = BOON_BY_ID[id]; const b = { def, rarity: def.fixed ? 0 : rarity, lv: 1 };
   P.boons[id] = b; if (def.slot !== 'passive') P.slots[def.slot] = b;
-  if (id === 't_defy') P.defy++;
-  if (id === 'h_dash') { P.dashMax++; P.dashes++; }
+  if (id === 'br_defy') P.defy++;
+  if (id === 'ep_dash') { P.dashMax++; P.dashes++; }
 }
 function rollRarity(elite) {
   const luck = (SAVE.mirror.luck || 0) * 0.06 + (elite ? 0.3 : 0), r = Math.random();
@@ -120,7 +120,7 @@ function deflect(test) {
 function swing(ang, range, arc, dmg, slot, o = {}) {
   const P = G.P; let hits = 0;
   for (const e of G.enemies) if (inArc(P, e, ang, range, arc) && hitEnemy(e, dmg, slot, o)) hits++;
-  if (slot && slotGod(slot) === 'athena') deflect(p => { const d = dist(P, p); return d < range + 24 && (arc >= TAU - 0.01 || Math.abs(angDiff(ang, angTo(P, p))) < arc / 2 + 0.2); });
+  if (slot && slotGod(slot) === 'brigid') deflect(p => { const d = dist(P, p); return d < range + 24 && (arc >= TAU - 0.01 || Math.abs(angDiff(ang, angTo(P, p))) < arc / 2 + 0.2); });
   const sg = slot && slotGod(slot);
   G.slashes.push({ x: P.x, y: P.y, ang, range, arc, t: 0, dur: o.final ? 0.3 : 0.2, color: sg ? GODS[sg].color : WEAPONS[P.weapon].color, dir: P.swingDir });
   Sfx.play(o.final ? 'heavy' : 'slash');
@@ -130,7 +130,7 @@ function swing(ang, range, arc, dmg, slot, o = {}) {
 function thrust(ang, range, width, dmg, slot, o = {}) {
   const P = G.P; let hits = 0;
   for (const e of G.enemies) { if (hitCircles(e).some(c => inLine(P.x, P.y, ang, range, width, c)) && hitEnemy(e, dmg, slot, o)) hits++; }
-  if (slotGod(slot) === 'athena') deflect(p => inLine(P.x, P.y, ang, range, width + 30, { x: p.x, y: p.y, r: p.r }));
+  if (slotGod(slot) === 'brigid') deflect(p => inLine(P.x, P.y, ang, range, width + 30, { x: p.x, y: p.y, r: p.r }));
   const sg = slotGod(slot);
   G.slashes.push({ x: P.x, y: P.y, ang, range, line: true, width, t: 0, dur: 0.18, color: sg ? GODS[sg].color : WEAPONS[P.weapon].color });
   Sfx.play('slash'); if (hits) { hitstop(0.03); shake(3); }
@@ -142,12 +142,12 @@ function fireP(a, speed, dmg, slot, o = {}) {
 }
 function doAttack() {
   const P = G.P, W = WEAPONS[P.weapon], st = W.combo[P.combo % W.combo.length], m = P.mods;
-  const haste = 1 + bv('h_haste') / 100 + (m.swift ? ({ sword: 0.3, bow: 0.35, spear: 0.3, fists: 0.25 })[P.weapon] : 0);
+  const haste = 1 + bv('ep_haste') / 100 + (m.swift ? ({ sword: 0.3, bow: 0.35, spear: 0.3, fists: 0.25 })[P.weapon] : 0);
   autoAim(st.range ? st.range * 1.7 : 720);
   let dmg = st.dmg, range = st.range, arc = st.arc;
   if (m.wide) { range *= 1.3; if (arc) arc = Math.min(TAU, arc * 1.3); dmg *= 1.15; }
   if (m.heavy) dmg *= 1.35;
-  const hunt = P.huntT > 0 ? bv('r_dash') / 100 : 0; if (hunt) P.huntT = 0;
+  const hunt = P.huntT > 0 ? bv('lu_dash') / 100 : 0; if (hunt) P.huntT = 0;
   P.swingDir = -P.swingDir;
   const o = { ang: P.aim, kb: st.kb || 90, bonus: hunt, final: st.final };
   let hits = 0;
@@ -184,51 +184,51 @@ function startDash(dx, dy) {
   const P = G.P; P.dashes--; P.dashT = DASH_TIME; P.dashDx = dx; P.dashDy = dy; P.inv = Math.max(P.inv, DASH_TIME + 0.09); P.dashHit = new Set();
   P.px = P.py = 0; Sfx.play('dash');
   const g = slotGod('dash'), v = slotVal('dash');
-  if (g === 'zeus') { let n = 0; for (const e of G.enemies) { if (n < 4 && !e.dead && e.state !== 'spawn' && dist(e, P) < 190 + e.r) { lightning(e, v); n++; } } ringFx(P.x, P.y, 190, GODS.zeus.color, 0.25); }
-  if (g === 'ares') G.zones.push({ from: 'p', kind: 'rift', x: P.x, y: P.y, r: 72, dur: 2.2, t: 0, tick: 0.25, acc: 0, dmg: v });
-  if (g === 'artemis') P.huntT = 1.5 + DASH_TIME;
+  if (g === 'taranis') { let n = 0; for (const e of G.enemies) { if (n < 4 && !e.dead && e.state !== 'spawn' && dist(e, P) < 190 + e.r) { lightning(e, v); n++; } } ringFx(P.x, P.y, 190, GODS.taranis.color, 0.25); }
+  if (g === 'morrigan') G.zones.push({ from: 'p', kind: 'rift', x: P.x, y: P.y, r: 72, dur: 2.2, t: 0, tick: 0.25, acc: 0, dmg: v });
+  if (g === 'lugh') P.huntT = 1.5 + DASH_TIME;
   burst(P.x, P.y, 8, g ? GODS[g].color : '#ff9a7a', { s1: 120, vz1: 100 });
 }
 function dashContact() {
   const P = G.P, g = slotGod('dash'), v = slotVal('dash');
-  if (g !== 'poseidon' && g !== 'athena') return;
+  if (g !== 'manannan' && g !== 'brigid') return;
   const a = Math.atan2(P.dashDy, P.dashDx);
   for (const e of G.enemies) {
     if (e.dead || P.dashHit.has(e)) continue;
-    if (hitCircles(e).some(c => dist(c, P) < P.r + c.r + 16)) { P.dashHit.add(e); hitEnemy(e, v, null, { ang: a, kb: g === 'poseidon' ? 620 : 140, color: GODS[g].color }); }
+    if (hitCircles(e).some(c => dist(c, P) < P.r + c.r + 16)) { P.dashHit.add(e); hitEnemy(e, v, null, { ang: a, kb: g === 'manannan' ? 620 : 140, color: GODS[g].color }); }
   }
-  if (g === 'athena') deflect(p => dist(p, P) < 64);
+  if (g === 'brigid') deflect(p => dist(p, P) < 64);
 }
 function endDash() {
   const P = G.P; P.dashRegen = 0;
-  if (slotGod('dash') === 'demeter') {
+  if (slotGod('dash') === 'cailleach') {
     const v = slotVal('dash');
-    for (const e of G.enemies) if (!e.dead && dist(e, P) < 135 + e.r) hitEnemy(e, v, null, { chill: 3, color: GODS.demeter.color });
-    ringFx(P.x, P.y, 135, GODS.demeter.color, 0.35, true); burst(P.x, P.y, 14, '#dff6ff'); Sfx.play('frost');
+    for (const e of G.enemies) if (!e.dead && dist(e, P) < 135 + e.r) hitEnemy(e, v, null, { chill: 3, color: GODS.cailleach.color });
+    ringFx(P.x, P.y, 135, GODS.cailleach.color, 0.35, true); burst(P.x, P.y, 14, '#dff6ff'); Sfx.play('frost');
   }
 }
 function doCast() {
   const P = G.P; P.cast--; const g = slotGod('cast'), v = slotVal('cast');
   autoAim(680); const a = P.aim; Sfx.play('cast');
-  if (g === 'zeus') {
+  if (g === 'taranis') {
     const e = nearestEnemy(P, 620); const tx = e ? e.x : P.x + Math.cos(a) * 280, ty = e ? e.y : P.y + Math.sin(a) * 280;
-    addTele({ from: 'p', type: 'circle', x: tx, y: ty, r: 135, delay: 0.3, color: GODS.zeus.color, onDone() {
-      for (const en of G.enemies) if (!en.dead && Math.hypot(en.x - tx, en.y - ty) < 135 + en.r) hitEnemy(en, v, null, { color: GODS.zeus.color, ang: Math.atan2(en.y - ty, en.x - tx), kb: 120 });
-      G.bolts.push({ x: tx, y: ty, t: 0, big: true }); ringFx(tx, ty, 135, GODS.zeus.color, 0.3, true); Sfx.play('thunder'); shake(8);
+    addTele({ from: 'p', type: 'circle', x: tx, y: ty, r: 135, delay: 0.3, color: GODS.taranis.color, onDone() {
+      for (const en of G.enemies) if (!en.dead && Math.hypot(en.x - tx, en.y - ty) < 135 + en.r) hitEnemy(en, v, null, { color: GODS.taranis.color, ang: Math.atan2(en.y - ty, en.x - tx), kb: 120 });
+      G.bolts.push({ x: tx, y: ty, t: 0, big: true }); ringFx(tx, ty, 135, GODS.taranis.color, 0.3, true); Sfx.play('thunder'); shake(8);
     } });
-  } else if (g === 'poseidon') {
-    for (const e of G.enemies) if (!e.dead && dist(e, P) < 205 + e.r) hitEnemy(e, v, null, { kb: 760, ang: angTo(P, e), color: GODS.poseidon.color });
-    ringFx(P.x, P.y, 205, GODS.poseidon.color, 0.4, true); burst(P.x, P.y, 20, '#9fe4ff', { s1: 320 }); Sfx.play('wave'); shake(6);
-  } else if (g === 'ares') {
-    G.projs.push({ from: 'p', kind: 'rift', x: P.x + Math.cos(a) * 40, y: P.y + Math.sin(a) * 40, vx: Math.cos(a) * 175, vy: Math.sin(a) * 175, r: 60, dmg: v, life: 3.6, tick: 0.25, acc: 0, z: 0, t: 0, color: GODS.ares.color, hit: new Set(), pierce: 999 });
-  } else if (g === 'artemis') fireP(a, 640, v, null, { kind: 'seek', homing: 7, crit: 0.1, color: GODS.artemis.color, life: 2.6, r: 11 });
-  else if (g === 'athena') fireP(a, 1150, v, null, { kind: 'lance', pierce: 99, r: 24, deflect: true, color: GODS.athena.color, life: 0.85 });
-  else if (g === 'demeter') fireP(a, 560, v, null, { kind: 'frost', r: 14, color: GODS.demeter.color, life: 0.75, nova: true });
+  } else if (g === 'manannan') {
+    for (const e of G.enemies) if (!e.dead && dist(e, P) < 205 + e.r) hitEnemy(e, v, null, { kb: 760, ang: angTo(P, e), color: GODS.manannan.color });
+    ringFx(P.x, P.y, 205, GODS.manannan.color, 0.4, true); burst(P.x, P.y, 20, '#9fe4ff', { s1: 320 }); Sfx.play('wave'); shake(6);
+  } else if (g === 'morrigan') {
+    G.projs.push({ from: 'p', kind: 'rift', x: P.x + Math.cos(a) * 40, y: P.y + Math.sin(a) * 40, vx: Math.cos(a) * 175, vy: Math.sin(a) * 175, r: 60, dmg: v, life: 3.6, tick: 0.25, acc: 0, z: 0, t: 0, color: GODS.morrigan.color, hit: new Set(), pierce: 999 });
+  } else if (g === 'lugh') fireP(a, 640, v, null, { kind: 'seek', homing: 7, crit: 0.1, color: GODS.lugh.color, life: 2.6, r: 11 });
+  else if (g === 'brigid') fireP(a, 1150, v, null, { kind: 'lance', pierce: 99, r: 24, deflect: true, color: GODS.brigid.color, life: 0.85 });
+  else if (g === 'cailleach') fireP(a, 560, v, null, { kind: 'frost', r: 14, color: GODS.cailleach.color, life: 0.75, nova: true });
   else fireP(a, 780, 45, null, { kind: 'blood', r: 12, color: '#ff3355', life: 1.2 });
 }
 function frostNova(x, y, v) {
-  for (const e of G.enemies) if (!e.dead && Math.hypot(e.x - x, e.y - y) < 145 + e.r) hitEnemy(e, v, null, { chill: 5, color: GODS.demeter.color, ang: Math.atan2(e.y - y, e.x - x) });
-  ringFx(x, y, 145, GODS.demeter.color, 0.4, true); burst(x, y, 18, '#dff6ff'); Sfx.play('frost');
+  for (const e of G.enemies) if (!e.dead && Math.hypot(e.x - x, e.y - y) < 145 + e.r) hitEnemy(e, v, null, { chill: 5, color: GODS.cailleach.color, ang: Math.atan2(e.y - y, e.x - x) });
+  ringFx(x, y, 145, GODS.cailleach.color, 0.4, true); burst(x, y, 18, '#dff6ff'); Sfx.play('frost');
 }
 
 function updatePlayer(dt) {
@@ -237,7 +237,7 @@ function updatePlayer(dt) {
   P.swingT = Math.max(0, P.swingT - dt * 5); P.animT += dt;
   if (P.comboT <= 0) P.combo = 0;
   if (P.dashes < P.dashMax && P.dashT <= 0) { P.dashRegen += dt; if (P.dashRegen >= 0.5) { P.dashRegen = 0; P.dashes++; } }
-  if (P.cast < P.castMax) { P.castRegen += dt * (1 + bv('h_cast') / 100); if (P.castRegen >= 3.2) { P.castRegen = 0; P.cast++; } }
+  if (P.cast < P.castMax) { P.castRegen += dt * (1 + bv('ep_cast') / 100); if (P.castRegen >= 3.2) { P.castRegen = 0; P.cast++; } }
 
   const ox = P.x, oy = P.y;
   const mv = Input.moveVec(); let wx = mv.x / ISO_A + mv.y / ISO_B, wy = mv.y / ISO_B - mv.x / ISO_A;
@@ -254,7 +254,7 @@ function updatePlayer(dt) {
     P.trail.push({ x: P.x, y: P.y, t: 0 }); dashContact();
     if (P.dashT <= 0) endDash();
   } else {
-    const sp = PLAYER_SPEED * (1 + bv('h_speed') / 100) * (P.slowT > 0 ? 0.3 : 1);
+    const sp = PLAYER_SPEED * (1 + bv('ep_speed') / 100) * (P.slowT > 0 ? 0.3 : 1);
     P.x += wx * sp * mag * dt; P.y += wy * sp * mag * dt;
   }
   P.x += P.px * dt; P.y += P.py * dt; const f = Math.exp(-11 * dt); P.px *= f; P.py *= f;
@@ -285,16 +285,16 @@ function updatePlayer(dt) {
 }
 function hurtPlayer(dmg, src, quiet) {
   const P = G.P; if (P.inv > 0 || P.dead || G.state !== 'play') return false;
-  if (!quiet && Math.random() < bv('h_dodge') / 100) { floatText(P.x, P.y, '閃避', '#ffb347'); P.inv = 0.3; return false; }
-  dmg = Math.max(1, Math.round(dmg * (1 - bv('t_guard') / 100)));
+  if (!quiet && Math.random() < bv('ep_dodge') / 100) { floatText(P.x, P.y, '閃避', '#ffb347'); P.inv = 0.3; return false; }
+  dmg = Math.max(1, Math.round(dmg * (1 - bv('br_guard') / 100)));
   P.hp -= dmg; P.inv = 0.5; G.hurtFlash = 1; shake(11); hitstop(0.06); Sfx.play('hurt');
   floatText(P.x, P.y, '-' + dmg, '#ff5a5a', true); burst(P.x, P.y, 10, '#ff4a4a');
   if (src) { const a = angTo(src, P); P.px += Math.cos(a) * 240; P.py += Math.sin(a) * 240; }
-  const st = bv('z_static');
+  const st = bv('ta_static');
   if (st) { let n = 0; for (const e of G.enemies) if (n < 4 && !e.dead && e.state !== 'spawn' && dist(e, P) < 280) { lightning(e, st); n++; } }
   if (P.hp <= 0) {
     if (P.defy > 0) {
-      P.defy--; P.hp = Math.round(P.maxHp * 0.5); P.inv = 2.2; G.slowT = 0.9; Sfx.play('defy'); banner('死亡抗拒', '你拒絕就此倒下', '#ff5a6e', 1.8);
+      P.defy--; P.hp = Math.round(P.maxHp * 0.5); P.inv = 2.2; G.slowT = 0.9; Sfx.play('defy'); banner('大釜重生', '達格達的釜火還沒熄', '#ff5a6e', 1.8);
       ringFx(P.x, P.y, 260, '#ff5a6e', 0.5, true); burst(P.x, P.y, 30, '#ff5a6e', { s1: 360 });
       for (const e of G.enemies) if (!e.boss && !e.dead) { const a = angTo(P, e); e.kx += Math.cos(a) * 600; e.ky += Math.sin(a) * 600; }
       G.projs = G.projs.filter(p => p.from !== 'e');
@@ -311,21 +311,21 @@ function playerDie() {
 /* ===== 對敵傷害 ===== */
 function hitEnemy(e, base, slot, o = {}) {
   if (e.dead || e.state === 'spawn' || e.inv > 0) return false;
-  const P = G.P; let mult = 1 + (o.bonus || 0), flat = 0, crit = bv('r_mark') / 100 + (o.crit || 0), kb = o.kb || 0, chill = o.chill || 0;
+  const P = G.P; let mult = 1 + (o.bonus || 0), flat = 0, crit = bv('lu_mark') / 100 + (o.crit || 0), kb = o.kb || 0, chill = o.chill || 0;
   const sb = slot ? P.slots[slot] : null, sv = sb ? boonVal(sb) : 0, god = sb ? sb.def.god : null;
-  if (god === 'poseidon') { mult += sv / 100; kb += 520; }
-  else if (god === 'athena') mult += sv / 100;
-  else if (god === 'artemis') { crit += sv / 100; if (slot === 'special') mult += 0.2; }
-  else if (god === 'demeter') { flat += sv; chill += slot === 'special' ? 2 : 1; }
-  mult += Math.min(10, P.blood) * bv('a_blood') / 100;
-  if (e.chill > 0) mult += bv('d_winter') / 100;
+  if (god === 'manannan') { mult += sv / 100; kb += 520; }
+  else if (god === 'brigid') mult += sv / 100;
+  else if (god === 'lugh') { crit += sv / 100; if (slot === 'special') mult += 0.2; }
+  else if (god === 'cailleach') { flat += sv; chill += slot === 'special' ? 2 : 1; }
+  mult += Math.min(10, P.blood) * bv('mo_blood') / 100;
+  if (e.chill > 0) mult += bv('ca_winter') / 100;
   const back = SAVE.mirror.back || 0;
   if (back && slot && !e.boss && Math.abs(angDiff(e.facing, angTo(e, P))) > 2.2) mult += 0.12 * back;
   let dmg = (base + flat) * mult, isCrit = false;
-  if (crit > 0 && Math.random() < crit) { dmg *= 2.5 + bv('r_crit') / 100; isCrit = true; }
+  if (crit > 0 && Math.random() < crit) { dmg *= 2.5 + bv('lu_crit') / 100; isCrit = true; }
   damageEnemy(e, dmg, { crit: isCrit, ang: o.ang !== undefined ? o.ang : angTo(P, e), kb, color: o.color || (god ? GODS[god].color : null), stagger: true, slam: kb > 300 });
   if (e.dead) return true;
-  if (god === 'zeus') lightning(e, sv); else if (god === 'ares') applyDoom(e, sv);
+  if (god === 'taranis') lightning(e, sv); else if (god === 'morrigan') applyDoom(e, sv);
   if (chill) addChill(e, chill);
   return true;
 }
@@ -351,8 +351,8 @@ function killEnemy(e) {
   burst(e.x, e.y, e.boss ? 70 : 16, col, { s1: e.boss ? 480 : 240, l1: e.boss ? 1.4 : 0.7, g: e.boss ? 200 : 300 });
   burst(e.x, e.y, 6, '#1a1a22', { glow: false, z1: 8 }); ringFx(e.x, e.y, e.r * 3, col, 0.3);
   Sfx.play('kill');
-  const gold = Math.round((e.def.gold || 2) * (e.elite ? 3 : 1) * (1 + bv('p_wealth') / 100)); run.gold += gold;
-  if (e.elite || e.boss) { const d = e.boss ? 0 : 3; if (d) { run.dark += d; notice('+' + d + ' 暗晶', '#c08bff'); } }
+  const gold = Math.round((e.def.gold || 2) * (e.elite ? 3 : 1) * (1 + bv('ma_wealth') / 100)); run.gold += gold;
+  if (e.elite || e.boss) { const d = e.boss ? 0 : 3; if (d) { run.dark += d; notice('+' + d + ' 歐甘石', '#c08bff'); } }
   if (e.boss) {
     G.slowT = 1.6; shake(22); Sfx.play('explode'); hitstop(0.2);
     for (const o of G.enemies) if (o !== e && !o.dead) { o.dead = true; burst(o.x, o.y, 10, '#9fffd8'); }
@@ -360,20 +360,20 @@ function killEnemy(e) {
   }
 }
 function lightning(e, dmg) {
-  const chain = bv('z_chain'), seen = new Set(); let cur = e, prev = null, d = dmg;
+  const chain = bv('ta_chain'), seen = new Set(); let cur = e, prev = null, d = dmg;
   for (let i = 0; i <= chain && cur; i++) {
     seen.add(cur); G.bolts.push({ x: cur.x, y: cur.y, t: 0, fx: prev ? prev.x : null, fy: prev ? prev.y : null });
-    damageEnemy(cur, d, { color: GODS.zeus.color }); prev = cur; d *= 0.75; cur = nearestEnemy(prev, 300, seen);
+    damageEnemy(cur, d, { color: GODS.taranis.color }); prev = cur; d *= 0.75; cur = nearestEnemy(prev, 300, seen);
   }
   Sfx.play('thunder');
 }
-function applyDoom(e, dmg) { dmg *= 1 + bv('a_doom') / 100; if (!e.doom) e.doom = { t: 1, dmg }; else e.doom.dmg = Math.max(e.doom.dmg, dmg); }
+function applyDoom(e, dmg) { dmg *= 1 + bv('mo_doom') / 100; if (!e.doom) e.doom = { t: 1, dmg }; else e.doom.dmg = Math.max(e.doom.dmg, dmg); }
 function addChill(e, n) {
   e.chill = Math.min(10, e.chill + n); e.chillT = 7;
-  const v = bv('d_shatter');
+  const v = bv('ca_shatter');
   if (e.chill >= 10 && v) {
-    e.chill = 0; ringFx(e.x, e.y, 150, GODS.demeter.color, 0.4, true); burst(e.x, e.y, 20, '#dff6ff'); Sfx.play('frost');
-    for (const o of G.enemies.slice()) if (!o.dead && dist(o, e) < 150 + o.r) { if (o !== e) { o.chill = Math.min(9, o.chill + 3); o.chillT = 7; } damageEnemy(o, v, { color: GODS.demeter.color }); }
+    e.chill = 0; ringFx(e.x, e.y, 150, GODS.cailleach.color, 0.4, true); burst(e.x, e.y, 20, '#dff6ff'); Sfx.play('frost');
+    for (const o of G.enemies.slice()) if (!o.dead && dist(o, e) < 150 + o.r) { if (o !== e) { o.chill = Math.min(9, o.chill + 3); o.chillT = 7; } damageEnemy(o, v, { color: GODS.cailleach.color }); }
     if (!e.dead) stagger(e, 1.2, true);
   }
 }
@@ -408,7 +408,7 @@ function updateTeles(dt) {
 function updateZones(dt) {
   for (const z of G.zones) {
     z.t += dt; z.acc += dt;
-    if (z.from === 'p' && z.acc >= z.tick) { z.acc = 0; for (const e of G.enemies) if (!e.dead && Math.hypot(e.x - z.x, e.y - z.y) < z.r + e.r) hitEnemy(e, z.dmg, null, { color: GODS.ares.color, ang: rand(TAU) }); }
+    if (z.from === 'p' && z.acc >= z.tick) { z.acc = 0; for (const e of G.enemies) if (!e.dead && Math.hypot(e.x - z.x, e.y - z.y) < z.r + e.r) hitEnemy(e, z.dmg, null, { color: GODS.morrigan.color, ang: rand(TAU) }); }
   }
   G.zones = G.zones.filter(z => z.t < z.dur);
 }
@@ -494,7 +494,7 @@ function enterRoom(d) {
   const b = BIOMES[run.biome];
   Music.set(d.type === 'boss' ? 'boss' : b.music);
   if (run.roomNo === 1) banner(b.name, b.sub, b.pal.trim);
-  else if (d.type === 'rest') notice('擺渡人的休憩所');
+  else if (d.type === 'rest') notice('普卡的營火');
   else if (d.elite) notice('菁英房間', '#ff8a5a');
   if (d.type === 'rest') openDoors();
   SAVE.stats.best = Math.max(SAVE.stats.best, run.depth);
@@ -521,12 +521,13 @@ function buildRoom(type, reward, elite) {
     }
     room.waves = makeWaves(elite);
   } else if (type === 'boss') {
-    if (run.biome !== 1) { const k = 0.34; add(cx - W * k, cy - H * k, 38); add(cx + W * k, cy - H * k, 38); add(cx - W * k, cy + H * k, 38); add(cx + W * k, cy + H * k, 38); }
+    if (run.biome === 1) { for (let i = 0; i < 12; i++) { const an = i / 12 * TAU + 0.26; add(cx + Math.cos(an) * W * 0.465, cy + Math.sin(an) * H * 0.465, 24); } }
+    else { const k = 0.34; add(cx - W * k, cy - H * k, 38); add(cx + W * k, cy - H * k, 38); add(cx - W * k, cy + H * k, 38); add(cx + W * k, cy + H * k, 38); }
     room.waves = [[{ kind: 'boss' }]]; room.waveDelay = 1.3;
   } else {
     room.cleared = true;
-    room.objs.push({ kind: 'merchant', x: W * 0.64, y: H * 0.3, r: 30, label: '與擺渡人交易', fn: () => UI.shop() });
-    room.objs.push({ kind: 'fountain', x: W * 0.3, y: H * 0.64, r: 38, label: '飲用泉水（回復 30% 生命）', fn: o => { o.used = true; healPlayer(G.P.maxHp * 0.3); Sfx.play('heal'); } });
+    room.objs.push({ kind: 'merchant', x: W * 0.64, y: H * 0.3, r: 30, label: '與普卡交易', fn: () => UI.shop() });
+    room.objs.push({ kind: 'fountain', x: W * 0.3, y: H * 0.64, r: 38, label: '飲用智慧之井（回復 30% 生命）', fn: o => { o.used = true; healPlayer(G.P.maxHp * 0.3); Sfx.play('heal'); } });
     room.shop = makeShop();
   }
   room.solids = room.pillars.concat(room.objs);
@@ -543,13 +544,13 @@ function makeWaves(elite) {
     let budget = [3.3, 6, 8.2][b] + n * 0.75 + w * 0.5 + run.heat * 0.4; const list = [];
     for (let g = 0; budget > 0.5 && list.length < 9 && g < 60; g++) {
       const k = pick(pool), c = ENEMIES[k].cost; if (c > budget + 0.4) continue;
-      if (b === 0 && n < 3 && k === 'brute') continue;
-      if (k === 'crystal' && list.filter(x => x.kind === 'crystal').length >= 2) continue;
+      if (b === 0 && n < 3 && k === 'fomor') continue;
+      if (k === 'ogham' && list.filter(x => x.kind === 'ogham').length >= 2) continue;
       list.push({ kind: k }); budget -= c;
     }
     waves.push(list);
   }
-  if (elite) waves[waves.length - 1].unshift({ kind: pick(pool.filter(k => k !== 'skull' && k !== 'crystal')), elite: true });
+  if (elite) waves[waves.length - 1].unshift({ kind: pick(pool.filter(k => k !== 'hound' && k !== 'ogham')), elite: true });
   return waves;
 }
 function spawnWave(list) {
@@ -563,7 +564,7 @@ function clearRoom() {
   const room = G.room, P = G.P, run = G.run; room.cleared = true; Sfx.play('clear');
   G.projs = G.projs.filter(p => p.from !== 'e');
   const rg = 2 * (SAVE.mirror.regen || 0); if (rg && P.hp < P.maxHp) healPlayer(rg);
-  const hg = bv('h_gold'); if (hg) { run.gold += Math.round(hg); notice('+' + Math.round(hg) + ' 冥幣', '#ffd76a'); }
+  const hg = bv('ep_gold'); if (hg) { run.gold += Math.round(hg); notice('+' + Math.round(hg) + ' 環幣', '#ffd76a'); }
   P.blood = 0;
   if (room.type === 'boss' && run.biome === 2) { after(2.4, () => fadeTo(() => endRun(true))); return; }
   const s = room.solids.some(q => Math.hypot(room.W / 2 - q.x, room.H / 2 - q.y) < q.r + 50) ? randSpot(0) : { x: room.W / 2, y: room.H / 2 };
@@ -575,7 +576,7 @@ function weightedReward(exclude) {
   for (let g = 0; g < 30; g++) {
     let tot = 0; for (const t of tbl) tot += t[1]; let r = rand(tot), type = 'boon';
     for (const t of tbl) { r -= t[1]; if (r < 0) { type = t[0]; break; } }
-    const rw = { type }; if (type === 'boon') rw.god = Math.random() < 0.13 ? 'hermes' : pick(MAIN_GODS);
+    const rw = { type }; if (type === 'boon') rw.god = Math.random() < 0.13 ? 'epona' : pick(MAIN_GODS);
     const key = type + (rw.god || ''); if (exclude.has(key)) continue; exclude.add(key); return rw;
   }
   return { type: 'gold' };
@@ -599,30 +600,30 @@ function takePickup() {
   giveReward(r, () => { if (!G.room.doors.some(d => d.open)) openDoors(); });
 }
 function giveReward(r, done) {
-  const run = G.run, P = G.P, wealth = 1 + bv('p_wealth') / 100, em = r.elite ? 1.8 : 1;
-  const gold = () => { const n = Math.round(rand(70, 100) * (1 + 0.25 * run.biome) * em * wealth); run.gold += n; notice('+' + n + ' 冥幣', '#ffd76a'); Sfx.play('coin'); };
+  const run = G.run, P = G.P, wealth = 1 + bv('ma_wealth') / 100, em = r.elite ? 1.8 : 1;
+  const gold = () => { const n = Math.round(rand(70, 100) * (1 + 0.25 * run.biome) * em * wealth); run.gold += n; notice('+' + n + ' 環幣', '#ffd76a'); Sfx.play('coin'); };
   switch (r.type) {
     case 'boon': { const opts = rollBoons(r.god, r.elite); if (opts.length) { UI.boonChoice(r.god, opts, done); return; } gold(); break; }
     case 'pom': { const opts = rollPoms(); if (opts.length) { UI.pomChoice(opts, done); return; } gold(); break; }
     case 'hammer': { const opts = rollHammers(); if (opts.length) { UI.hammerChoice(opts, done); return; } gold(); break; }
     case 'gold': gold(); break;
-    case 'dark': { const n = Math.round(rand(12, 18) * (1 + 0.3 * run.biome) * (1 + 0.15 * run.heat) * em * wealth); run.dark += n; notice('+' + n + ' 暗晶', '#c08bff'); Sfx.play('dark'); break; }
+    case 'dark': { const n = Math.round(rand(12, 18) * (1 + 0.3 * run.biome) * (1 + 0.15 * run.heat) * em * wealth); run.dark += n; notice('+' + n + ' 歐甘石', '#c08bff'); Sfx.play('dark'); break; }
     case 'heart': P.maxHp += 25; healPlayer(25); notice('生命上限 +25', '#ff5a6e'); Sfx.play('heal'); break;
-    case 'key': { const n = r.elite ? 2 : 1; run.keys += n; notice('+' + n + ' 冥鑰', '#9fd8ff'); Sfx.play('coin'); break; }
-    case 'bossloot': { const n = Math.round(40 * (run.biome + 1) * (1 + 0.15 * run.heat) * wealth); run.dark += n; run.keys += 1; healPlayer(P.maxHp * 0.4); notice('+' + n + ' 暗晶　+1 冥鑰', '#c08bff'); Sfx.play('heal'); break; }
+    case 'key': { const n = r.elite ? 2 : 1; run.keys += n; notice('+' + n + ' 銀枝', '#cfe6ff'); Sfx.play('coin'); break; }
+    case 'bossloot': { const n = Math.round(40 * (run.biome + 1) * (1 + 0.15 * run.heat) * wealth); run.dark += n; run.keys += 1; healPlayer(P.maxHp * 0.4); notice('+' + n + ' 歐甘石　+1 銀枝', '#c08bff'); Sfx.play('heal'); break; }
   }
   done();
 }
 function makeShop() {
   const run = G.run, m = 1 + 0.25 * run.biome, items = [];
-  items.push({ id: 'food', name: '亡者的石榴酒', desc: '回復 40% 生命。', icon: 'heal', color: '#7dff9a', price: Math.round(45 * m) });
+  items.push({ id: 'food', name: '大釜肉粥', desc: '回復 40% 生命。', icon: 'heal', color: '#7dff9a', price: Math.round(45 * m) });
   const pool = [
-    { id: 'boon', name: '神祇的私語', desc: '隨機一位神祇的祝福。', icon: 'boonq', color: '#ffe066', price: Math.round(95 * m) },
-    { id: 'pom', name: '強化石榴', desc: '提升一個現有祝福的等級。', icon: 'pom', color: '#ff7aa8', price: Math.round(80 * m) },
+    { id: 'boon', name: '德魯伊的低語', desc: '隨機一位神祇的祝福。', icon: 'boonq', color: '#ffe066', price: Math.round(95 * m) },
+    { id: 'pom', name: '智慧榛果', desc: '提升一個現有祝福的等級。', icon: 'pom', color: '#e0a060', price: Math.round(80 * m) },
     { id: 'heart', name: '生命之心', desc: '生命上限 +25。', icon: 'heart', color: '#ff5a6e', price: Math.round(110 * m) },
-    { id: 'defy', name: '冥河之誓', desc: '獲得 1 次死亡抗拒。', icon: 'skull', color: '#ff8a5a', price: Math.round(150 * m) }
+    { id: 'defy', name: '重生之釜', desc: '獲得 1 次大釜重生。', icon: 'cauldron', color: '#ff8a5a', price: Math.round(150 * m) }
   ];
-  if (run.hammers < 2) pool.push({ id: 'hammer', name: '匠神之鎚', desc: '強化你的武器。', icon: 'hammer', color: '#ffb347', price: Math.round(160 * m) });
+  if (run.hammers < 2) pool.push({ id: 'hammer', name: '戈布紐之鎚', desc: '強化你的武器。', icon: 'hammer', color: '#ffb347', price: Math.round(160 * m) });
   return items.concat(shuffle(pool).slice(0, 3));
 }
 function buyItem(it, done) {
@@ -632,8 +633,8 @@ function buyItem(it, done) {
   switch (it.id) {
     case 'food': healPlayer(P.maxHp * 0.4); Sfx.play('heal'); break;
     case 'heart': P.maxHp += 25; healPlayer(25); break;
-    case 'defy': P.defy++; notice('死亡抗拒 +1', '#ff8a5a'); break;
-    case 'boon': giveReward({ type: 'boon', god: pick(MAIN_GODS.concat('hermes')) }, done); return true;
+    case 'defy': P.defy++; notice('大釜重生 +1', '#ff8a5a'); break;
+    case 'boon': giveReward({ type: 'boon', god: pick(MAIN_GODS.concat('epona')) }, done); return true;
     case 'pom': giveReward({ type: 'pom' }, done); return true;
     case 'hammer': giveReward({ type: 'hammer' }, done); return true;
   }

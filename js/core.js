@@ -1,5 +1,5 @@
 'use strict';
-/* ===== HADIS 冥途 — 核心：數學、存檔、輸入、音效 ===== */
+/* ===== HADIS 彼世歸途 — 核心：數學、存檔、輸入、音效 ===== */
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -122,16 +122,18 @@ const Sfx = {
   }
 };
 
-/* 簡易程序化配樂：低音 + 五聲琶音 */
+/* 程序化配樂：凱爾特調式（多利安／混合利底亞）、6/8 吉格節奏、風笛式持續低音 */
 const Music = {
   mode: 'hub', step: 0, timer: null, gain: null, next: 0,
   scales: {
-    hub: { root: 110, notes: [0, 3, 7, 10, 12, 15], tempo: 0.42, wave: 'sine' },
-    b0: { root: 98, notes: [0, 3, 5, 7, 10, 12], tempo: 0.3, wave: 'triangle' },
-    b1: { root: 87.3, notes: [0, 1, 5, 7, 8, 12], tempo: 0.27, wave: 'triangle' },
-    b2: { root: 116.5, notes: [0, 2, 4, 7, 9, 12], tempo: 0.28, wave: 'sine' },
-    boss: { root: 82.4, notes: [0, 3, 6, 7, 10, 12], tempo: 0.2, wave: 'sawtooth' }
+    hub: { root: 146.8, notes: [0, 2, 3, 5, 7, 9, 10, 12], tempo: 0.34, wave: 'triangle', lilt: false },
+    b0: { root: 146.8, notes: [0, 2, 3, 5, 7, 9, 10, 12], tempo: 0.2, wave: 'triangle', lilt: true },
+    b1: { root: 130.8, notes: [0, 2, 3, 5, 7, 8, 10, 12], tempo: 0.19, wave: 'triangle', lilt: true },
+    b2: { root: 164.8, notes: [0, 2, 4, 5, 7, 9, 10, 12], tempo: 0.185, wave: 'triangle', lilt: true },
+    boss: { root: 110, notes: [0, 2, 3, 5, 7, 8, 10, 12], tempo: 0.15, wave: 'sawtooth', lilt: true }
   },
+  // 兩段各 12 拍（6/8 兩小節）的旋律走向，數字為音階級數
+  tunes: [[0, 2, 4, 7, 4, 2, 3, 4, 5, 4, 2, 1, 0, 2, 4, 7, 6, 4, 5, 4, 2, 1, 0, -1], [4, 5, 7, 4, 2, 0, 1, 2, 4, 2, 1, 0, 4, 5, 7, 6, 4, 2, 3, 2, 1, 0, 1, 0]],
   start() {
     if (this.timer || !Sfx.ctx) return;
     this.gain = Sfx.ctx.createGain(); this.gain.gain.value = SAVE.music ? 0.5 : 0; this.gain.connect(Sfx.master);
@@ -142,18 +144,15 @@ const Music = {
   set(m) { if (this.mode !== m) { this.mode = m; this.step = 0; } },
   tick() {
     const c = Sfx.ctx; if (!c || !SAVE.music || c.state !== 'running') { if (c) this.next = c.currentTime + 0.1; return; }
-    const sc = this.scales[this.mode] || this.scales.hub;
+    const sc = this.scales[this.mode] || this.scales.hub, boss = this.mode === 'boss', hub = this.mode === 'hub';
+    const deg = n => { const L = sc.notes.length - 1, o = Math.floor(n / L); return sc.root * Math.pow(2, (sc.notes[((n % L) + L) % L] + o * 12) / 12); };
     while (this.next < c.currentTime + 0.25) {
-      const s = this.step++, d = this.next - c.currentTime, f = n => sc.root * Math.pow(2, n / 12);
-      const boss = this.mode === 'boss';
-      if (s % 8 === 0) { Sfx.tone(f(pick([0, 0, -5, 3]) - 12), sc.tempo * 7.5, 'sine', 0.2, 0, d, this.gain); Sfx.tone(f(7) - 0.5, sc.tempo * 7.5, 'sine', 0.05, 0, d, this.gain); }
-      if (boss ? s % 2 === 0 : s % 4 === 0) Sfx.tone(f(0) / 2, 0.16, 'triangle', boss ? 0.2 : 0.12, -20, d, this.gain);
-      const pat = [0, 2, 4, 2, 5, 4, 2, 1, 0, 3, 4, 3, 5, 3, 2, 1];
-      if (this.mode === 'hub' ? s % 2 === 0 : (s % 16 < 12 || boss)) {
-        const n = sc.notes[pat[s % 16] % sc.notes.length] + (s % 32 >= 16 ? 12 : 0) + 12;
-        Sfx.tone(f(n), sc.tempo * 1.8, sc.wave, boss ? 0.035 : 0.05, 0, d, this.gain);
-      }
-      this.next += sc.tempo;
+      const s = this.step++, d = this.next - c.currentTime, bar = Math.floor(s / 24), tune = this.tunes[bar % 4 === 3 ? 1 : bar % 2];
+      if (s % 12 === 0) { Sfx.tone(sc.root / 2, sc.tempo * 12.5, 'sawtooth', 0.045, 0, d, this.gain); Sfx.tone(sc.root * 0.75, sc.tempo * 12.5, 'sawtooth', 0.03, 0, d, this.gain); Sfx.tone(sc.root / 4, sc.tempo * 12, 'sine', 0.16, 0, d, this.gain); }
+      if (!hub && (s % 6 === 0 || (boss && s % 3 === 0))) Sfx.tone(sc.root / 2, 0.12, 'triangle', s % 6 === 0 ? 0.2 : 0.1, -30, d, this.gain);
+      const n = tune[s % 24];
+      if (n >= 0 && (!hub || s % 3 !== 1)) { Sfx.tone(deg(n + 7), sc.tempo * (s % 3 === 0 ? 2.2 : 1.3), sc.wave, boss ? 0.04 : 0.062, 0, d, this.gain); if (s % 6 === 0) Sfx.tone(deg(n + 7) * 2, sc.tempo * 1.2, 'sine', 0.02, 0, d, this.gain); }
+      this.next += sc.tempo * (sc.lilt ? (s % 3 === 0 ? 1.12 : 0.94) : 1);
     }
   }
 };

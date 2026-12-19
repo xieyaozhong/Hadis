@@ -1,13 +1,13 @@
 {
-  "name": "HADIS 冥途",
+  "name": "HADIS 彼世歸途",
   "short_name": "HADIS",
-  "description": "等角視角動作 Roguelike：自冥府最深處殺出一條生路。",
+  "description": "凱爾特神話等角視角動作 Roguelike：自彼世殺回人間。",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
   "orientation": "any",
-  "background_color": "#07040c",
-  "theme_color": "#07040c",
+  "background_color": "#040a08",
+  "theme_color": "#040a08",
   "lang": "zh-Hant",
   "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
 }

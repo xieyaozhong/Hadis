@@ -1,17 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <radialGradient id="b" cx="50%" cy="78%" r="80%"><stop offset="0" stop-color="#7a1a1a"/><stop offset=".55" stop-color="#2a0d24"/><stop offset="1" stop-color="#07040c"/></radialGradient>
-    <linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1c4"/><stop offset=".5" stop-color="#ffb648"/><stop offset="1" stop-color="#c2421f"/></linearGradient>
+    <radialGradient id="b" cx="50%" cy="40%" r="80%"><stop offset="0" stop-color="#1f6a4c"/><stop offset=".55" stop-color="#0b2a22"/><stop offset="1" stop-color="#030807"/></radialGradient>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6cf"/><stop offset=".5" stop-color="#f2c14a"/><stop offset="1" stop-color="#9a6a1a"/></linearGradient>
   </defs>
   <rect width="512" height="512" fill="url(#b)"/>
-  <g fill="url(#f)">
-    <path d="M256 92c-74 0-128 52-128 122 0 44 20 78 50 98v44h156v-44c30-20 50-54 50-98 0-70-54-122-128-122z"/>
-    <path d="M196 372h120v40H196z"/>
-  </g>
-  <g fill="#1a0810">
-    <circle cx="208" cy="226" r="34"/><circle cx="304" cy="226" r="34"/>
-    <path d="M256 262l-18 40h36z"/>
-    <path d="M226 372h10v40h-10zM251 372h10v40h-10zM276 372h10v40h-10z"/>
-  </g>
-  <g fill="#ff7a2a"><circle cx="208" cy="226" r="12"/><circle cx="304" cy="226" r="12"/></g>
+  <circle cx="256" cy="262" r="190" fill="none" stroke="url(#g)" stroke-width="10" opacity=".85"/>
+  <circle cx="256" cy="262" r="210" fill="none" stroke="url(#g)" stroke-width="3" opacity=".6"/>
+  <path d="M256.0,262.0 L233.6,255.9 L215.0,243.5 L201.6,226.5 L194.5,207.0 L194.0,187.0 L199.5,168.6 L210.0,153.6 L224.1,143.1 L240.0,137.9 L256.0,138.0 L270.4,142.8 L281.8,151.5 L289.4,162.8 L292.8,175.1 L292.1,187.0 L287.8,197.3 L281.0,205.1 L272.6,209.9 L263.9,211.4 L256.0,210.1 L249.7,206.5 L245.5,201.5 L243.6,196.0 L243.9,190.9 L245.9,187.0 L248.9,184.7 M256.0,262.0 L272.5,245.7 L292.6,235.7 L313.9,232.7 L334.4,236.3 L352.0,245.8 L365.1,259.7 L372.9,276.4 L374.9,293.8 L371.5,310.2 L363.4,324.0 L352.0,334.0 L338.8,339.6 L325.3,340.5 L312.9,337.3 L302.9,330.7 L296.1,321.9 L292.8,312.1 L292.8,302.5 L295.8,294.2 L301.0,288.0 L307.2,284.3 L313.7,283.2 L319.4,284.3 L323.6,287.1 L326.0,290.8 L326.5,294.5 M256.0,262.0 L261.9,284.4 L260.5,306.8 L252.4,326.8 L239.1,342.7 L222.1,353.2 L203.4,357.6 L185.1,356.0 L169.0,349.0 L156.5,337.9 L148.6,324.0 L145.6,309.2 L147.4,294.9 L153.4,282.7 L162.3,273.6 L173.0,268.3 L184.1,266.8 L194.3,268.8 L202.5,273.7 L208.2,280.4 L211.0,288.0 L211.1,295.2 L208.8,301.4 L205.0,305.7 L200.5,308.0 L196.1,308.2 L192.6,306.8" fill="none" stroke="url(#g)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
