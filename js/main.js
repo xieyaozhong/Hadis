@@ -75,7 +75,7 @@
   });
   window.addEventListener('keyup', e => { Input.keys[e.code] = false; });
   window.addEventListener('blur', () => { Input.keys = {}; Input.btn = {}; });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) Voice.stop(); if (document.hidden && G.state === 'play' && !G.paused && !UI.open && !G.P.dead) UI.pause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play' && !G.paused && !UI.open && !G.P.dead) UI.pause(); });
 
   let last = performance.now(), slowAvg = 0.016, slowN = 0;
   function frame(now) {

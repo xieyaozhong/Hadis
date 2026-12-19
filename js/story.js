@@ -1,22 +1,22 @@
 'use strict';
-/* ===== HADIS 彼世歸途 — 劇情、對話演出與配音 ===== */
+/* ===== HADIS 彼世歸途 — 劇情與對話演出 ===== */
 
-/* 角色表。v：配音參數（p 音高、r 語速、g 偏好的嗓音性別）；bf／bw：無語音時的擬聲音高與波形 */
+/* 角色表：名稱、稱號、代表色、人物誌介紹與代表台詞 */
 const CAST = {
-  narr: { name: '', color: '#cfe6d8', v: { p: 1.0, r: 0.95, g: 'f' }, bf: 0 },
-  cael: { name: '凱爾', title: '歸途的戰士', color: '#f2c14a', v: { p: 1.1, r: 1.05, g: 'm' }, bf: 230, bw: 'triangle', bio: '倒在戰場上的年輕戰士。名字還沒被無頭騎士喊出口，所以還算半個活人。', line: '我要回去。我的族人還在打仗。' },
-  dagda: { name: '達格達', title: '善神．大釜之主', color: '#ffb066', v: { p: 0.55, r: 0.92, g: 'm' }, bf: 110, bw: 'square', bio: '達努神族的父神。守著一口永不見底的大釜，誰來都先盛一碗粥。', line: '倒下了，就再回我這口大釜來。粥管夠。' },
-  taranis: { name: '塔拉尼斯', title: '雷輪之主', color: '#ffe066', v: { p: 0.45, r: 0.86, g: 'm' }, bf: 95, bw: 'sawtooth', bio: '高盧的雷神。他的輪子滾過天空時，佛摩爾人的船不敢靠岸。', line: '抬頭挺胸。我的雷不借給駝背的人。' },
-  manannan: { name: '馬南南', title: '海之子', color: '#4fc3f7', v: { p: 0.8, r: 0.88, g: 'm' }, bf: 150, bw: 'sine', bio: '海與霧的主人。每一條通往彼世的路，都得先過他的海。', line: '浪來了，孩子。站穩。' },
-  morrigan: { name: '茉莉甘', title: '戰鴉女王', color: '#ff5a5a', v: { p: 0.85, r: 0.92, g: 'f' }, bf: 260, bw: 'sawtooth', bio: '戰爭與命運的女神。她在渡口洗誰的血衣，誰就要死——除了這一次。', line: '別讓我白洗那件衣服。' },
-  lugh: { name: '魯格', title: '長臂的光之神', color: '#ffb347', v: { p: 1.25, r: 1.08, g: 'm' }, bf: 300, bw: 'triangle', bio: '百藝皆通的光之神，巴羅爾的外孫。曾用一顆石頭打穿過那隻邪眼。', line: '塔頂那個老頭是我外公。家醜。' },
-  brigid: { name: '布麗姬', title: '聖焰女神', color: '#f7e3a6', v: { p: 1.2, r: 0.98, g: 'f' }, bf: 340, bw: 'sine', bio: '鍛冶、醫療與詩歌的女神。她的火不只會燒，也會守護。', line: '你身上很冷。過來，靠近火一點。' },
-  cailleach: { name: '凱莉亞赫', title: '寒冬老嫗', color: '#b8ecff', v: { p: 0.6, r: 0.85, g: 'f' }, bf: 170, bw: 'square', bio: '藍面獨眼的冬之老嫗。山是她堆的，湖是她忘了蓋井蓋淹出來的。', line: '我把山堆起來的時候，你們的祖先還沒學會生火！' },
-  epona: { name: '艾波娜', title: '馬之女神', color: '#9be86b', v: { p: 1.5, r: 1.2, g: 'f' }, bf: 420, bw: 'triangle', bio: '馬匹與旅人的守護女神。受不了任何用走的人。', line: '嘿！你跑得太慢了！' },
-  puca: { name: '普卡', title: '變形的妖精商人', color: '#ffd76a', v: { p: 1.7, r: 1.3, g: 'm' }, bf: 520, bw: 'square', bio: '有時候是馬，有時候是山羊，今天是做生意的。不二價。', line: '環幣拿來，東西拿去，不二價！' },
-  dullahan: { name: '杜拉漢', title: '無頭的報死騎士', color: '#b8ff7a', v: { p: 0.3, r: 0.75, g: 'm' }, bf: 80, bw: 'sawtooth', bio: '把自己的頭提在手上的黑騎士。他喊出誰的名字，誰就得死。', line: '還差一個音節。讓我把它說完，你就可以休息了。' },
-  crom: { name: '克羅姆．克魯赫', title: '俯伏之原的血偶像', color: '#ff8a2a', v: { p: 0.1, r: 0.62, g: 'm' }, bf: 60, bw: 'sawtooth', bio: '曾經接受頭生子獻祭的黃金偶像。在人間被推倒了，在彼世還倒著活。', line: '頭生子……把頭生子……獻上來……' },
-  balor: { name: '巴羅爾', title: '佛摩爾的邪眼之王', color: '#ff5a1a', v: { p: 0.2, r: 0.7, g: 'm' }, bf: 70, bw: 'square', bio: '獨眼一睜，大地成灰。眼瞼重得要四個人才抬得動。', line: '看著我的眼睛。' }
+  narr: { name: '', color: '#cfe6d8' },
+  cael: { name: '凱爾', title: '歸途的戰士', color: '#f2c14a', bio: '倒在戰場上的年輕戰士。名字還沒被無頭騎士喊出口，所以還算半個活人。', line: '我要回去。我的族人還在打仗。' },
+  dagda: { name: '達格達', title: '善神．大釜之主', color: '#ffb066', bio: '達努神族的父神。守著一口永不見底的大釜，誰來都先盛一碗粥。', line: '倒下了，就再回我這口大釜來。粥管夠。' },
+  taranis: { name: '塔拉尼斯', title: '雷輪之主', color: '#ffe066', bio: '高盧的雷神。他的輪子滾過天空時，佛摩爾人的船不敢靠岸。', line: '抬頭挺胸。我的雷不借給駝背的人。' },
+  manannan: { name: '馬南南', title: '海之子', color: '#4fc3f7', bio: '海與霧的主人。每一條通往彼世的路，都得先過他的海。', line: '浪來了，孩子。站穩。' },
+  morrigan: { name: '茉莉甘', title: '戰鴉女王', color: '#ff5a5a', bio: '戰爭與命運的女神。她在渡口洗誰的血衣，誰就要死——除了這一次。', line: '別讓我白洗那件衣服。' },
+  lugh: { name: '魯格', title: '長臂的光之神', color: '#ffb347', bio: '百藝皆通的光之神，巴羅爾的外孫。曾用一顆石頭打穿過那隻邪眼。', line: '塔頂那個老頭是我外公。家醜。' },
+  brigid: { name: '布麗姬', title: '聖焰女神', color: '#f7e3a6', bio: '鍛冶、醫療與詩歌的女神。她的火不只會燒，也會守護。', line: '你身上很冷。過來，靠近火一點。' },
+  cailleach: { name: '凱莉亞赫', title: '寒冬老嫗', color: '#b8ecff', bio: '藍面獨眼的冬之老嫗。山是她堆的，湖是她忘了蓋井蓋淹出來的。', line: '我把山堆起來的時候，你們的祖先還沒學會生火！' },
+  epona: { name: '艾波娜', title: '馬之女神', color: '#9be86b', bio: '馬匹與旅人的守護女神。受不了任何用走的人。', line: '嘿！你跑得太慢了！' },
+  puca: { name: '普卡', title: '變形的妖精商人', color: '#ffd76a', bio: '有時候是馬，有時候是山羊，今天是做生意的。不二價。', line: '環幣拿來，東西拿去，不二價！' },
+  dullahan: { name: '杜拉漢', title: '無頭的報死騎士', color: '#b8ff7a', bio: '把自己的頭提在手上的黑騎士。他喊出誰的名字，誰就得死。', line: '還差一個音節。讓我把它說完，你就可以休息了。' },
+  crom: { name: '克羅姆．克魯赫', title: '俯伏之原的血偶像', color: '#ff8a2a', bio: '曾經接受頭生子獻祭的黃金偶像。在人間被推倒了，在彼世還倒著活。', line: '頭生子……把頭生子……獻上來……' },
+  balor: { name: '巴羅爾', title: '佛摩爾的邪眼之王', color: '#ff5a1a', bio: '獨眼一睜，大地成灰。眼瞼重得要四個人才抬得動。', line: '看著我的眼睛。' }
 };
 const CODEX_ORDER = ['cael', 'dagda', 'taranis', 'manannan', 'morrigan', 'lugh', 'brigid', 'cailleach', 'epona', 'puca', 'dullahan', 'crom', 'balor'];
 
@@ -113,43 +113,6 @@ const SCRIPT = {
   lowHp: ['還沒完……', '只是擦傷。', '達格達的粥……我還不想喝。']
 };
 
-/* ===== 配音：優先使用裝置的中文語音合成，沒有時改用角色擬聲 ===== */
-const Voice = {
-  list: [], male: null, female: null, ok: false, unlocked: false,
-  init() {
-    if (!('speechSynthesis' in window)) return;
-    const load = () => {
-      let vs = []; try { vs = speechSynthesis.getVoices() || []; } catch (e) { /* ignore */ }
-      const norm = v => (v.lang || '').replace('_', '-');
-      let z = vs.filter(v => /^zh-TW/i.test(norm(v))); if (!z.length) z = vs.filter(v => /^(zh|cmn)/i.test(norm(v)) && !/HK|yue/i.test(norm(v)));
-      this.list = z; this.ok = z.length > 0;
-      this.male = z.find(v => /Zhiwei|YunJhe|Yunxi|Yunjian|Yunyang|Kangkang|male|男/i.test(v.name) && !/female/i.test(v.name)) || null;
-      this.female = z.find(v => v !== this.male) || z[0] || null;
-    };
-    load(); try { speechSynthesis.addEventListener('voiceschanged', load); } catch (e) { speechSynthesis.onvoiceschanged = load; }
-  },
-  mode() { return SAVE.voice || 'tts'; },
-  speaking() { return this.mode() === 'tts' && this.ok; },
-  label() { const m = this.mode(); return m === 'off' ? '關' : m === 'blip' ? '擬聲' : (this.ok ? '語音' : '語音（此裝置改用擬聲）'); },
-  cycle() { const m = this.mode(); SAVE.voice = m === 'tts' ? 'blip' : m === 'blip' ? 'off' : 'tts'; saveGame(); this.stop(); },
-  /* 行動裝置要求第一次發聲必須來自使用者手勢 */
-  unlock() { if (this.unlocked || !('speechSynthesis' in window)) return; this.unlocked = true; try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) { /* ignore */ } },
-  say(who, text) {
-    this.stop(); if (!this.speaking()) return false;
-    try {
-      const cs = CAST[who] || CAST.narr, u = new SpeechSynthesisUtterance(String(text).replace(/[「」『』【】（）—…·．]/g, '，').replace(/，+/g, '，'));
-      const v = (cs.v.g === 'm' ? this.male : this.female) || this.female || this.list[0];
-      if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'zh-TW';
-      // 沒有專屬男聲時，用壓低音高來區分
-      u.pitch = clamp(cs.v.p * (cs.v.g === 'm' && !this.male ? 0.8 : 1), 0, 2); u.rate = clamp(cs.v.r, 0.5, 1.6); u.volume = 1;
-      this.t = setTimeout(() => { try { speechSynthesis.speak(u); } catch (e) { /* ignore */ } }, 50);
-    } catch (e) { return false; }
-    return true;
-  },
-  stop() { clearTimeout(this.t); try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) { /* ignore */ } },
-  blip(who) { const m = this.mode(); if (m === 'off' || (m === 'tts' && this.ok) || !SAVE.sfx) return; const cs = CAST[who]; if (!cs || !cs.bf) return; Sfx.tone(cs.bf * (0.92 + Math.random() * 0.2), 0.055, cs.bw || 'triangle', 0.06, cs.bf * 0.08); }
-};
-
 /* ===== 對話演出 ===== */
 const Story = {
   active: false, auto: false, lines: null, i: 0, done: null, typing: false, full: '', shown: 0, timer: 0, wasPaused: false, barkT: 0, lastLow: -99,
@@ -163,13 +126,12 @@ const Story = {
     this.cv = d.querySelector('canvas'); this.nameEl = d.querySelector('.dlg-name'); this.textEl = d.querySelector('.dlg-text'); this.ptEl = d.querySelector('.dlg-pt');
     d.addEventListener('click', e => { if (e.target.closest('.dlg-skip')) this.skip(); else this.tap(); });
     const b = this.barkEl = document.createElement('div'); b.id = 'bark'; document.body.appendChild(b);
-    Voice.init();
   },
   play(lines, done) {
     if (this.auto || !lines || !lines.length) { if (done) done(); return; }
     if (this.active) { const prev = this.done; this.done = () => { if (prev) prev(); this.play(lines, done); }; return; }
     this.active = true; this.lines = lines; this.i = -1; this.done = done; this.wasPaused = G.paused; G.paused = true; Input.clear();
-    this.hideBark(); this.el.classList.add('on'); if (Music.gain && SAVE.music) Music.gain.gain.value = 0.18;
+    this.hideBark(); this.el.classList.add('on');
     this.next();
   },
   show(ln) {
@@ -178,9 +140,8 @@ const Story = {
     this.nameEl.innerHTML = narr ? '' : `<b>${cs.name}</b>${cs.title ? `<span>${cs.title}</span>` : ''}`;
     if (!narr) { const c = this.cv.getContext('2d'); c.clearRect(0, 0, 800, 1040); c.drawImage(portraitCanvas(who, ln[1] || 'n'), 0, 0); this.ptEl.classList.remove('in'); void this.ptEl.offsetWidth; this.ptEl.classList.add('in'); }
     this.full = ln[2]; this.shown = 0; this.typing = true; this.textEl.textContent = ''; this.who = who;
-    Voice.say(who, ln[2]);
     clearInterval(this.timer); this.timer = setInterval(() => {
-      this.shown++; this.textEl.textContent = this.full.slice(0, this.shown); if (this.shown % 2 === 1) Voice.blip(who);
+      this.shown++; this.textEl.textContent = this.full.slice(0, this.shown);
       if (this.shown >= this.full.length) { this.typing = false; clearInterval(this.timer); }
     }, 34);
   },
@@ -188,8 +149,7 @@ const Story = {
   tap() { if (!this.active) return; if (this.typing) { this.typing = false; clearInterval(this.timer); this.textEl.textContent = this.full; } else { Sfx.play('select'); this.next(); } },
   skip() { if (this.active) this.end(); },
   end() {
-    clearInterval(this.timer); Voice.stop(); this.active = false; this.el.classList.remove('on'); G.paused = this.wasPaused; Input.clear();
-    if (Music.gain) Music.gain.gain.value = SAVE.music ? 0.5 : 0;
+    clearInterval(this.timer); this.active = false; this.el.classList.remove('on'); G.paused = this.wasPaused; Input.clear();
     const d = this.done; this.done = null; this.lines = null; if (d) d();
   },
   /* 不中斷遊戲的短句（戰鬥中的喊話） */
@@ -197,7 +157,6 @@ const Story = {
     if (this.auto || this.active || !text) return; const cs = CAST[who] || CAST.narr, b = this.barkEl;
     b.style.setProperty('--c', cs.color); b.innerHTML = `<i style="background-image:url(${portraitURL(who, ex, 160)})"></i><div><b>${cs.name}</b><span></span></div>`; b.querySelector('span').textContent = text;
     b.classList.remove('on'); void b.offsetWidth; b.classList.add('on'); clearTimeout(this.barkT); this.barkT = setTimeout(() => this.hideBark(), 2600 + text.length * 110);
-    if (!Voice.say(who, text)) for (let i = 0; i < 4; i++) setTimeout(() => Voice.blip(who), i * 70);
   },
   hideBark() { clearTimeout(this.barkT); if (this.barkEl) this.barkEl.classList.remove('on'); },
   /* 下一段可播的大釜對話 */

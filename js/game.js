@@ -652,7 +652,7 @@ function endRun(win) {
   const run = G.run; const bonus = win ? 100 : 0;
   run.dark += bonus; SAVE.dark += run.dark; SAVE.keys += run.keys;
   if (!win) Story.st().deaths++;
-  Story.hideBark(); Voice.stop();
+  Story.hideBark();
   if (win) { SAVE.stats.wins++; SAVE.heat = Math.min(SAVE.stats.wins, Math.max(SAVE.heat, run.heat)); Sfx.play('win'); }
   saveGame(); G.state = 'menu'; Music.set('hub'); resetLists();
   UI.end(win, run);
