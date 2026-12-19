@@ -4,7 +4,9 @@
   const probe = document.getElementById('safe');
   function resize() {
     G.vw = window.innerWidth; G.vh = window.innerHeight; G.dpr = Math.min(window.devicePixelRatio || 1, G.dprCap || 2);
-    cv.width = cvb.width = Math.round(G.vw * G.dpr); cv.height = cvb.height = Math.round(G.vh * G.dpr); GFX.resize();
+    // 像素風：場景與角色用低解析度算圖再放大（一格約 2.5～3 個 CSS 像素），介面與文字維持清晰
+    const px = SAVE.pixel && GFX.state !== 'failed' ? (Math.min(G.vw, G.vh) > 620 ? 3 : 2.5) : 0; G.dprB = px ? 1 / px : G.dpr; document.body.classList.toggle('pixel', !!px);
+    cv.width = Math.round(G.vw * G.dpr); cv.height = Math.round(G.vh * G.dpr); cvb.width = Math.round(G.vw * G.dprB); cvb.height = Math.round(G.vh * G.dprB); GFX.resize();
     G.Z = clamp(Math.sqrt(G.vw * G.vh) / 900, 0.58, 1.35);
     const cs = getComputedStyle(probe);
     G.safeTop = parseFloat(cs.paddingTop) || 0; G.safeBottom = parseFloat(cs.paddingBottom) || 0; G.safeLeft = parseFloat(cs.paddingLeft) || 0; G.safeRight = parseFloat(cs.paddingRight) || 0;

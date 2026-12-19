@@ -351,7 +351,7 @@ function killEnemy(e) {
   burst(e.x, e.y, e.boss ? 70 : 16, col, { s1: e.boss ? 480 : 240, l1: e.boss ? 1.4 : 0.7, g: e.boss ? 200 : 300 });
   burst(e.x, e.y, 6, '#1a1a22', { glow: false, z1: 8 }); ringFx(e.x, e.y, e.r * 3, col, 0.3);
   Sfx.play('kill');
-  const gold = Math.round((e.def.gold || 2) * (e.elite ? 3 : 1) * (1 + bv('ma_wealth') / 100)); run.gold += gold;
+  const gold = e.fled ? 0 : Math.round((e.def.gold || 2) * (e.elite ? 3 : 1) * (1 + bv('ma_wealth') / 100)); run.gold += gold;
   if (e.elite || e.boss) { const d = e.boss ? 0 : 3; if (d) { run.dark += d; notice('+' + d + ' 歐甘石', '#c08bff'); } }
   if (e.boss) {
     Story.bossKill(e.kind); G.slowT = 1.6; shake(22); Sfx.play('explode'); hitstop(0.2);

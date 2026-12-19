@@ -13,7 +13,7 @@ const GFX = { on: false, state: 'none', progress: 0, err: null, shadows: true };
   // 鏡頭的右、上、後三軸（three 座標：X＝遊戲 x、Y＝高度、Z＝遊戲 y）
   const R3 = new V3(Math.SQRT1_2, 0, -Math.SQRT1_2), U3 = new V3(-ISO_B, 1, -ISO_B).divideScalar(KY), B3 = new V3().crossVectors(R3, U3);
   const SUN = new V3(-0.45, 1.75, 1.0).normalize();       // 主光來向：畫面左上、略偏前方
-  const FILES = ['anims', 'knight', 'barbarian', 'mage', 'rogue_hooded', 'sk_minion', 'sk_warrior', 'sk_rogue', 'sk_mage', 'fox', 'weapons', 'props'];
+  const FILES = ['anims', 'knight', 'barbarian', 'mage', 'rogue_hooded', 'sk_minion', 'sk_warrior', 'sk_rogue', 'sk_mage', 'weapons', 'props', 'q_horse', 'q_wolf', 'q_bull', 'q_stag', 'q_witch', 'q_zombie', 'q_goblin', 'q_viking', 'q_elf', 'q_wizard'];
   const TPL = {}, CLIPS = {}, SUB = {}, MATC = {};
   let renderer, cv3, scene, cam, sun, hemi, rim, catcher, GLOW, waiters = [];
   const CLIP = [new THREE.Plane(new V3(0, 1, 0), 0)];       // 地面以下不畫：敵人從地裡爬出、倒下後沉入地面
@@ -81,7 +81,7 @@ const GFX = { on: false, state: 'none', progress: 0, err: null, shadows: true };
       .then(() => { prep(); GFX.on = true; GFX.state = 'ready'; flush(); if (G.room) { buildRoomCanvas(G.room); GFX.enterRoom(G.room); } })
       .catch(e => { console.warn('3D 模型載入失敗', e); fail('模型載入失敗'); });
   };
-  GFX.resize = function () { if (!renderer) return; renderer.setPixelRatio(G.dpr || 1); renderer.setSize(G.vw || 300, G.vh || 300, false); };
+  GFX.resize = function () { if (!renderer) return; renderer.setPixelRatio(G.dprB || G.dpr || 1); renderer.setSize(G.vw || 300, G.vh || 300, false); };
 
   function prep() {
     for (const c of TPL.anims.animations) CLIPS[c.name] = c;
@@ -90,19 +90,10 @@ const GFX = { on: false, state: 'none', progress: 0, err: null, shadows: true };
       TPL[n].scene.traverse(o => {
         if (!o.isMesh) return; o.castShadow = true; if (o.isSkinnedMesh) o.frustumCulled = false;
         const m = o.material;
-        if (m.name === 'Glow') o.material = GLOW; else o.material = MATC[m.uuid] || (MATC[m.uuid] = new THREE.MeshLambertMaterial({ map: m.map, color: 0xffffff }));
+        if (m.name === 'Glow') o.material = GLOW; else o.material = MATC[m.uuid] || (MATC[m.uuid] = new THREE.MeshLambertMaterial({ map: m.map, color: m.map ? 0xffffff : m.color, name: m.name }));
       });
+      if (n[0] === 'q') { TPL[n].scene.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(TPL[n].scene); TPL[n].h = bb.max.y - bb.min.y; }   // Quaternius 模型大小不一，記下原始高度
     }
-    // 安溫獵犬：把狐狸貼圖改成白身、紅耳紅足（原圖的深色部位轉紅，其餘轉白）
-    TPL.fox.scene.traverse(o => {
-      if (!o.isMesh || !o.material.map || !o.material.map.image) return;
-      try {
-        const im = o.material.map.image, c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0);
-        const d = x.getImageData(0, 0, c.width, c.height), p = d.data;
-        for (let i = 0; i < p.length; i += 4) { const l = (p[i] * 0.3 + p[i + 1] * 0.59 + p[i + 2] * 0.11) / 255; if (l < 0.3) { p[i] = 150 + l * 300; p[i + 1] = 26; p[i + 2] = 22; } else { const v = 205 + Math.min(1, l) * 50; p[i] = v; p[i + 1] = v * 0.98; p[i + 2] = v * 0.94; } }
-        x.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = o.material.map.flipY; o.material = new THREE.MeshLambertMaterial({ map: t });
-      } catch (e) { /* 貼圖讀不到就維持原色 */ }
-    });
   }
   const LOWER = /^(root|hips|upperleg|lowerleg|foot|toes)/;
   function sub(name, ch) {                                // 把動作拆成下半身（L）與上半身（U），可以邊跑邊揮砍
@@ -156,7 +147,7 @@ const GFX = { on: false, state: 'none', progress: 0, err: null, shadows: true };
     look(flash, alpha, tintEm) {
       const tr = alpha < 0.985;
       for (const m of this.mats) {
-        if (flash) m.emissive.setRGB(0.9, 0.9, 0.9); else if (tintEm) m.emissive.copy(tintEm); else m.emissive.copy(this.em);
+        if (flash) m.emissive.setRGB(0.9, 0.9, 0.9); else if (tintEm) m.emissive.copy(tintEm); else m.emissive.copy(m.userData.em || this.em);
         if (m.transparent !== tr) { m.transparent = tr; m.needsUpdate = true; } m.opacity = tr ? alpha : 1;
       }
     }
@@ -184,9 +175,17 @@ const GFX = { on: false, state: 'none', progress: 0, err: null, shadows: true };
       const m = lam(0xe6dcc0); a.own.push(m);                // 鹿角
       for (const sd of [1, -1]) { a.mesh('head', GEO.cyl, m, [sd * 0.26, 0.92, 0, 0, 0, -sd * 0.5, 1]).scale.set(0.035, 0.55, 0.035); a.mesh('head', GEO.cyl, m, [sd * 0.42, 1.12, 0.02, 0, 0, -sd * 1.2, 1]).scale.set(0.028, 0.3, 0.028); a.mesh('head', GEO.cyl, m, [sd * 0.3, 1.2, 0, 0, 0, sd * 0.2, 1]).scale.set(0.028, 0.3, 0.028); }
     } },
-    bogman: { tpl: 'barbarian', s: 0.95, top: 86, tint: 0x8a6848, emis: 0x120a04, anim: { idle: 'Idle', move: 'Walking_A', throw: 'Throw', death: 'Death_B' } },
+    hound: { q: 'q_wolf', h: 46, top: 58, mat: { Main: 0xf4f1ea, Main_Light: 0xffffff, Nose: 0xb81c14, Eyes_Black: 0xd81a10 }, glow: { Eyes_Black: 0x7a0c06 }, an: { idle: 'Idle', move: 'Gallop', wind: 'Idle_Headlow', strike: 'Gallop', strikeSp: 2.2, hurt: 'Idle_HitReact1' } },
+    bogman: { q: 'q_zombie', h: 84, top: 92, wash: ['#4a3220', 0.55], mat: { Skin: 0x5c4630, Face: 0x1a120a }, an: { idle: 'Idle', move: 'Walk', moveSp: 1.2, wind: 'SwordSlash', windSp: 1.1, windOnce: true, hurt: 'RecieveHit' } },
+    bull: { q: 'q_bull', h: 82, top: 96, mat: { Main: 0x5a3822, Main_Light: 0x7a5234, Eye_White: 0xff3a1a, Horns: 0xe8dcb0 }, glow: { Eye_White: 0x8a1808 }, an: { idle: 'Idle', move: 'Walk', wind: 'Idle_Headlow', windSp: 2, strike: 'Gallop', strikeSp: 2, hurt: 'Idle_HitReact1' } },
+    stag: { q: 'q_stag', h: 84, top: 98, mat: { Material: 0xf0ece2, 'Material.003': 0xffffff, 'Material.010': 0xd8d2c4, 'Material.001': 0xcfc8b4 }, emis: 0x1c2a26, an: { idle: 'Idle', move: 'Gallop', moveSp: 1.1, wind: 'Idle_Headlow', windSp: 2, strike: 'Gallop', strikeSp: 2.2, hurt: 'Idle_HitReact1' } },
+    druid: { q: 'q_wizard', h: 108, top: 116, mat: { Skin: 0xe2b38c, Clothes: 0xdcd8c8, Hat: 0xcfcab8, Belt: 0x6a8a3a, Gold: 0xd8b04a }, an: { idle: 'Idle', move: 'Walk', wind: 'Victory', windSp: 1.4, hurt: 'RecieveHit' }, R: 'Skeleton_Staff', Rt: [0, 0, 0, Math.PI / 2, 0, 0] },
+    elf: { q: 'q_elf', h: 98, top: 106, mat: { Skin: 0xe8c09a, Clothes: 0x2f7a4a, Hat: 0x1f5a34 }, an: { idle: 'Idle', move: 'Run', wind: 'Shoot_OneHanded', windSp: 0.9, hurt: 'RecieveHit' }, R: 'Skeleton_Crossbow', Rt: [0, 0, 0, 0, 0, 0, 0.8] },
+    lepre: { q: 'q_goblin', h: 58, top: 70, mat: { Skin: 0x7a9a4a, Pants: 0x2f8a3a, Teeth: 0xffe07a }, emis: 0x2a2000, an: { idle: 'Idle', move: 'Run', moveSp: 1.7, hurt: 'RecieveHit' } },
+    raider: { q: 'q_viking', h: 100, top: 108, wash: ['#3f8a80', 0.28], mat: { Skin: 0xa8c4b0 }, an: { idle: 'Idle', move: 'Run', wind: 'SwordSlash', windSp: 0.55, windOnce: true, strikeSp: 2.2, hurt: 'RecieveHit' }, R: 'Skeleton_Axe', Rt: [0, 0, 0, Math.PI / 2, 0, 0] },
+    steed: { q: 'q_horse', h: 150, top: 150, mat: { Main: 0x1c1626, Main_Dark: 0x120e1a, Main_Light: 0x2a2238, Hair: 0x8cff9a, Hooves: 0x0a080e, Muzzle: 0x16121e, Eye_White: 0xb8ff7a, Eye_Black: 0xb8ff7a }, glow: { Hair: 0x2a7a36, Eye_White: 0x6ad040, Eye_Black: 0x6ad040 }, an: { idle: 'Idle', move: 'Gallop' } },
     fomor: { tpl: 'barbarian', s: 1.42, top: 136, tint: 0xc4ece2, emis: 0x04140f, show: ['Barbarian_Hat', '2H_Axe'], anim: { idle: '2H_Melee_Idle', move: 'Walking_A', wind: 'Taunt', charge: 'Running_B', death: 'Death_A' } },
-    banshee: { tpl: 'sk_mage', s: 0.98, top: 104, tint: 0xcfe6ff, emis: 0x22364a, eye: 0xff5a6e, op: 0.86, float: 12, show: ['Skeleton_Mage_Hat'], R: 'Skeleton_Staff', anim: sk({ move: 'Idle', wind: 'Spellcasting', rel: 'Spellcast_Shoot' }) },
+    banshee: { q: 'q_witch', h: 112, top: 120, wash: ['#cfe8f4', 0.6], mat: { Hair: 0xffffff, Face: 0xff5a6e }, emis: 0x1c2e3c, glow: { Face: 0x8a1a2a }, op: 0.86, float: 12, an: { idle: 'Idle', move: 'Idle', wind: 'Victory', windSp: 1.5, hurt: 'RecieveHit' } },
     darkman: { tpl: 'rogue_hooded', s: 1.1, top: 104, tint: 0x4a4266, emis: 0x06040c, show: ['Knife', 'Knife_Offhand', 'Rogue_Cape'], anim: { idle: 'Idle', move: 'Running_A', atk: 'Dualwield_Melee_Attack_Slice', death: 'Death_A' }, build(a) {
       const m = basic(0xffffff); a.own.push(m); for (const sd of [1, -1]) a.mesh('head', GEO.sph, m, [sd * 0.17, 0.5, 0.36, 0, 0, 0, 0.055]);
     } },
@@ -199,7 +198,7 @@ const GFX = { on: false, state: 'none', progress: 0, err: null, shadows: true };
     balor: { tpl: 'sk_warrior', s: 2.35, top: 232, tint: 0xd8b49a, emis: 0x1c0a04, eye: 0xff5a1a, show: ['Skeleton_Warrior_Helmet'], R: 'Skeleton_Axe', Rt: [0, 0, 0, 0, 0, 0, 1.35], anim: sk({ idle: 'Idle_Combat', move: 'Walking_A', atk: '2H_Melee_Attack_Chop', laser: 'Spellcasting', roar: 'Taunt', death: 'Death_B', deathSpeed: 1, boss: true, spawn: 'Spawn_Ground', spawnFrom: 0 }), build(a) {
       a.eyeMat = basic(0xff7a1a); a.own.push(a.eyeMat); a.eye = a.mesh('head', GEO.sph, a.eyeMat, [0, 0.66, 0.5, 0, 0, 0, 0.12]);   // 額上的邪眼
     } },
-    puca: { tpl: 'mage', s: 0.82, top: 100, tint: 0x9a8ab0, show: ['Mage_Hat', 'Mage_Cape', 'Spellbook_open'], anim: { idle: 'Idle' } }
+    puca: { q: 'q_goblin', h: 64, top: 76, mat: { Skin: 0x3a3048, Pants: 0x5a3f2a, Teeth: 0xffd76a, Face: 0xffd76a }, glow: { Face: 0x8a6a10 }, an: { idle: 'Idle' } }
   };
   function enemyAnim(a, e, dt) {
     const A = a.K.anim; let st;
@@ -251,24 +250,33 @@ const GFX = { on: false, state: 'none', progress: 0, err: null, shadows: true };
     else { a.play('L', base, { speed: sp, fade: 0.12 }); a.play('U', base, { speed: sp, fade: 0.16 }); }
   }
 
-  /* 安溫獵犬（狐狸骨架）、歐甘咒石與克羅姆：各自的簡單角色 */
-  class Hound {
-    constructor() {
-      this.grp = new THREE.Group(); this.root = SkeletonUtils.clone(TPL.fox.scene); this.root.scale.setScalar(0.62); this.grp.add(this.root); this.mats = []; const mine = {};
-      this.root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; const k = o.material.uuid; if (!mine[k]) { mine[k] = o.material.clone(); mine[k].clippingPlanes = CLIP; this.mats.push(mine[k]); } o.material = mine[k]; } });
-      this.mixer = new THREE.AnimationMixer(this.root); this.acts = {}; for (const c of TPL.fox.animations) this.acts[c.name] = this.mixer.clipAction(c);
-      this.cur = null; this.em = new THREE.Color(0); this.yaw = null; this.dead = 0; this.own = []; this.K = { top: 52 }; scene.add(this.grp);
+  /* Quaternius 的動物與奇幻角色：各自帶骨架與動作；歐甘咒石與克羅姆是程式生成的幾何體 */
+  class Beast {
+    constructor(kind) {
+      const K = this.K = KINDS[kind], src = TPL[K.q]; this.kind = kind; this.grp = new THREE.Group(); this.root = SkeletonUtils.clone(src.scene); this.root.scale.setScalar(K.h / src.h); this.grp.add(this.root);
+      this.mats = []; this.own = []; this.bones = {}; const mine = {}, W = K.wash && new THREE.Color(K.wash[0]);
+      this.root.traverse(o => {
+        if (o.isBone) this.bones[o.name] = o; if (!o.isMesh) return; o.castShadow = true; o.frustumCulled = false;
+        const one = m => { if (mine[m.uuid]) return mine[m.uuid]; const c = mine[m.uuid] = m.clone(); c.clippingPlanes = CLIP; c.clipShadows = true; if (W) c.color.lerp(W, K.wash[1]); if (K.mat && K.mat[m.name] !== undefined) c.color.setHex(K.mat[m.name]); c.userData.em = new THREE.Color(K.glow && K.glow[m.name] !== undefined ? K.glow[m.name] : K.emis || 0); this.mats.push(c); return c; };
+        o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material);
+      });
+      this.mixer = new THREE.AnimationMixer(this.root); this.acts = {}; for (const c of src.animations) this.acts[c.name] = this.mixer.clipAction(c);
+      this.cur = null; this.st = ''; this.em = new THREE.Color(K.emis || 0); this.yaw = null; this.dead = 0;
+      if (K.R && this.bones.FistR) { const w = part('weapons', K.R), t = K.Rt || [], k = src.h / K.h * U; w.position.set(t[0] || 0, t[1] || 0, t[2] || 0); w.rotation.set(t[3] || 0, t[4] || 0, t[5] || 0); w.scale.setScalar(k * (t[6] || 1)); w.traverse(q => { if (q.isMesh) q.castShadow = true; }); this.bones.FistR.add(w); }
+      scene.add(this.grp);
     }
-    go(n, sp) { const a = this.acts[n]; if (!a) return; a.timeScale = sp; if (this.cur === a) return; a.reset().play(); if (this.cur) a.crossFadeFrom(this.cur, 0.12, false); this.cur = a; }
+    go(n, sp, once, restart) {
+      const a = this.acts[n]; if (!a) return; if (this.cur === a && !restart) { a.timeScale = sp; return; }
+      a.reset(); a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity); a.clampWhenFinished = !!once; a.timeScale = sp; a.play(); if (this.cur && this.cur !== a) a.crossFadeFrom(this.cur, 0.12, false); this.cur = a;
+    }
     update(e, dt) {
-      const wu = e.anim === 'windup', stk = e.anim === 'strike';
-      this.go(stk ? 'Run' : wu ? 'Survey' : e.moving ? 'Run' : 'Survey', stk ? 2.2 : wu ? 3 : e.moving ? 1.5 : 1);
-      this.root.rotation.x = wu ? 0.3 : stk ? -0.18 : 0; this.root.position.y = wu ? -4 : 0;      // 蓄力時壓低前身
+      const A = this.K.an, st = e.anim === 'windup' ? 'wind' : e.anim === 'strike' ? 'strike' : e.anim === 'hurt' && e.stun > 0 ? 'hurt' : e.moving ? 'move' : 'idle';
+      if (st !== this.st) { this.st = st; this.go(A[st] || (st === 'strike' && A.wind) || A.idle, st === 'wind' ? A.windSp || 1 : st === 'strike' ? A.strikeSp || 1.9 : st === 'move' ? A.moveSp || 1.3 : st === 'hurt' ? 1.4 : 1, st === 'hurt' || (st === 'wind' && A.windOnce), st === 'wind' || st === 'hurt'); }
       this.mixer.update(dt);
     }
-    die() { this.go('Survey', 0); this.fall = true; }
+    die() { this.go(this.K.an.death || 'Death', 1.3, true, true); }
   }
-  Hound.prototype.look = Actor.prototype.look; Hound.prototype.place = Actor.prototype.place; Hound.prototype.dispose = Actor.prototype.dispose;
+  Beast.prototype.look = Actor.prototype.look; Beast.prototype.place = Actor.prototype.place; Beast.prototype.dispose = Actor.prototype.dispose;
   class Ogham {
     constructor() {
       this.grp = new THREE.Group(); this.K = { top: 104 }; this.mat = lam(0x76828a); this.glow = basic(0x7df0c0); this.mats = [this.mat]; this.own = [this.glow]; this.em = new THREE.Color(0x06100c);
@@ -301,10 +309,10 @@ const GFX = { on: false, state: 'none', progress: 0, err: null, shadows: true };
 
   function actorFor(e) {
     let a = actors.get(e); if (a) return a;
-    a = e.kind === 'hound' ? new Hound() : e.kind === 'ogham' ? new Ogham() : e.kind === 'crom' ? new Crom(e) : new Actor(KINDS[e.kind] ? e.kind : 'sluagh');
+    const K = KINDS[e.kind]; a = e.kind === 'ogham' ? new Ogham() : e.kind === 'crom' ? new Crom(e) : K && K.q ? new Beast(e.kind) : new Actor(K ? e.kind : 'sluagh');
     a.chill = new THREE.Color(0x12303f); a.gold = new THREE.Color(0x3a2800); actors.set(e, a); return a;
   }
-  GFX.top = e => { const K = KINDS[e.kind], t = K ? K.top : e.kind === 'hound' ? 52 : e.kind === 'ogham' ? 118 : 110; return t * (e.elite ? 1.25 : 1); };
+  GFX.top = e => { const K = KINDS[e.kind], t = K ? K.top : e.kind === 'ogham' ? 118 : 110; return (t + (e.mounted ? 96 : 0)) * (e.elite ? 1.25 : 1); };
 
   /* ---------- 每幀同步與算圖 ---------- */
   function syncCam() {
@@ -327,15 +335,24 @@ const GFX = { on: false, state: 'none', progress: 0, err: null, shadows: true };
     for (const a of actors.values()) a.seen = false;
     for (const e of G.enemies) {
       const a = actorFor(e), sp = e.state === 'spawn'; a.seen = true;
-      if (a instanceof Actor) { enemyAnim(a, e, dt); a.tick(dt); } else a.update(e, dt);
+      if (a instanceof Actor) { enemyAnim(a, e, dt); if (e.mounted) a.play('L', 'Sit_Chair_Idle', { fade: 0.2 }); a.tick(dt); } else a.update(e, dt);
       const fl = a.K.float ? a.K.float + Math.sin(t * 2.4 + e.t) * 4 : 0; a.place(e.x, e.y, fl, e.facing, sp || e.anim === 'windup');
+      if (e.steedT !== undefined) {                                   // 杜拉漢的戰馬：先從地裡升起，再載著主人
+        if (!a.steed) { a.steed = new Beast('steed'); a.steed.rise = 0; }
+        const h = a.steed, run = e.mounted && (e.moving || e.mode === 'dir'); h.rise = Math.min(1, h.rise + dt / 1.1);
+        h.go(run ? 'Gallop' : 'Idle', run ? (e.mode === 'dir' ? 2.4 : 1.4) : 1); h.mixer.update(dt);
+        if (e.mounted) { h.place(e.x, e.y, 0, e.facing, e.anim === 'windup'); a.root.position.set(0, 86 + (run ? Math.abs(Math.sin(t * 13)) * 5 : 0), -6); }
+        else { h.place(e.sx, e.sy, -(1 - h.rise) * 160, e.facing, true); a.root.position.set(0, 0, 0); }
+        h.look(e.flash > 0 && e.mounted, 1, null);
+      }
       const sc = e.elite ? 1.25 : 1; if (a.grp.scale.x !== sc) a.grp.scale.setScalar(sc);
       const total = e.boss ? 1.5 : 0.75, k = sp ? clamp(1 - e.st / total, 0, 1) : 1;
+      if (sp && a.K.q) a.grp.position.y -= (1 - k) * a.K.h * 1.15;      // 沒有爬出動作的模型：直接從地面升起
       a.look(e.flash > 0, e.alpha * (a.K.op || 1) * (sp ? Math.min(1, k * 2.5) : 1), e.chill > 0 ? a.chill : e.elite ? a.gold : null);
       if (a.eyeMat) { const hot = e.lasers ? 1.7 : e.anim === 'windup' ? 1.35 : e.phase ? 1.2 : 1; a.eye.scale.setScalar(0.12 * hot * (1 + Math.sin(t * 9) * 0.06)); a.eyeMat.color.set(e.lasers ? '#fff0c0' : e.phase ? '#ff3a0a' : '#ff7a1a'); }
     }
     for (const [e, a] of actors) if (!a.seen) {                      // 不在場上了：倒下、沉入地面後移除
-      actors.delete(e); a.dead = 0.0001; dying.push(a);
+      actors.delete(e); a.dead = 0.0001; dying.push(a); if (a.steed) { a.root.position.set(0, 0, 0); a.steed.dead = 0.0001; a.steed.die(); dying.push(a.steed); a.steed = null; }
       if (a instanceof Actor) { const A = a.K.anim; a.set(A.death || 'Death_A', { once: true, restart: true, fade: 0.05, speed: A.deathSpeed || 1.2 }); } else a.die();
     }
     for (let i = dying.length - 1; i >= 0; i--) {
@@ -356,7 +373,7 @@ const GFX = { on: false, state: 'none', progress: 0, err: null, shadows: true };
   function clearRoom() {
     for (const o of roomObjs) scene.remove(o.obj); roomObjs.length = 0;
     for (const o of roomTrash) o.dispose(); roomTrash.length = 0;
-    for (const a of actors.values()) a.dispose(); actors.clear(); for (const a of dying) a.dispose(); dying.length = 0;
+    for (const a of actors.values()) { if (a.steed) a.steed.dispose(); a.dispose(); } actors.clear(); for (const a of dying) a.dispose(); dying.length = 0;
     if (catcher) { scene.remove(catcher); catcher = null; }
   }
   const keepR = o => { roomTrash.push(o); return o; };
@@ -389,11 +406,11 @@ const GFX = { on: false, state: 'none', progress: 0, err: null, shadows: true };
     for (const o of room.objs) {
       const g = new THREE.Group(); g.position.set(o.x, 0, o.y); let up = () => {};
       if (o.kind === 'merchant') {
-        const a = new Actor('puca'); scene.remove(a.grp); g.add(a.grp); a.grp.rotation.y = Math.PI / 4; a.set('Idle'); roomTrash.push({ dispose: () => { a.mixer.stopAllAction(); for (const m of a.mats) m.dispose(); for (const q of a.own) q.dispose(); } });
+        const a = new Beast('puca'); scene.remove(a.grp); g.add(a.grp); a.grp.rotation.y = Math.PI / 4; a.go('Idle', 1); roomTrash.push({ dispose: () => { a.mixer.stopAllAction(); for (const m of a.mats) m.dispose(); for (const q of a.own) q.dispose(); } });
         const add = (n, x, z, s, ry) => { const p = part('props', n); p.scale.setScalar(U * s); p.position.set(x, 0, z); p.rotation.y = ry || 0; p.traverse(q => { if (q.isMesh) q.castShadow = true; }); g.add(p); };
         add('chest_gold', 46, -34, 0.62, -0.5); add('coin_stack_large', 60, 2, 0.5, 0); add('barrel_large', -50, -30, 0.6, 0); add('crates_stacked', -40, 30, 0.5, 0.4); add('coin_stack_small', 30, 34, 0.6, 1);
         const lamp = new THREE.PointLight(0xffd890, 1.4, 260, 0); lamp.position.set(10, 70, 30); g.add(lamp); roomTrash.push(lamp);
-        up = (t, dt) => { a.tick(dt); a.look(false, 1, null); };
+        up = (t, dt) => { a.mixer.update(dt); a.look(false, 1, null); };
       } else {
         const sm = keepR(lam(0x6f7c84)), wm = keepR(basic(0x2fc7b0)), R = o.r * 1.05;
         for (let i = 0; i < 11; i++) { const an = i / 11 * TAU, s = new THREE.Mesh(GEO.dod, sm); s.scale.set(10 + i * 7 % 4, 9 + i * 5 % 4, 9); s.position.set(Math.cos(an) * R, 8, Math.sin(an) * R); s.rotation.y = i; s.castShadow = true; g.add(s); }
@@ -459,12 +476,12 @@ const GFX = { on: false, state: 'none', progress: 0, err: null, shadows: true };
       const fullW = Math.ceil((maxX - minX + mar * 2) * RS), fullH = Math.ceil((maxY + topM + mar + 110) * RS);
       const c = document.createElement('canvas'); c.width = fullW; c.height = fullH; const x2 = c.getContext('2d');
       const sc2 = new THREE.OrthographicCamera(-ox / KX, (fullW / RS - ox) / KX, oy / KY, -(fullH / RS - oy) / KY, 10, 9000); sc2.matrixAutoUpdate = false; sc2.matrix.makeBasis(R3, U3, B3).setPosition(B3.x * 3000, B3.y * 3000, B3.z * 3000); sc2.matrixWorldNeedsUpdate = true;
-      const bw = cv3.width, bh = cv3.height;
+      renderer.setPixelRatio(1); renderer.setSize(1024, 1024, false); const bw = 1024, bh = 1024;   // 算底圖時固定用 1024 見方的分塊，與目前的畫面解析度無關
       for (let ty = 0; ty < fullH; ty += bh) for (let tx = 0; tx < fullW; tx += bw) { sc2.setViewOffset(fullW, fullH, tx, ty, bw, bh); renderer.render(st, sc2); x2.drawImage(cv3, tx, ty); }
-      renderer.clear(); for (const o of trash) o.dispose(); s.dispose(); for (const L of lights) L.dispose();
+      renderer.clear(); GFX.resize(); for (const o of trash) o.dispose(); s.dispose(); for (const L of lights) L.dispose();
       room.cv = c; room.cvOx = ox; room.cvOy = oy; room.cvRS = RS; room.cv3d = true;
       return true;
-    } catch (e) { console.warn('3D 房間算圖失敗', e); GFX.err = String(e && e.stack || e); return false; } finally { Math.random = mr; }
+    } catch (e) { console.warn('3D 房間算圖失敗', e); GFX.err = String(e && e.stack || e); GFX.resize(); return false; } finally { Math.random = mr; }
   };
 
   /* 測試用：把目前的 3D 畫面重畫一次並回傳畫布（截圖時合成三層） */

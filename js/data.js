@@ -133,12 +133,18 @@ const ENEMIES = {
   fomor: { name: '佛摩爾巨漢', ai: 'charger', hp: 170, speed: 95, r: 27, dmg: 12, windup: 0.75, recover: 1.0, chargeLen: 480, chargeSpeed: 760, cost: 2.5, gold: 7, heavy: true },
   banshee: { name: '報喪女妖', ai: 'caster', hp: 85, speed: 110, r: 18, dmg: 6, keep: 400, windup: 0.7, cd: [1.6, 2.6], cost: 2.5, gold: 6, fly: true },
   darkman: { name: '暗人', ai: 'blink', hp: 80, speed: 170, r: 17, dmg: 11, keep: 300, recover: 0.8, cd: [1.4, 2.4], cost: 2.5, gold: 6 },
+  stag: { name: '彼世白鹿', ai: 'charger', hp: 90, speed: 180, r: 20, dmg: 9, windup: 0.5, recover: 0.7, chargeLen: 330, chargeSpeed: 900, cost: 2, gold: 5 },
+  elf: { name: '仙丘弓手', ai: 'ranged', hp: 58, speed: 150, r: 16, dmg: 6, keep: 420, windup: 0.55, projSpeed: 500, cd: [1.5, 2.4], cost: 2, gold: 5, volley: 3 },
+  lepre: { name: '拉布列康', ai: 'flee', hp: 55, speed: 235, r: 14, dmg: 0, cost: 1, gold: 45 },
+  raider: { name: '佛摩爾掠襲者', ai: 'melee', hp: 115, speed: 135, r: 21, dmg: 10, range: 86, windup: 0.55, recover: 0.8, cost: 2.5, gold: 6, guard: 0.6 },
+  bull: { name: '庫利褐牛', ai: 'charger', hp: 250, speed: 90, r: 30, dmg: 15, windup: 0.9, recover: 1.2, chargeLen: 620, chargeSpeed: 820, cost: 3.5, gold: 10, heavy: true },
+  druid: { name: '墮落德魯伊', ai: 'summoner', hp: 105, speed: 100, r: 18, dmg: 7, keep: 430, windup: 0.9, cd: [2.6, 3.8], cost: 3, gold: 8 },
   ogham: { name: '歐甘咒石', ai: 'beam', hp: 95, speed: 0, r: 20, dmg: 12, windup: 1.1, cd: [1.4, 2.4], cost: 2, gold: 6, heavy: true, fly: true }
 };
 const BIOME_POOL = [
-  ['sluagh', 'sluagh', 'hound', 'hunter', 'bogman', 'fomor'],
-  ['sluagh', 'hound', 'bogman', 'banshee', 'fomor', 'hunter', 'bogman'],
-  ['darkman', 'banshee', 'hunter', 'fomor', 'ogham', 'sluagh', 'hound']
+  ['sluagh', 'sluagh', 'hound', 'hunter', 'bogman', 'fomor', 'stag', 'elf', 'lepre'],
+  ['sluagh', 'hound', 'bogman', 'banshee', 'fomor', 'hunter', 'bull', 'raider', 'druid', 'lepre'],
+  ['darkman', 'banshee', 'elf', 'fomor', 'ogham', 'raider', 'hound', 'druid', 'bull', 'stag']
 ];
 const BOSSES = [
   { id: 'dullahan', name: '杜拉漢', title: '提著自己頭顱的無頭騎士', hp: 1600, r: 34, speed: 165 },

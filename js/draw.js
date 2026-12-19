@@ -7,12 +7,13 @@ const WALL_H = 150, MODEL_SCALE = 1.24;
 const FONT = '"Noto Serif TC","Songti TC","PingFang TC","Microsoft JhengHei",serif';
 
 if (!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h) { this.rect(x, y, w, h); };
-function setScreen() { ctx.setTransform(G.dpr, 0, 0, G.dpr, 0, 0); }
+const layerDpr = () => ctx === ctxB ? G.dprB : G.dpr;   // 像素風模式下，底層畫布的解析度比介面層低
+function setScreen() { const d = layerDpr(); ctx.setTransform(d, 0, 0, d, 0, 0); }
 function setGround(lift = 0) {
-  const k = G.dpr * G.Z;
-  ctx.setTransform(k * ISO_A, k * ISO_B, -k * ISO_A, k * ISO_B, G.dpr * (G.vw / 2 + G.shakeX - G.cam.x * G.Z), G.dpr * (G.vh / 2 + G.shakeY - (G.cam.y + lift) * G.Z));
+  const d = layerDpr(), k = d * G.Z;
+  ctx.setTransform(k * ISO_A, k * ISO_B, -k * ISO_A, k * ISO_B, d * (G.vw / 2 + G.shakeX - G.cam.x * G.Z), d * (G.vh / 2 + G.shakeY - (G.cam.y + lift) * G.Z));
 }
-function setLocal(x, y, z = 0, s = 1) { const k = G.dpr * G.Z * s; ctx.setTransform(k, 0, 0, k, G.dpr * sX(x, y), G.dpr * sY(x, y, z)); }
+function setLocal(x, y, z = 0, s = 1) { const d = layerDpr(), k = d * G.Z * s; ctx.setTransform(k, 0, 0, k, d * sX(x, y), d * sY(x, y, z)); }
 function ell(c, x, y, rx, ry) { c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, TAU); c.fill(); }
 function circ(c, x, y, r) { c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); }
 function poly(c, pts, stroke) { c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]); c.closePath(); stroke ? c.stroke() : c.fill(); }
@@ -474,6 +475,7 @@ function drawControls(t, u) {
 function render() {
   const t = G.t, g3 = GFX.on, play = G.state === 'play' && G.room;
   const toTop = () => { GFX.render(); ctx = ctxT; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); };
+  ctxB.imageSmoothingEnabled = true;
   ctx = g3 ? ctxB : ctxT; drawBackground();
   if (play) {
     const room = G.room, pal = BIOMES[room.biome].pal; let c = ctx;

@@ -12,7 +12,7 @@ function baseEnemy(o) {
 function spawnEnemy(kind, x, y, o = {}) {
   const d = ENEMIES[kind], run = G.run, hs = run.hpScale * (o.elite ? 2.6 : 1);
   const b = run.biome, e = baseEnemy({ kind, def: d, x, y, r: d.r * (o.elite ? 1.3 : 1), hp: d.hp * hs, maxHp: d.hp * hs, speed: d.speed * [1, 1.12, 1.25][b], keep: d.keep || 300, elite: !!o.elite, dmgMul: run.dmgScale * (o.elite ? 1.25 : 1), cdMul: [1, 0.8, 0.66][b], wuMul: [1, 0.92, 0.84][b], pMul: [1, 1.15, 1.3][b] });
-  if (o.elite) e.armor = e.maxArmor = d.hp * run.hpScale * 1.2;
+  if (o.elite) e.armor = e.maxArmor = d.hp * run.hpScale * 1.2; else if (d.guard) e.armor = e.maxArmor = d.hp * hs * d.guard;   // 掠襲者自帶一層護甲
   if (o.fast) e.st = 0.45;
   e.script = AI[d.ai](e);
   G.enemies.push(e); return e;
@@ -73,7 +73,7 @@ const AI = {
       e.mode = 'still'; e.facing = angTo(e, G.P); e.anim = 'windup'; const wu = d.windup * e.wuMul;
       addTele({ type: 'line', x: e.x, y: e.y, ang: e.facing, len: 560, w: 12, delay: wu, owner: e, visual: true, track: 0.7, quiet: true });
       yield wu * 0.7; const a = leadAng(e, d.projSpeed * e.pMul, e.pMul > 1 ? 0.6 : 0); e.facing = a; yield wu * 0.3;
-      const n = e.elite ? 3 : e.pMul > 1.2 ? 2 : 1; for (let i = 0; i < n; i++) shoot(e, a + (i - (n - 1) / 2) * 0.2, d.projSpeed * e.pMul, d.dmg * e.dmgMul, { kind: 'bolt', color: '#e8e2c8' });
+      const n = d.volley || (e.elite ? 3 : e.pMul > 1.2 ? 2 : 1); for (let i = 0; i < n; i++) shoot(e, a + (i - (n - 1) / 2) * 0.2, d.projSpeed * e.pMul, d.dmg * e.dmgMul, { kind: 'bolt', color: '#e8e2c8' });
       Sfx.play('shoot'); e.anim = null; yield 0.3;
     }
   },
@@ -89,6 +89,28 @@ const AI = {
       }
       e.anim = null; yield 0.4;
     }
+  },
+  /* 墮落德魯伊：保持距離，喚出獵犬；獵犬夠多時改放三發慢速魔彈 */
+  *summoner(e) {
+    const d = e.def; e.mode = 'keep'; yield rand(1, 2);
+    for (;;) {
+      e.mode = 'keep'; yield rand(d.cd[0], d.cd[1]) * e.cdMul;
+      e.mode = 'still'; e.facing = angTo(e, G.P); e.anim = 'windup'; yield d.windup * e.wuMul;
+      if (G.enemies.filter(q => q.kind === 'hound').length < 3) summon('hound', e, 2, 90);
+      else { const a = angTo(e, G.P); for (let k = -1; k <= 1; k++) shoot(e, a + k * 0.35, 240, d.dmg * e.dmgMul, { color: '#9be86b' }); Sfx.play('shoot'); }
+      e.anim = null; yield 0.4;
+    }
+  },
+  /* 拉布列康：不攻擊，抱著金子逃；十秒內沒打倒就溜走，什麼都不留 */
+  *flee(e) {
+    const room = G.room; let t = 10; e.mode = 'dir'; e.dspeed = e.speed; e.wallStop = false;
+    while (t > 0) {
+      const P = G.P, away = Math.atan2(e.y - P.y, e.x - P.x), mid = Math.atan2(room.H / 2 - e.y, room.W / 2 - e.x), edge = Math.min(e.x, e.y, room.W - e.x, room.H - e.y) < 130, near = dist(e, P) < 330;
+      const a = edge ? mid + (e.strafe > 0 ? 0.9 : -0.9) : near ? away + e.strafe * 0.5 : e.facing + rand(-0.6, 0.6);
+      e.facing = a; e.dx = Math.cos(a); e.dy = Math.sin(a); e.dspeed = e.speed * (near ? 1 : 0.45); e.mode = 'dir';
+      yield 0.28; t -= 0.28;
+    }
+    e.fled = true; notice('拉布列康帶著金子溜走了', '#9be86b'); killEnemy(e);
   },
   *charger(e) {
     const d = e.def; e.mode = 'chase'; yield rand(0.3, 1.0);
@@ -139,6 +161,12 @@ const BOSS_AI = {
     const m = b.dmgMul; yield 1.3; let sum = 0;
     for (;;) {
       const P = G.P, ph = b.hp < b.maxHp * 0.5 ? 1 : 0;
+      if (!b.mounted && b.hp < b.maxHp * 0.6) {
+        b.mode = 'still'; b.anim = 'roar'; b.inv = 1.6; Sfx.play('roar'); Sfx.play('spawn'); Story.bark('dullahan', '來吧，我的黑馬——把他踏進土裡！', 'a');
+        b.sx = clamp(b.x + 70, 90, G.room.W - 90); b.sy = clamp(b.y - 40, 90, G.room.H - 90); b.steedT = 0; G.rings.push({ x: b.sx, y: b.sy, r: 150, t: 0, dur: 1.2, color: '#b8ff7a', fill: true });
+        yield 1.35; b.mounted = true; b.speed *= 1.3; b.r = 42; burst(b.x, b.y, 16, '#b8ff7a'); shake(8);
+      }
+      const mt = b.mounted ? 1 : 0;
       if (sum < 2 && b.hp < b.maxHp * (sum ? 0.35 : 0.7)) { sum++; b.mode = 'still'; b.anim = 'roar'; Sfx.play('roar'); summon(sum > 1 ? 'hound' : 'sluagh', b, 3 + ph); if (sum === 2) Story.bark('dullahan', SCRIPT.boss.dullahan.mid, 'a'); yield 1; }
       b.mode = 'chase'; b.anim = null; yield rand(0.5, 1.0) * (ph ? 0.7 : 1);
       const r = Math.random(), d = dist(b, P);
@@ -147,11 +175,11 @@ const BOSS_AI = {
         addTele({ type: 'circle', x: b.x, y: b.y, r: 215, delay: 0.75, dmg: 11 * m, owner: b, boom: true });
         yield 0.7; b.anim = 'strike'; yield 0.3;
         if (ph) { b.anim = 'windup'; addTele({ type: 'ring', x: b.x, y: b.y, r: 420, r0: 190, delay: 0.6, dmg: 12 * m, owner: b, boom: true }); yield 0.6; b.anim = 'strike'; yield 0.3; }
-      } else if (r < 0.62) {
-        for (let i = 0; i < 2 + ph; i++) {
+      } else if (r < (mt ? 0.82 : 0.62)) {   // 騎上戰馬後更常衝鋒，次數也更多
+        for (let i = 0; i < 2 + ph + mt; i++) {
           b.mode = 'still'; b.facing = angTo(b, G.P); b.anim = 'windup';
           addTele({ type: 'line', x: b.x, y: b.y, ang: b.facing, len: 540, w: 76, delay: 0.55, owner: b, visual: true });
-          yield 0.55; b.anim = 'strike'; b.mode = 'dir'; b.dx = Math.cos(b.facing); b.dy = Math.sin(b.facing); b.dspeed = 1350; b.contact = 12 * m; b.wallStop = true;
+          yield 0.55; b.anim = 'strike'; b.mode = 'dir'; b.dx = Math.cos(b.facing); b.dy = Math.sin(b.facing); b.dspeed = mt ? 1500 : 1350; b.contact = (mt ? 14 : 12) * m; b.wallStop = true;
           yield 0.4; b.contact = 0; b.mode = 'still'; yield 0.18;
         }
       } else {
