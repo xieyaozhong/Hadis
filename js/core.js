@@ -13,17 +13,18 @@ function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.fl
 
 /* 等角投影：世界座標 (x,y) → 畫面 */
 const ISO_A = 0.8, ISO_B = 0.4;
-const isoX = (x, y) => (x - y) * ISO_A;
-const isoY = (x, y) => (x + y) * ISO_B;
-function unIso(sx, sy) { const u = sx / ISO_A, v = sy / ISO_B; return { x: (u + v) / 2, y: (v - u) / 2 }; }
+let TOPDOWN = false;   // 像素風用正上方俯視：地面座標直接對應畫面；3D 與 2.5D 用斜角等角投影
+const isoX = (x, y) => TOPDOWN ? x : (x - y) * ISO_A;
+const isoY = (x, y) => TOPDOWN ? y : (x + y) * ISO_B;
+function unIso(sx, sy) { if (TOPDOWN) return { x: sx, y: sy }; const u = sx / ISO_A, v = sy / ISO_B; return { x: (u + v) / 2, y: (v - u) / 2 }; }
 /* 世界角度 → 畫面角度 */
-function scrAng(a) { const c = Math.cos(a), s = Math.sin(a); return Math.atan2((c + s) * ISO_B, (c - s) * ISO_A); }
+function scrAng(a) { if (TOPDOWN) return a; const c = Math.cos(a), s = Math.sin(a); return Math.atan2((c + s) * ISO_B, (c - s) * ISO_A); }
 
 /* ===== 存檔 ===== */
 const SAVE_KEY = 'hadis_save_v1';
 const defaultSave = () => ({
   dark: 0, keys: 0, mirror: {}, weapons: { sword: true }, weapon: 'sword', heat: 0,
-  stats: { runs: 0, wins: 0, best: 0, kills: 0 }, sfx: true, music: true, pixel: false, story: {}, seenHelp: false
+  stats: { runs: 0, wins: 0, best: 0, kills: 0 }, sfx: true, music: true, style: 'pixel', story: {}, seenHelp: false
 });
 function loadSave() {
   try {

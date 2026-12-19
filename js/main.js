@@ -4,14 +4,15 @@
   const probe = document.getElementById('safe');
   function resize() {
     G.vw = window.innerWidth; G.vh = window.innerHeight; G.dpr = Math.min(window.devicePixelRatio || 1, G.dprCap || 2);
-    // 像素風：場景與角色用低解析度算圖再放大（一格約 2.5～3 個 CSS 像素），介面與文字維持清晰
-    const px = SAVE.pixel && GFX.state !== 'failed' ? (Math.min(G.vw, G.vh) > 620 ? 3 : 2.5) : 0; G.dprB = px ? 1 / px : G.dpr; document.body.classList.toggle('pixel', !!px);
-    cv.width = Math.round(G.vw * G.dpr); cv.height = Math.round(G.vh * G.dpr); cvb.width = Math.round(G.vw * G.dprB); cvb.height = Math.round(G.vh * G.dprB); GFX.resize();
     G.Z = clamp(Math.sqrt(G.vw * G.vh) / 900, 0.58, 1.35);
+    // 像素風：底層畫布一個像素＝一個美術像素（圖塊 16 像素＝45 世界單位），放大時不做平滑；介面層維持清晰
+    G.dprB = PX.on ? PX.K / G.Z : G.dpr; document.body.classList.toggle('pixel', PX.on);
+    cv.width = Math.round(G.vw * G.dpr); cv.height = Math.round(G.vh * G.dpr); cvb.width = Math.round(G.vw * G.dprB); cvb.height = Math.round(G.vh * G.dprB); GFX.resize();
+
     const cs = getComputedStyle(probe);
     G.safeTop = parseFloat(cs.paddingTop) || 0; G.safeBottom = parseFloat(cs.paddingBottom) || 0; G.safeLeft = parseFloat(cs.paddingLeft) || 0; G.safeRight = parseFloat(cs.paddingRight) || 0;
     const rs = clamp(G.Z * G.dpr, 1, 2);
-    if (Math.abs(rs - G.RS) > 0.05) { G.RS = rs; if (G.room) buildRoomCanvas(G.room); }
+    if (Math.abs(rs - G.RS) > 0.05) { G.RS = rs; if (G.room && !PX.on) buildRoomCanvas(G.room); }
     const w = G.vw, h = G.vh, s = clamp(Math.min(w, h) / 400, 0.85, 1.2), bx = w - 16 * s - G.safeRight, by = h - 30 * s - G.safeBottom;
     G.btns = [
       { n: 'attack', x: bx - 56 * s, y: by - 60 * s, r: 46 * s }, { n: 'dash', x: bx - 158 * s, y: by - 36 * s, r: 34 * s },
@@ -19,6 +20,9 @@
       { n: 'pause', x: w - 28 * s - G.safeRight, y: G.safeTop + 30 * s, r: 18 * s }
     ];
   }
+  /* 畫風：像素（預設）或 3D。像素素材載入失敗時改用 3D；3D 也不行時由 gfx3d.js 退回 2.5D */
+  window.applyStyle = function () { const px = SAVE.style !== '3d' && PX.ready; PX.on = px; TOPDOWN = px; GFX.setActive(!px && (SAVE.style === '3d' || PX.failed)); resize(); };
+  PX.onReady = () => { if (G.state !== 'play') applyStyle(); };
   G.RS = 0; resize();
   window.addEventListener('resize', resize); window.addEventListener('orientationchange', () => setTimeout(resize, 200));
 
@@ -87,6 +91,6 @@
     try { update(dt); render(); } catch (err) { console.error(err); G.lastError = String(err && err.stack || err); }
     requestAnimationFrame(frame);
   }
-  GFX.init(); Story.init(); UI.menu();
+  applyStyle(); Story.init(); UI.menu();
   requestAnimationFrame(frame);
 })();

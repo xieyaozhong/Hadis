@@ -21,7 +21,7 @@ const UI = {
       <div class="row"><button class="btn" data-act="weapons">${this.img('attack', '#ffe9b0')}神器庫</button><button class="btn" data-act="mirror">${this.img('cauldron', '#c08bff')}大釜</button></div>
       <div class="row">${Story.seen('intro') ? `<button class="btn" data-act="talk"><i class="av" style="background-image:url(${portraitURL('dagda', 's', 160)})"></i>達格達${Story.hubNext() ? '<em class="dot"></em>' : ''}</button>` : ''}<button class="btn" data-act="codex">${this.img('triskele', '#a8e8c0')}人物誌</button></div>
       <div class="row"><button class="btn ghost" data-act="help">操作說明</button><button class="btn ghost" data-act="sfx">音效：${s.sfx ? '開' : '關'}</button><button class="btn ghost" data-act="music">音樂：${s.music ? '開' : '關'}</button></div>
-      <div class="row"><button class="btn ghost" data-act="pixel">畫風：${s.pixel ? '像素' : '平滑 3D'}</button></div>
+      <div class="row"><button class="btn ghost" data-act="pixel">畫風：${s.style === '3d' ? '3D 模型' : '像素'}</button></div>
       ${heat}
       <p class="stats">出征 ${s.stats.runs} 次　·　逃脫 ${wins} 次　·　最深抵達第 ${s.stats.best} 間　·　擊殺 ${s.stats.kills}</p>
       <p class="tip">${pick(TIPS)}</p>`, {
@@ -32,7 +32,7 @@ const UI = {
       },
       talk: () => { Sfx.init(); this.hide(); Story.talkDagda(() => this.menu()); },
       codex: () => this.codex(),
-      pixel: () => { SAVE.pixel = !SAVE.pixel; saveGame(); window.dispatchEvent(new Event('resize')); this.menu(); },
+      pixel: () => { SAVE.style = SAVE.style === '3d' ? 'pixel' : '3d'; saveGame(); applyStyle(); this.menu(); },
       weapons: () => this.weapons(), mirror: () => this.mirror(), help: () => this.help(false),
       sfx: () => { SAVE.sfx = !SAVE.sfx; saveGame(); Sfx.init(); this.menu(); },
       music: () => { SAVE.music = !SAVE.music; saveGame(); Sfx.init(); Music.setOn(SAVE.music); this.menu(); },
@@ -48,7 +48,7 @@ const UI = {
       </div>
       <h4>流程</h4>
       <p class="para">清空房間裡的敵人 → 領取獎勵 → 從門上的圖示挑選下一間的獎勵。每一層有 ${ROOMS_PER_BIOME} 個房間，最後一間是首領。倒下後會回到這裡，但<b>歐甘石</b>與<b>銀枝</b>會保留：歐甘石可在達格達的大釜換取永久強化，銀枝能喚醒新的神器。</p>
-      <p class="tip">3D 模型：KayKit（Kay Lousberg）與 Quaternius，皆為 CC0　·　three.js（MIT）</p>
+      <p class="tip">像素素材：0x72「DungeonTileset II」（CC0）　·　3D 模型：KayKit、Quaternius（CC0）　·　three.js（MIT）</p>
       <button class="btn primary" data-act="ok">${thenStart ? '出發' : '返回'}</button>`, { ok: () => thenStart ? startRun() : this.menu() });
   },
   /* 人物誌：已遇見的角色立繪與介紹，點選可重聽台詞 */

@@ -240,7 +240,7 @@ function updatePlayer(dt) {
   if (P.cast < P.castMax) { P.castRegen += dt * (1 + bv('ep_cast') / 100); if (P.castRegen >= 3.2) { P.castRegen = 0; P.cast++; } }
 
   const ox = P.x, oy = P.y;
-  const mv = Input.moveVec(); let wx = mv.x / ISO_A + mv.y / ISO_B, wy = mv.y / ISO_B - mv.x / ISO_A;
+  const mv = Input.moveVec(); let wx = TOPDOWN ? mv.x : mv.x / ISO_A + mv.y / ISO_B, wy = TOPDOWN ? mv.y : mv.y / ISO_B - mv.x / ISO_A;
   const wl = Math.hypot(wx, wy), mag = Math.min(1, Math.hypot(mv.x, mv.y));
   if (wl > 0) { wx /= wl; wy /= wl; }
   P.moving = mag > 0.1 && P.dashT <= 0;
@@ -473,7 +473,9 @@ function randSpot(minP = 250, mar = 80) {
 
 /* ===== 流程：開局／房間／獎勵 ===== */
 function startRun() {
-  if (GFX.state === 'loading') { UI.show('load', '<h2>彼世歸途</h2><p class="tip">正在載入 3D 模型……</p>'); GFX.wait(() => { UI.hide(); startRun(); }); return; }   // 模型還沒到齊就先等
+  if (SAVE.style !== '3d' && !PX.ready && !PX.failed) { UI.show('load', '<h2>彼世歸途</h2><p class="tip">正在載入像素素材……</p>'); PX.wait(() => { UI.hide(); startRun(); }); return; }
+  PX.clear();
+  if (!PX.on && GFX.state === 'loading') { UI.show('load', '<h2>彼世歸途</h2><p class="tip">正在載入 3D 模型……</p>'); GFX.wait(() => { UI.hide(); startRun(); }); return; }   // 模型還沒到齊就先等
   Sfx.init(); const heat = Math.min(SAVE.heat || 0, SAVE.stats.wins);
   G.run = { weapon: SAVE.weapon, biome: 0, roomNo: 0, depth: 0, gold: 40 * (SAVE.mirror.gold || 0), dark: 0, keys: 0, kills: 0, hammers: 0, heat, time: 0, hpScale: 1, dmgScale: 1 };
   G.P = newPlayer(SAVE.weapon); SAVE.stats.runs++; saveGame();

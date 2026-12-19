@@ -11,6 +11,7 @@ const layerDpr = () => ctx === ctxB ? G.dprB : G.dpr;   // 像素風模式下，
 function setScreen() { const d = layerDpr(); ctx.setTransform(d, 0, 0, d, 0, 0); }
 function setGround(lift = 0) {
   const d = layerDpr(), k = d * G.Z;
+  if (TOPDOWN) { ctx.setTransform(k, 0, 0, k, d * (G.vw / 2 + G.shakeX - G.cam.x * G.Z), d * (G.vh / 2 + G.shakeY - (G.cam.y + lift) * G.Z)); return; }
   ctx.setTransform(k * ISO_A, k * ISO_B, -k * ISO_A, k * ISO_B, d * (G.vw / 2 + G.shakeX - G.cam.x * G.Z), d * (G.vh / 2 + G.shakeY - (G.cam.y + lift) * G.Z));
 }
 function setLocal(x, y, z = 0, s = 1) { const d = layerDpr(), k = d * G.Z * s; ctx.setTransform(k, 0, 0, k, d * sX(x, y), d * sY(x, y, z)); }
@@ -102,7 +103,8 @@ function paintFloor(x, room, pal) {
 }
 /* ===== 房間預繪：巨石長廊（石板地、三螺旋、繩結飾邊、刻紋立石牆） ===== */
 function buildRoomCanvas(room) {
-  room.cv3d = false; if (GFX.on && GFX.buildRoom(room)) return;   // 3D 模式：由 gfx3d.js 算出底圖
+  room.cv3d = false; if (PX.on) return PX.buildRoom(room);   // 像素風：圖塊拼成的房間
+  if (GFX.on && GFX.buildRoom(room)) return;   // 3D 模式：由 gfx3d.js 算出底圖
   const RS = G.RS, W = room.W, H = room.H, pal = BIOMES[room.biome].pal, mar = 40, ledge = 80;
   const minX = -H * ISO_A, maxX = W * ISO_A, maxY = (W + H) * ISO_B;
   const c = document.createElement('canvas'); c.width = Math.ceil((maxX - minX + mar * 2) * RS); c.height = Math.ceil((maxY + WALL_H + mar * 2 + ledge + 20) * RS);
@@ -247,7 +249,7 @@ function drawGround(t) {
   // 首領腳下的氣場
   for (const e of G.enemies) if (e.boss && e.state !== 'spawn') { const bc = e.kind === 'dullahan' ? '#b8ff7a' : e.kind === 'crom' ? '#ff8a2a' : '#ff5a1a'; c.globalCompositeOperation = 'lighter'; glow(c, e.x, e.y, e.r * 5.5, bc, (0.2 + 0.06 * Math.sin(t * 4)) * e.alpha); c.globalCompositeOperation = 'source-over'; }
   // 投影：主光在左上，影子落向右下
-  const blob = !(GFX.on && GFX.shadows);   // 3D 模式有即時陰影，不畫假影子
+  const blob = !(GFX.on && GFX.shadows) && !PX.on;   // 3D 模式有即時陰影，不畫假影子
   const shadow = (x, y, r, a = 1, len = 1.4) => { if (!blob) return; c.fillStyle = `rgba(0,0,0,${0.3 * a})`; ell(c, x + r * 0.5 * len, y + r * 0.04, r * len, r * 0.88); c.fillStyle = `rgba(0,0,0,${0.24 * a})`; circ(c, x, y, r * 0.72); };
   for (const p of room.pillars) shadow(p.x, p.y, p.r, 1, 2.3);
   for (const o of room.objs) shadow(o.x, o.y, o.r, 1, 1.8);
@@ -262,7 +264,7 @@ function drawGround(t) {
     c.save(); c.translate(P.x, P.y); c.rotate(P.aim); c.fillStyle = 'rgba(255,240,220,0.55)'; poly(c, [[40, -9], [56, 0], [40, 9], [45, 0]]);
     c.strokeStyle = 'rgba(255,240,220,0.22)'; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, 30, -0.5, 0.5); c.stroke(); c.restore();
   }
-  if (GFX.on) {   // 3D 模式：菁英腳下的金環與衝刺殘影畫在地面
+  if (GFX.on || PX.on) {   // 3D 與像素模式：菁英腳下的金環與衝刺殘影畫在地面
     for (const e of G.enemies) if (e.elite && e.state !== 'spawn') { c.strokeStyle = rgba('#ffd76a', 0.8); c.lineWidth = 3; c.beginPath(); c.arc(e.x, e.y, e.r * 1.75, 0, TAU); c.stroke(); c.lineWidth = 1.4; c.beginPath(); c.arc(e.x, e.y, e.r * 2.05, 0, TAU); c.stroke(); }
     c.fillStyle = '#ff9a5a'; for (const tr of P.trail) { c.globalAlpha = 0.4 * (1 - tr.t / 0.25); circ(c, tr.x, tr.y, 17); } c.globalAlpha = 1;
   }
@@ -288,7 +290,7 @@ function enemyStatus(e, top) {
   }
 }
 function drawProj(p, t) {
-  const c = ctx; setLocal(p.x, p.y, p.z); const a = Math.atan2((p.vx + p.vy) * ISO_B, (p.vx - p.vy) * ISO_A);
+  const c = ctx; setLocal(p.x, p.y, p.z); const a = scrAng(Math.atan2(p.vy, p.vx));
   c.rotate(a);
   if (p.from === 'e') {
     if (p.kind === 'bolt') { c.strokeStyle = '#1a1410'; c.lineWidth = 5; c.beginPath(); c.moveTo(-18, 0); c.lineTo(8, 0); c.stroke(); c.strokeStyle = p.color; c.lineWidth = 2.5; c.stroke(); c.fillStyle = '#ff5a4a'; poly(c, [[6, -4.5], [16, 0], [6, 4.5]]); return; }
@@ -311,7 +313,7 @@ function drawPickup(pk, t) {
   drawIcon(c, rewardIcon(pk.reward), 0, 0, 36, col);
 }
 function drawEntities(t) {
-  const c = ctx, room = G.room, P = G.P, pal = BIOMES[room.biome].pal, list = [], g3 = GFX.on;   // g3：角色、立石、物件由 3D 圖層畫，這裡只畫疊在上面的東西
+  const c = ctx, room = G.room, P = G.P, pal = BIOMES[room.biome].pal, list = [], g3 = GFX.on || PX.on, topOf = e => PX.on ? PX.top(e) : GFX.top(e);   // g3：角色、立石、物件由 3D 圖層畫，這裡只畫疊在上面的東西
   for (const p of room.pillars) {
     const py = isoY(p.x, p.y), dy = py - isoY(P.x, P.y), dx = Math.abs(isoX(p.x, p.y) - isoX(P.x, P.y));
     const hide = !P.dead && dy > 0 && dy < 150 && dx < p.r * 1.1 + 18;
@@ -321,15 +323,15 @@ function drawEntities(t) {
   if (!g3) for (const o of room.objs) list.push({ y: isoY(o.x, o.y), f: () => { setLocal(o.x, o.y, 0, o.kind === 'merchant' ? MODEL_SCALE : 1); mdlObj(o, t); } });
   for (const e of G.enemies) {
     if (e.state === 'spawn') continue;
-    if (g3) { if (!e.segs) list.push({ y: isoY(e.x, e.y), f: () => { setLocal(e.x, e.y); enemyStatus(e, GFX.top(e)); } }); continue; }
+    if (g3) { if (!e.segs) list.push({ y: isoY(e.x, e.y), f: () => { setLocal(e.x, e.y); enemyStatus(e, topOf(e)); } }); continue; }
     if (e.segs) {
       const fl = e.flash > 0;
       e.segs.forEach((sg, i) => list.push({ y: isoY(sg.x, sg.y), f: () => { setLocal(sg.x, sg.y); m3begin(0, fl); mdlCromSeg(sg, i, e.segs.length, t); } }));
       list.push({ y: isoY(e.x, e.y) + 1, f: () => { setLocal(e.x, e.y); m3begin(e.head, fl); mdlCromHead(e, t); } });
     } else list.push({ y: isoY(e.x, e.y), f: () => drawEnemy(e, t) });
   }
-  for (const p of G.projs) if (p.kind !== 'rift') list.push({ y: isoY(p.x, p.y), f: () => drawProj(p, t) });
-  for (const l of G.lobs) list.push({ y: isoY(l.x1, l.y1), f: () => { const k = l.t / l.dur; setLocal(lerp(l.x0, l.x1, k), lerp(l.y0, l.y1, k), Math.sin(k * Math.PI) * 190 + 20); c.fillStyle = '#1a0d08'; circ(c, 0, 0, 10); c.fillStyle = l.color; circ(c, 0, 0, 6.5); c.globalCompositeOperation = 'lighter'; glow(c, 0, 0, 26, l.color, 0.7); c.globalCompositeOperation = 'source-over'; } });
+  if (!PX.on) for (const p of G.projs) if (p.kind !== 'rift') list.push({ y: isoY(p.x, p.y), f: () => drawProj(p, t) });
+  if (!PX.on) for (const l of G.lobs) list.push({ y: isoY(l.x1, l.y1), f: () => { const k = l.t / l.dur; setLocal(lerp(l.x0, l.x1, k), lerp(l.y0, l.y1, k), Math.sin(k * Math.PI) * 190 + 20); c.fillStyle = '#1a0d08'; circ(c, 0, 0, 10); c.fillStyle = l.color; circ(c, 0, 0, 6.5); c.globalCompositeOperation = 'lighter'; glow(c, 0, 0, 26, l.color, 0.7); c.globalCompositeOperation = 'source-over'; } });
   if (room.pickup) list.push({ y: isoY(room.pickup.x, room.pickup.y), f: () => drawPickup(room.pickup, t) });
   if (g3) { if (!P.dead && P.huntT > 0) list.push({ y: isoY(P.x, P.y), f: () => { setLocal(P.x, P.y); c.globalCompositeOperation = 'lighter'; glow(c, 0, -48, 56, GODS.lugh.color, 0.3); c.globalCompositeOperation = 'source-over'; } }); }
   else if (!P.dead) list.push({ y: isoY(P.x, P.y), f: () => {
@@ -343,7 +345,7 @@ function drawEntities(t) {
 /* 3D 模式：門本身是 3D，楣石上方的獎勵圖示疊在最上層 */
 function drawDoorIcon(d, pal, t) {
   if (!d.open || !d.reward) return;
-  const c = ctx, Z = G.Z, wx = d.wall === 'y' ? d.p : 0, wy = d.wall === 'y' ? 0 : d.p, col = rewardColor(d.reward), mx = sX(wx, wy), iy = sY(wx, wy, 196) + Math.sin(t * 2.4) * 4, s = 46 * Z;
+  const c = ctx, Z = G.Z, wx = d.wall === 'y' ? d.p : 0, wy = d.wall === 'y' ? 0 : d.p, col = rewardColor(d.reward), mx = sX(wx, wy) + (PX.on && d.wall !== 'y' ? 26 * Z : 0), iy = sY(wx, wy, PX.on ? (d.wall === 'y' ? 150 : 70) : 196) + Math.sin(t * 2.4) * 4, s = 46 * Z;
   setScreen(); c.globalCompositeOperation = 'lighter'; glow(c, mx, iy, s * 1.3, col, 0.55); c.globalCompositeOperation = 'source-over';
   c.fillStyle = 'rgba(8,5,14,0.85)'; circ(c, mx, iy, s * 0.62); c.strokeStyle = d.elite ? '#ff5a4a' : col; c.lineWidth = 2.5 * Z; c.beginPath(); c.arc(mx, iy, s * 0.62, 0, TAU); c.stroke();
   drawIcon(c, rewardIcon(d.reward), mx, iy, s * 0.78, col);
@@ -473,18 +475,21 @@ function drawControls(t, u) {
 
 /* ===== 主繪製 ===== */
 function render() {
-  const t = G.t, g3 = GFX.on, play = G.state === 'play' && G.room;
+  const t = G.t, g3 = GFX.on || PX.on, play = G.state === 'play' && G.room;
   const toTop = () => { GFX.render(); ctx = ctxT; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); };
   ctxB.imageSmoothingEnabled = true;
   ctx = g3 ? ctxB : ctxT; drawBackground();
   if (play) {
     const room = G.room, pal = BIOMES[room.biome].pal; let c = ctx;
-    setScreen();
-    const s = G.Z / room.cvRS; c.imageSmoothingEnabled = true;
-    c.drawImage(room.cv, sX(0, 0) - room.cvOx * G.Z, sY(0, 0) - room.cvOy * G.Z, room.cv.width * s, room.cv.height * s);
-    if (!room.cv3d) for (const d of room.doors) drawDoor(d, pal, t);
-    for (const tc of room.torches) drawTorch(tc, pal, t);
-    drawGround(t);
+    if (PX.on) PX.world(t);   // 像素風：整個世界由 pixel.js 畫在低解析度的底層
+    else {
+      setScreen();
+      const s = G.Z / room.cvRS; c.imageSmoothingEnabled = true;
+      c.drawImage(room.cv, sX(0, 0) - room.cvOx * G.Z, sY(0, 0) - room.cvOy * G.Z, room.cv.width * s, room.cv.height * s);
+      if (!room.cv3d) for (const d of room.doors) drawDoor(d, pal, t);
+      for (const tc of room.torches) drawTorch(tc, pal, t);
+      drawGround(t);
+    }
     if (g3) { toTop(); c = ctx; }
     drawEntities(t); drawEffects(t);
     setScreen();

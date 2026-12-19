@@ -19,6 +19,13 @@
 - **劇情**：開場、與達格達在大釜旁的十一段對話（依死亡次數、擊敗的首領、通關次數逐段解鎖）、七位神祇的初次相遇、三名首領的登場對話（初見／再戰／曾擊敗各有不同）、結局與第三次通關的真結局；戰鬥中另有不中斷遊戲的喊話
 - **立繪**：十三名角色的半身立繪（`js/portrait.js`），以泥金手抄本／彩繪玻璃的風格程序繪製，各有平常、微笑、嚴厲、張口等表情；對話、祝福選擇、商店、結算畫面與「人物誌」都會用到
 
+## 畫風
+
+主選單的「畫風」可以切換兩種畫法，預設是像素：
+
+- **像素**（`js/pixel.js`）：正上方俯視的像素地城。角色、武器、地磚、牆、門與旗幟取自 0x72 的「16x16 DungeonTileset II」（CC0）；圖裡沒有的東西——安溫獵犬、白鹿、褐牛、杜拉漢的黑馬、立石、歐甘咒石、克羅姆、水井——由程式逐格畫成同樣尺寸的像素圖。世界畫在低解析度的畫布上再放大（一個圖塊 16 像素），介面與文字維持清晰。地板上的苔蘚／餘燼／霜用雜訊生成，每個房間都不同。
+- **3D 模型**（`js/gfx3d.js`）：斜角等角視角，KayKit 與 Quaternius 的 CC0 模型即時算圖，詳見下一節。模型只在切到這個畫風時才下載。
+
 ## 建模方式
 
 角色是真正的 3D 模型，用 WebGL（three.js）即時算圖（`js/gfx3d.js`）：
@@ -34,6 +41,7 @@
 
 | 素材 | 作者 | 授權 |
 |---|---|---|
+| 像素圖（`assets/pixel/dungeon.png`）：16x16 DungeonTileset II v1.7 | [0x72](https://0x72.itch.io/dungeontileset-ii)（Robert Norenberg） | CC0 1.0 |
 | 角色模型與動作（Adventurers、Skeletons 兩包）、場景小物（Dungeon Remastered） | [Kay Lousberg／KayKit](https://www.kaylousberg.com) | CC0 1.0 |
 | 動物（狼、馬、牛、鹿）與奇幻角色（女巫、巫師、精靈、哥布林、殭屍、維京人）：Ultimate Animated Animals、Ultimate Animated Character Pack | [Quaternius](https://quaternius.com) | CC0 1.0 |
 | three.js（`js/lib/three.bundle.js`） | three.js authors | MIT |
@@ -67,6 +75,8 @@ js/data.js     神祇、祝福、神器、敵人等資料
 js/game.js     玩家、戰鬥、房間與流程
 js/enemies.js  敵人 AI 與首領腳本
 js/draw.js     場景、特效與 HUD
+js/pixel.js    像素風圖層：圖塊房間、角色精靈圖、程式繪製的像素動物
+js/pxtiles.js  像素圖的圖塊座標表
 js/gfx3d.js    3D 圖層：模型載入、骨架動畫、房間底圖與即時陰影
 js/model.js    備援用的 2.5D 程式繪製模型
 js/lib/        three.js（含 glTF 載入器）打包檔

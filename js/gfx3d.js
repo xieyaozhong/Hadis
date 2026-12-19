@@ -59,7 +59,7 @@ const GFX = { on: false, state: 'none', progress: 0, err: null, shadows: true };
   }
 
   /* ---------- 啟動與載入 ---------- */
-  function fail(msg) { GFX.on = false; GFX.state = 'failed'; GFX.err = msg; const c3 = document.getElementById('cv3'), cb = document.getElementById('cvb'); if (c3) c3.style.display = 'none'; if (cb) cb.style.display = 'none'; flush(); }
+  function fail(msg) { GFX.on = false; GFX.state = 'failed'; GFX.err = msg; const c3 = document.getElementById('cv3'); if (c3) c3.style.display = 'none'; flush(); }
   function flush() { const w = waiters; waiters = []; for (const f of w) f(); }
   GFX.wait = fn => { if (GFX.state === 'loading') waiters.push(fn); else fn(); };
   GFX.init = function () {
@@ -78,10 +78,15 @@ const GFX = { on: false, state: 'none', progress: 0, err: null, shadows: true };
     GFX.state = 'loading'; GFX.resize();
     const ld = new GLTFLoader(); let done = 0;
     Promise.all(FILES.map(n => new Promise((res, rej) => ld.load('assets/models/' + n + '.glb', g => { TPL[n] = g; GFX.progress = ++done / FILES.length; res(); }, undefined, rej))))
-      .then(() => { prep(); GFX.on = true; GFX.state = 'ready'; flush(); if (G.room) { buildRoomCanvas(G.room); GFX.enterRoom(G.room); } })
+      .then(() => { prep(); GFX.state = 'ready'; GFX.on = GFX.want !== false; flush(); if (GFX.on && G.room) { buildRoomCanvas(G.room); GFX.enterRoom(G.room); } })
       .catch(e => { console.warn('3D 模型載入失敗', e); fail('模型載入失敗'); });
   };
-  GFX.resize = function () { if (!renderer) return; renderer.setPixelRatio(G.dprB || G.dpr || 1); renderer.setSize(G.vw || 300, G.vh || 300, false); };
+  /* 切換畫風時開關 3D 圖層；模型只在第一次用到 3D 時才下載 */
+  GFX.setActive = function (on) {
+    if (on && GFX.state === 'none') GFX.init();
+    GFX.want = on; GFX.on = on && GFX.state === 'ready'; if (cv3) cv3.style.display = on && GFX.state !== 'failed' ? 'block' : 'none'; if (!GFX.on && renderer) { renderer.clear(); GFX.shown = false; }
+  };
+  GFX.resize = function () { if (!renderer) return; renderer.setPixelRatio(G.dpr || 1); renderer.setSize(G.vw || 300, G.vh || 300, false); };
 
   function prep() {
     for (const c of TPL.anims.animations) CLIPS[c.name] = c;
