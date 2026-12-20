@@ -362,6 +362,8 @@ function killEnemy(e) {
   burst(e.x, e.y, e.boss ? 70 : 16, col, { s1: e.boss ? 480 : 240, l1: e.boss ? 1.4 : 0.7, g: e.boss ? 200 : 300 });
   burst(e.x, e.y, 6, '#1a1a22', { glow: false, z1: 8 }); ringFx(e.x, e.y, e.r * 3, col, 0.3);
   Sfx.play('kill');
+  if (e.mini) { G.slowT = Math.max(G.slowT, 0.8); shake(14); buzz([30, 40, 90]); notice(e.mini.name + ' 倒下了', '#ffd76a'); burst(e.x, e.y, 36, e.mini.color, { s1: 420, l1: 1 }); if (G.mini === e) G.mini = null; }
+  if (e.def.deathLava && !e.fled) G.zones.push({ from: 'e', kind: 'lava', x: e.x, y: e.y, r: e.def.deathLava, dur: 4.5, t: 0, tick: 0.5, acc: 0 });   // 餘燼屍倒下的地方留一灘熔岩
   if (!e.boss && !e.fled) { hitstop(e.elite ? 0.11 : 0.07); shake(e.elite ? 9 : 6); buzz(e.elite ? 26 : 16); if (e.hitT > 0) sparks(e.x, e.y, e.hitAng, 12, col, 720); }   // 擊殺的那一下再頓一次
   const gold = e.fled ? 0 : Math.round((e.def.gold || 2) * (e.elite ? 3 : 1) * (1 + bv('ma_wealth') / 100)); run.gold += gold;
   if (e.elite || e.boss) { const d = e.boss ? 0 : 3; if (d) { run.dark += d; notice('+' + d + ' 歐甘石', '#c08bff'); } }
@@ -519,14 +521,18 @@ function buildRoom(type, reward, elite) {
   const room = { type, reward, elite: !!elite, biome: run.biome, pillars: [], solids: [], lava: [], doors: [], objs: [], torches: [], cleared: false, waves: [], waveIdx: 0, waveDelay: 1.0, pickup: null, cv: null };
   if (type === 'boss') room.W = room.H = 1260; else if (type === 'rest') room.W = room.H = 760; else { room.W = randi(10, 13) * 90; room.H = randi(10, 13) * 90; }
   const W = room.W, H = room.H, cx = W / 2, cy = H / 2, add = (x, y, r = 34) => room.pillars.push({ x, y, r });
+  const scs = SCENES[run.biome]; let si = 0;                    // 這個房間的場景：戰鬥房在該區幾種場景間輪換（不連續重複），首領房看是誰
+  if (type === 'boss') si = BOSS_SCENE[bossDef().id] || 0; else if (type === 'combat') { si = randi(0, scs.length - 1); if (si === run.lastScene) si = (si + 1) % scs.length; run.lastScene = si; }
+  room.scene = scs[si]; room.pal = Object.assign({}, BIOMES[run.biome].pal, room.scene.pal);
   if (type === 'combat') {
-    const lay = pick(['none', 'four', 'two', 'diag', 'ring', 'four']);
+    const lay = pick(room.scene.lay || ['none', 'four', 'two', 'diag', 'ring', 'four']);
     if (lay === 'four') { add(cx - W * 0.25, cy - H * 0.25); add(cx + W * 0.25, cy - H * 0.25); add(cx - W * 0.25, cy + H * 0.25); add(cx + W * 0.25, cy + H * 0.25); }
     else if (lay === 'two') { add(cx - W * 0.22, cy + H * 0.02); add(cx + W * 0.22, cy - H * 0.02); }
     else if (lay === 'diag') { add(cx - W * 0.2, cy - H * 0.2); add(cx + W * 0.2, cy + H * 0.2); add(cx + W * 0.26, cy - H * 0.26, 28); }
     else if (lay === 'ring') { for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + 0.4; add(cx + Math.cos(a) * W * 0.3, cy + Math.sin(a) * H * 0.3, 28); } }
-    if (run.biome === 1) {
-      for (let i = 0, n = randi(2, 4), g = 0; i < n && g < 60; g++) {
+    const lv = room.scene.lava;
+    if (lv && lv[1] > 0) {
+      for (let i = 0, n = randi(lv[0], lv[1]), g = 0; i < n && g < 60; g++) {
         const x = rand(150, W - 150), y = rand(150, H - 150), r = rand(58, 92);
         if (Math.hypot(x - cx, y - cy) < r + 120 || Math.hypot(x - (W - 120), y - (H - 120)) < r + 200) continue;
         if (x < r + 130 || y < r + 130) continue;
@@ -565,13 +571,16 @@ function makeWaves(elite) {
     }
     waves.push(list);
   }
-  if (elite) waves[waves.length - 1].unshift({ kind: pick(pool.filter(k => k !== 'hound' && k !== 'ogham')), elite: true });
+  if (elite) {                                               // 菁英房：最後一波由一名小首領帶隊，同一輪不重複
+    const used = run.minis || (run.minis = []), avail = MINIS[b].filter(m => !used.includes(m.id)), M = pick(avail.length ? avail : MINIS[b]); used.push(M.id);
+    waves[waves.length - 1].unshift({ kind: M.kind, elite: true, mini: M });
+  }
   return waves;
 }
 function spawnWave(list) {
   for (const it of list) {
     if (it.kind === 'boss') { Story.bossIntro(() => spawnBoss()); continue; }
-    const s = randSpot(); spawnEnemy(it.kind, s.x, s.y, { elite: it.elite });
+    const s = randSpot(); spawnEnemy(it.kind, s.x, s.y, { elite: it.elite, mini: it.mini });
   }
   Sfx.play('spawn');
 }

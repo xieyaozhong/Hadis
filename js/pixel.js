@@ -75,6 +75,8 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
       hound: { L: 13, H: 5, leg: 6, neck: 3, hw: 5, hh: 4, col: '#f1eee6', dark: '#c4beb0', light: '#ffffff', ear: '#d42a24', eye: '#d01810', snout: '#3a2a2a', tailLen: 3 },
       stag: { L: 15, H: 6, leg: 9, neck: 6, hw: 5, hh: 4, up: 7, col: '#efeadf', dark: '#c2baa6', light: '#ffffff', eye: '#20242a', snout: '#6a5a4a', horn: 'antler', hornC: '#d8c89a', tailLen: 2 },
       bull: { L: 18, H: 9, leg: 6, neck: 2, hw: 6, hh: 6, up: 3, col: '#6a4428', dark: '#472b18', light: '#8a5e3a', eye: '#ff3a1a', snout: '#c9a58a', horn: 'bull', hornC: '#ece2bc', tailLen: 6, tail: '#3a2414' },
+      kelpie: { L: 17, H: 7, leg: 9, neck: 6, hw: 6, hh: 5, col: '#2f5a5e', dark: '#1c383c', light: '#4f8a8a', eye: '#bff7ff', snout: '#1c383c', mane: '#7fe0c8', tail: '#7fe0c8', tailLen: 8, hoof: '#16282c' },   // 凱爾派：深青色的水馬，鬃毛像水草
+      catsith: { L: 11, H: 4, leg: 4, neck: 2, hw: 5, hh: 4, col: '#1c1a24', dark: '#0e0c14', light: '#34303f', eye: '#b8ff5a', snout: '#e8e8f0', ear: '#1c1a24', tailLen: 6, tail: '#1c1a24' },   // 貓妖：黑貓，胸口一點白
       steed: { L: 17, H: 7, leg: 9, neck: 6, hw: 6, hh: 5, col: '#2a2138', dark: '#171020', light: '#40325a', eye: '#b8ff7a', snout: '#171020', mane: '#7dff9a', tail: '#7dff9a', tailLen: 8, hoof: '#7dff9a' }
     };
     for (const k in defs) { Q[k] = quad(defs[k]); QW[k] = Q[k].map(mask); }
@@ -102,6 +104,11 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
       elf: { H: 25, bw: 7, hw: 7, leg: 7, hair: 'long', hairLen: 4, c: { skin: '#f4e0c8', skin2: '#d8bfa0', hair: '#e8ecf4', top: '#3f9a8a', top2: '#2c7468', bot: '#e8e4d0', shoe: '#6a5a3a', cloak: '#2c6a5a', trim: '#e8d080', arm: '#3f9a8a', eye: '#2a5a4a' },
         ex(g) { g.R(g.C.skin, g.hx, g.ht + 2, 1, 2); g.R(g.C.skin, g.hx - 1, g.ht + 1, 1, 1); g.R(GOLD, g.hx, g.ht, g.hw, 1); g.R('#8fe0a8', g.bl + 2, g.bt + 1, 2, 2); } },
       // 拉布列康：小個子、綠外套、高帽上有金扣、橘紅鬍子
+      redcap: { H: 16, bw: 8, hw: 7, hh: 6, leg: 4, hair: 'point', c: { skin: '#9aa870', skin2: '#6e7c4a', hair: '#b81c1c', top: '#5a4630', top2: '#3e3020', bot: '#3a3024', shoe: '#2a2a2a', arm: '#9aa870', eye: '#ffe066' } },   // 紅帽妖：綠皮矮妖，帽子是用血染紅的
+      ember: { H: 22, bw: 10, hw: 7, hh: 6, leg: 5, belt: 0, c: { skin: '#3a1c14', skin2: '#241008', top: '#4a2014', top2: '#2a100a', bot: '#2a100a', arm: '#3a1c14', eye: '#ffb03a' },
+        ex(g) { g.R('#ff7a1a', g.bl + 2, g.bt + 2, 1, 3); g.R('#ffd040', g.bl + g.bw - 3, g.bt + 4, 1, 3); g.R('#ff7a1a', g.bl + 4, g.bt + g.bodyH - 4, 2, 1); g.R('#ff7a1a', g.hx + 1, g.ht + g.hh - 2, 2, 1); } },   // 餘燼屍：燒焦的屍身，裂縫裡透著火光
+      selkie: { H: 23, bw: 8, robe: true, hair: 'long', hairLen: 8, c: { skin: '#cfe0e0', skin2: '#a4bcc0', hair: '#3a4a5a', top: '#5a6e7c', top2: '#3e505c', arm: '#cfe0e0', eye: '#20303a' } },   // 海豹女：披著灰色海豹皮
+      shaman: { H: 25, bw: 10, robe: true, hair: 'hood', c: { skin: '#a8c4b0', skin2: '#84a08c', hair: '#3a2a4a', top: '#4a3a6a', top2: '#32264a', trim: '#8fe6d6', arm: '#4a3a6a', eye: '#8fe6d6' } },   // 佛摩爾薩滿：紫袍兜帽
       lepre: { H: 15, bw: 7, hw: 7, hh: 6, leg: 3, hair: 'tophat', up: 9, armLen: 3, c: { skin: '#f0c8a0', skin2: '#d0a070', hair: '#2f8a3a', top: '#2f8a3a', top2: '#1f6a2a', bot: '#e8e0c8', shoe: '#2a2a2a', trim: GOLD, beard: '#e8782a', arm: '#2f8a3a', eye: INK } },
       // 佛摩爾掠襲者：角盔、皮甲、圓盾
       raider: { H: 25, bw: 10, leg: 6, hair: 'helm', up: 6, c: { skin: '#8fc4b0', skin2: '#6a9a88', hair: '#8a8f98', top: '#5a4a3a', top2: '#3f3226', bot: '#3a4a5a', shoe: '#2a2a30', trim: '#c9a24a', beard: '#2f5a4a', eye: '#ffe07a' },
@@ -126,6 +133,31 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
     };
     for (const k in people) { Q[k] = human(people[k]); QW[k] = Q[k].map(mask); QW[k].meta = Q[k].meta; }
   }
+  /* 場景擺設：畫在地板上的小東西（不擋路）。r＝0～1 的亂數，用來變化大小與顏色 */
+  const DECO = {
+    shroom(x, X, Y, r) { x.fillStyle = '#e8e0d0'; x.fillRect(X + 1, Y + 1, 1, 2); x.fillStyle = r < 0.5 ? '#c9a8ff' : r < 0.8 ? '#f0a8e0' : '#9ff5d0'; x.fillRect(X, Y, 3, 1); x.fillRect(X + 1, Y - 1, 1, 1); },
+    grass(x, X, Y, r) { x.fillStyle = r < 0.5 ? '#5aa86a' : '#7ac88a'; x.fillRect(X, Y, 1, 3); x.fillRect(X + 2, Y + 1, 1, 2); x.fillRect(X + 4, Y, 1, 3); },
+    reed(x, X, Y) { x.fillStyle = '#6a8a4a'; x.fillRect(X, Y - 2, 1, 5); x.fillRect(X + 2, Y, 1, 3); x.fillStyle = '#4a3a22'; x.fillRect(X, Y - 3, 1, 2); },
+    puddle(x, X, Y, r) { const w = 8 + (r * 10 | 0), h = 3 + (r * 3 | 0); x.fillStyle = 'rgba(8,26,44,0.8)'; for (let j = 0; j < h; j++) { const hw = Math.round(w / 2 * Math.sin((j + 0.5) / h * Math.PI)); x.fillRect(X - hw, Y + j, hw * 2, 1); } x.fillStyle = 'rgba(190,235,255,0.55)'; x.fillRect(X - (w >> 2), Y + 1, w >> 1, 1); },
+    bone(x, X, Y) { x.fillStyle = '#e8e2d0'; x.fillRect(X, Y, 5, 1); x.fillRect(X - 1, Y - 1, 1, 1); x.fillRect(X - 1, Y + 1, 1, 1); x.fillRect(X + 5, Y - 1, 1, 1); x.fillRect(X + 5, Y + 1, 1, 1); },
+    skull(x, X, Y) { x.fillStyle = '#e8e2d0'; x.fillRect(X, Y, 5, 4); x.fillRect(X + 1, Y + 4, 3, 1); x.fillStyle = '#1b1420'; x.fillRect(X + 1, Y + 1, 1, 2); x.fillRect(X + 3, Y + 1, 1, 2); },
+    coin(x, X, Y, r) { x.fillStyle = '#f2c14a'; for (let i = 0; i < 4; i++) x.fillRect(X + ((i * 5 + r * 7) % 7 | 0), Y + (i * 3) % 4, 2, 1); x.fillStyle = '#fff3c0'; x.fillRect(X + 1, Y, 1, 1); },
+    crack(x, X, Y, r) { x.fillStyle = '#ff8a2a'; let cx = X, cy = Y; for (let i = 0; i < 10; i++) { x.fillRect(cx, cy, 1, 1); cx += 1; cy += ((r * 97 + i * 13) % 3 | 0) - 1; } x.fillStyle = '#ffd040'; x.fillRect(X + 4, Y, 1, 1); },
+    shell(x, X, Y, r) { x.fillStyle = r < 0.5 ? '#f0d8c8' : '#e8b8c8'; x.fillRect(X, Y + 1, 4, 2); x.fillRect(X + 1, Y, 2, 1); x.fillStyle = '#a88a7a'; x.fillRect(X + 1, Y + 1, 1, 2); x.fillRect(X + 3, Y + 1, 1, 1); },
+    star(x, X, Y) { x.fillStyle = '#ff9a4a'; x.fillRect(X + 1, Y, 1, 3); x.fillRect(X, Y + 1, 3, 1); x.fillRect(X - 1, Y + 2, 1, 1); x.fillRect(X + 3, Y + 2, 1, 1); },
+    stars(x, X, Y, r) { const pts = [[0, 0], [7 + (r * 6 | 0), -4], [13, 5 - (r * 6 | 0)], [20 + (r * 4 | 0), 1]]; x.strokeStyle = 'rgba(200,180,255,0.3)'; x.lineWidth = 1; x.beginPath(); pts.forEach((p, i) => i ? x.lineTo(X + p[0] + 0.5, Y + p[1] + 0.5) : x.moveTo(X + 0.5, Y + 0.5)); x.stroke(); for (const p of pts) { x.fillStyle = 'rgba(210,190,255,0.6)'; x.fillRect(X + p[0] - 1, Y + p[1], 3, 1); x.fillRect(X + p[0], Y + p[1] - 1, 1, 3); x.fillStyle = '#ffffff'; x.fillRect(X + p[0], Y + p[1], 1, 1); } },
+    rune(x, X, Y, r) { x.fillStyle = 'rgba(216,192,255,0.6)'; x.fillRect(X, Y, 1, 8); for (let i = 0; i < 4; i++) x.fillRect(X - 2 + ((r * 10 + i) % 2 | 0) * 2, Y + 1 + i * 2, 3, 1); }
+  };
+  /* 場景裡擋路的大件：巨菇、枯樹、珊瑚、水晶、石筍（不指定時用立石） */
+  function prop(kind, w, h, pal, seed) {
+    if (!kind || kind === 'stone') return null;
+    const c = mk(w + 12, h + 6), x = c.getContext('2d'), R = (col, X, Y, W, H) => { x.fillStyle = col; x.fillRect(Math.round(X), Math.round(Y), Math.max(1, Math.round(W)), Math.max(1, Math.round(H))); }, cx = c.width >> 1, by = c.height - 2, rn = i => { const v = Math.sin(seed * 12.9 + i * 78.2) * 43758.5; return v - Math.floor(v); };
+    if (kind === 'shroom') { const sw = Math.max(4, w * 0.3 | 0), ch = Math.max(6, h * 0.42 | 0), cw = w + 8; R('#e8e0d0', cx - sw / 2, by - h + ch - 2, sw, h - ch + 2); R('#c8bea8', cx + sw / 2 - 2, by - h + ch, 2, h - ch); for (let j = 0; j < ch; j++) { const hw = cw / 2 * Math.sin((j + 1) / ch * Math.PI * 0.5); R(j < ch * 0.4 ? '#b48cff' : '#8a6ae0', cx - hw, by - h + j, hw * 2, 1); } for (let i = 0; i < 5; i++) R('#f4e8ff', cx - cw * 0.3 + rn(i) * cw * 0.6, by - h + 3 + rn(i + 9) * (ch - 6), 2, 2); R('#5a3ab0', cx - cw / 2 + 1, by - h + ch - 1, cw - 2, 1); }
+    else if (kind === 'tree') { const tw = Math.max(4, w * 0.36 | 0); for (let j = 0; j < h; j++) { const t = j / h, ww = tw * (0.6 + 0.5 * t) + (t > 0.85 ? (t - 0.85) * 30 : 0), lean = Math.sin(seed + j * 0.2) * 1.5; R('#4a3a2a', cx - ww / 2 + lean, by - h + j, ww, 1); R('#6a543c', cx - ww / 2 + lean, by - h + j, ww * 0.3, 1); } for (let i = 0; i < 4; i++) { const y0 = by - h + 3 + i * (h * 0.14), sd = i % 2 ? 1 : -1, L = w * 0.4 + rn(i) * w * 0.3; for (let k = 0; k < L; k++) R('#4a3a2a', cx + sd * k, y0 - k * 0.6, 1, 2); R('#3a2c20', cx + sd * L, y0 - L * 0.6 - 3, 1, 3); } }
+    else if (kind === 'coral') { for (let i = -2; i <= 2; i++) { const bh = h * (0.5 + rn(i + 3) * 0.5), bx = cx + i * (w * 0.2), col = i % 2 ? '#e86a7a' : '#f09aa0'; for (let j = 0; j < bh; j++) R(col, bx + Math.sin(seed + i + j * 0.25) * 1.6 - 1, by - j, j > bh * 0.8 ? 2 : 3, 1); R('#ffd0d0', bx - 1, by - bh, 2, 2); } R('#b84a5a', cx - w * 0.45, by - 2, w * 0.9, 3); }
+    else { const cr = kind === 'crystal', col = cr ? '#b48cff' : pal.stone, hi = cr ? '#f0e0ff' : shade(pal.stone, 0.25), lo = cr ? '#6a4ad0' : shade(pal.stone, -0.35); for (let i = -1; i <= 1; i++) { const sh = h * (i ? 0.55 + rn(i + 2) * 0.2 : 1), sw = w * (i ? 0.3 : 0.46), bx = cx + i * w * 0.3; for (let j = 0; j < sh; j++) { const hw = Math.max(0.5, sw / 2 * (j / sh)); R(col, bx - hw, by - sh + j, hw * 2, 1); R(hi, bx - hw, by - sh + j, hw * 0.5, 1); R(lo, bx + hw * 0.6, by - sh + j, hw * 0.4, 1); } } }
+    return outline(c);
+  }
   /* 立石：上窄下寬的巨石，左亮右暗，頂上長苔，中間刻一圈螺旋 */
   function stone(w, h, pal, biome, seed) {
     const c = mk(w + 2, h + 2), x = c.getContext('2d'), col = pal.stone, hi = shade(col, 0.22), lo = shade(col, -0.35);
@@ -141,7 +173,8 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
     player: { q: 'cael' }, sluagh: { b: 'skelet', w: 'weapon_rusty_sword' }, hunter: { q: 'hunter', w: 'weapon_bow', aim: true }, bogman: { q: 'bogman' }, fomor: { q: 'fomor', w: 'weapon_mace' },
     banshee: { q: 'banshee', alpha: 0.82, float: 4 }, darkman: { q: 'darkman', w: 'weapon_knife' }, elf: { q: 'elf', w: 'weapon_bow', aim: true }, lepre: { q: 'lepre', coin: true }, raider: { q: 'raider', w: 'weapon_axe' },
     druid: { q: 'druid', w: 'weapon_green_magic_staff' }, balor: { q: 'balor', s: 2, w: 'weapon_big_hammer' }, dullahan: { q: 'dullahan', s: 2, w: 'weapon_knight_sword' }, puca: { q: 'puca' },
-    hound: { q: 'hound' }, stag: { q: 'stag' }, bull: { q: 'bull' }
+    hound: { q: 'hound' }, stag: { q: 'stag' }, bull: { q: 'bull' },
+    redcap: { q: 'redcap', w: 'weapon_spear' }, catsith: { q: 'catsith' }, kelpie: { q: 'kelpie' }, ember: { q: 'ember' }, selkie: { q: 'selkie' }, shaman: { q: 'shaman', w: 'weapon_red_magic_staff' }, wisp: { q: 'catsith' }
   };
   const fr = (name, i) => T[name + '_f' + i] || T[name + '_f0'] || T[name];
   function rectOf(cfg, moving, t, hurt) {
@@ -156,17 +189,22 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
   }
   function weapon(c, name, x, y, rot, s, push) { const r = T[name]; if (!r) return; c.save(); c.translate(x, y); c.rotate(rot); c.drawImage(img, r[0], r[1], r[2], r[3], -Math.round(r[2] * s / 2), -(r[3] - 4) * s - (push || 0), r[2] * s, r[3] * s); c.restore(); }
   const shadow = (c, x, y, rx) => { c.fillStyle = 'rgba(0,0,0,0.32)'; c.beginPath(); c.ellipse(x, y, rx, Math.max(1.5, rx * 0.42), 0, 0, TAU); c.fill(); };
-  const sizeOf = e => { const cfg = S[e.kind], s = cfg && cfg.s || 1; if (PB.kinds[e.kind]) return PB.top(e) - (e.mounted ? 34 : 0); if (e.kind === 'crom') return 46; if (e.kind === 'ogham') return 30; if (cfg && cfg.q) return (Q[cfg.q][0].height - 4) * s; const r = cfg ? rectOf(cfg, false, 0, false) : [0, 0, 16, 16]; return r[3] * s; };
-  PX.top = e => (sizeOf(e) + (e.mounted ? 34 : 0) + (S[e.kind] && S[e.kind].float || 0)) / K * (e.elite ? 1.25 : 1) + 4;
+  const sizeOf = e => { const cfg = S[e.kind], s = cfg && cfg.s || 1; if (PB.kinds[e.kind]) return PB.top(e) - (e.mounted ? 34 : 0); if (e.kind === 'crom') return 46; if (e.kind === 'ogham') return 30; if (e.kind === 'wisp') return 16; if (cfg && cfg.q) return (Q[cfg.q][0].height - 4) * s; const r = cfg ? rectOf(cfg, false, 0, false) : [0, 0, 16, 16]; return r[3] * s; };
+  PX.top = e => (sizeOf(e) + (e.mounted ? 34 : 0) + (S[e.kind] && S[e.kind].float || 0)) / K * (e.mini ? 2 : e.elite ? 1.25 : 1) + 4;
 
   /* 畫一個敵人（或死亡殘影）；回傳畫的內容供死亡時重播 */
   function drawEnemy(c, e, t, ghost) {
     const cfg = S[e.kind] || S.sluagh, a = scrAng(e.facing), flip = Math.cos(a) < 0, sp = e.state === 'spawn', wu = e.anim === 'windup', stk = e.anim === 'strike';
-    const ho = ghost ? [0, 0] : hitOff(e); let [x, y] = P2(e.x + ho[0], e.y + ho[1]); const s = (cfg.s || 1) * (e.elite && !cfg.s ? 1 : 1), k = sp ? clamp(1 - e.st / (e.boss ? 1.5 : 0.75), 0.05, 1) : 1, fl = e.flash > 0 || ghost;
+    const ho = ghost ? [0, 0] : hitOff(e); let [x, y] = P2(e.x + ho[0], e.y + ho[1]); const s = (cfg.s || 1) * (e.mini ? 2 : 1), k = sp ? clamp(1 - e.st / (e.boss ? 1.5 : 0.75), 0.05, 1) : 1, fl = e.flash > 0 || ghost;
     const al = (ghost ? ghost.a : e.alpha) * (cfg.alpha || 1) * (sp ? Math.min(1, k * 2) : 1); if (wu) x += Math.round(Math.sin(t * 46));
-    const lift = cfg.float ? cfg.float + Math.round(Math.sin(t * 2.4 + e.t) * 1.5) : 0, sq = ghost ? ghost.sq : 1;
+    const lift = (cfg.float ? cfg.float + Math.round(Math.sin(t * 2.4 + e.t) * 1.5) : 0) + (ghost ? 0 : Math.round(jumpK(e) * 14)), sq = ghost ? ghost.sq : 1;
     if (!sp && !ghost) shadow(c, x, y, Math.max(4, e.r * K * (PB.kinds[e.kind] ? 1.25 : 0.9)));
     if (PB.kinds[e.kind]) { PB.draw(c, e, t, x, y, flip, fl, al, k, ghost); return; }   // 首領：原尺寸逐格繪製（pxboss.js）
+    if (e.kind === 'wisp') {                               // 鬼火：一團飄著的冷光，膨脹要炸時轉紅
+      const by = y - 9 - Math.round(Math.sin(t * 3 + (e.t || 0)) * 2), r = 3 + (wu ? 1 + (Math.floor(t * 14) & 1) : 0), col = fl ? '#ffffff' : wu ? '#ff8a6a' : '#9ff5ff'; c.globalAlpha = al;
+      c.fillStyle = OUT; c.fillRect(x - r - 1, by - r + 1, r * 2 + 3, r * 2 - 1); c.fillRect(x - r + 1, by - r - 1, r * 2 - 1, r * 2 + 3); c.fillStyle = col; c.fillRect(x - r, by - r + 1, r * 2 + 1, r * 2 - 1); c.fillRect(x - r + 1, by - r, r * 2 - 1, r * 2 + 1);
+      c.fillStyle = '#ffffff'; c.fillRect(x - 1, by - 1, 3, 3); c.fillStyle = col; c.fillRect(x - 1 + (Math.floor(t * 9) % 3), by - r - 3, 1, 2); c.fillStyle = OUT; c.fillRect(x - 2, by, 1, 1); c.fillRect(x + 2, by, 1, 1); c.globalAlpha = 1; return;
+    }
     if (e.kind === 'ogham') { c.globalAlpha = al; const by = y - 2 - Math.round(Math.sin(t * 2 + e.t) * 1.2); c.fillStyle = OUT; c.fillRect(x - 6, by - 25, 12, 26); c.fillStyle = fl ? '#fff' : '#76828a'; c.fillRect(x - 5, by - 24, 10, 24); c.fillStyle = fl ? '#fff' : '#9aa6ae'; c.fillRect(x - 5, by - 24, 3, 24); c.fillStyle = wu ? '#ff5a4a' : '#7df0c0'; for (let i = 0; i < 5; i++) c.fillRect(x - (i % 2 ? 3 : 1), by - 21 + i * 4, i % 3 === 1 ? 5 : 3, 1); c.fillRect(x - 1, by - 31 - (wu ? 1 : 0), 3, 3); c.globalAlpha = 1; return; }
     const isQ = !!cfg.q, fi = (e.moving || stk ? 2 : 0) + Math.floor((t + (e.t || 0)) * (stk ? 14 : e.moving ? 9 : 2.5)) % 2, src = isQ ? (fl ? QW : Q)[cfg.q][fi] : fl ? white : img;
     const r = isQ ? [0, 0, src.width, src.height] : rectOf(cfg, e.moving || stk, t + e.t, e.anim === 'hurt'), meta = isQ && Q[cfg.q].meta || { leg: 5, hand: [5, 5] }, dir = flip ? -1 : 1, wrot = cfg.aim ? a + Math.PI / 2 - dir * 0.2 : dir * (wu ? -1.3 : stk ? 1.7 : 0.5);
@@ -201,33 +239,45 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
 
   /* ---------- 房間底圖 ---------- */
   PX.buildRoom = function (room) {
+    const sc = room.scene || {}, rpal = roomPal(room);
     const W = room.W, H = room.H, tw = Math.ceil(W / 45), th = Math.ceil(H / 45), mx = 16, my = 48, pw = Math.round(W * K), ph = Math.round(H * K), c = mk(pw + mx * 2, ph + my + 30), x = c.getContext('2d'), b = room.biome;
     const tile = (n, X, Y) => { const r = T[n]; if (r) x.drawImage(img, r[0], r[1], r[2], r[3], X, Y, r[2], r[3]); };
     x.save(); x.beginPath(); x.rect(mx, my, pw, ph); x.clip();
-    for (let j = 0; j < th; j++) for (let i = 0; i < tw; i++) tile(Math.random() < 0.86 ? 'floor_1' : 'floor_' + (2 + Math.floor(Math.random() * 7)), mx + i * 16, my + j * 16);
+    for (let j = 0; j < th; j++) for (let i = 0; i < tw; i++) tile(Math.random() < (sc.plain || 0.86) ? 'floor_1' : 'floor_' + (2 + Math.floor(Math.random() * 7)), mx + i * 16, my + j * 16);
     x.restore();
     // 地表變化：用雜訊在地板上長出一片片苔蘚／餘燼／霜，每個房間都不一樣，也打破圖塊的重複感
     const gs = 13, gw = Math.ceil(pw / gs) + 2, grid = []; for (let i = 0; i < gw * (Math.ceil(ph / gs) + 2); i++) grid.push(Math.random());
     const sm = q => q * q * (3 - 2 * q), nz = (X, Y) => { const fx = X / gs, fy = Y / gs, i = fx | 0, j = fy | 0, u = sm(fx - i), v = sm(fy - j), o = j * gw + i; return lerp(lerp(grid[o], grid[o + 1], u), lerp(grid[o + gw], grid[o + gw + 1], u), v); };
-    const acc = [BIOMES[b].pal.moss, '#ff8a3a', '#eaf6ff'][b];
+    const acc = sc.acc || [rpal.moss, '#ff8a3a', '#eaf6ff'][b];
     for (let Y = 0; Y < ph; Y += 2) for (let X = 0; X < pw; X += 2) { const n = nz(X, Y); if (n > 0.66) { x.fillStyle = rgba(acc, Math.min(0.45, (n - 0.66) * 2)); x.fillRect(mx + X, my + Y, 2, 2); } else if (n < 0.3) { x.fillStyle = 'rgba(0,0,0,' + ((0.3 - n) * 0.9).toFixed(2) + ')'; x.fillRect(mx + X, my + Y, 2, 2); } }
     const doorsTop = room.doors.filter(d => d.wall === 'y').map(d => Math.round(d.p * K)), tor = room.torches.filter(q => q.wall === 'y').map(q => Math.round(q.p * K)), ban = ['wall_banner_green', 'wall_banner_red', 'wall_banner_blue'][b];
     for (let i = -1; i <= tw; i++) { const X = mx + i * 16; tile('wall_top_mid', X, 0); tile('wall_mid', X, 16); tile('wall_mid', X, 32); const cx = i * 16 + 8, free = !doorsTop.some(p => Math.abs(p - cx) < 36) && !tor.some(p => Math.abs(p - cx) < 12); if (free && i >= 0 && i < tw) { const q = Math.random(); if (q < 0.16) tile(ban, X, 24); else if (q < 0.22) tile('wall_hole_' + (1 + (i & 1)), X, 32); else if (q < 0.27) tile('wall_goo', X, 32); } }
+    if (sc.wall && sc.wall !== 'cracks') for (let X = mx + 1; X < mx + pw - 2; X += 3) { if (Math.random() > 0.42) continue; const L = 2 + (Math.random() * 7 | 0);   // 牆腳垂下來的藤蔓、樹根或冰柱
+      if (sc.wall === 'icicles') { x.fillStyle = '#dff4ff'; x.fillRect(X, my - 1, 2, L >> 1); x.fillRect(X, my - 1 + (L >> 1), 1, (L >> 1) + 1); }
+      else { x.fillStyle = sc.wall === 'vines' ? '#4a9a5a' : '#5a4630'; x.fillRect(X, my - 2, 1, L + 2); if (L > 4) { x.fillStyle = sc.wall === 'vines' ? '#8ad89a' : '#7a6248'; x.fillRect(X + 1, my + L - 4, 1, 2); } } }
     x.fillStyle = '#1c1520'; x.fillRect(mx - 7, 6, 7, ph + my); x.fillRect(mx + pw, 6, 7, ph + my); x.fillRect(mx - 7, my + ph, pw + 14, 7);
     x.fillStyle = '#4a4458'; x.fillRect(mx - 2, my, 2, ph); x.fillRect(mx + pw, my, 2, ph); x.fillRect(mx - 2, my + ph, pw + 4, 2);
     const g = x.createLinearGradient(0, my + ph + 7, 0, my + ph + 30); g.addColorStop(0, 'rgba(20,14,26,0.9)'); g.addColorStop(1, 'rgba(20,14,26,0)'); x.fillStyle = g; x.fillRect(mx - 7, my + ph + 7, pw + 14, 23);
     for (const l of room.lava) { x.fillStyle = '#1a0805'; x.beginPath(); x.arc(mx + l.x * K, my + l.y * K, (l.r + 8) * K, 0, TAU); x.fill(); }
-    x.globalCompositeOperation = 'source-atop'; x.fillStyle = ['rgba(60,150,110,0.26)', 'rgba(200,90,40,0.3)', 'rgba(70,140,235,0.36)'][b]; x.fillRect(0, 0, c.width, c.height);   // 各區的色調
+    x.globalCompositeOperation = 'source-atop'; x.fillStyle = sc.tint || ['rgba(60,150,110,0.26)', 'rgba(200,90,40,0.3)', 'rgba(70,140,235,0.36)'][b]; x.fillRect(0, 0, c.width, c.height);   // 各區、各場景的色調
+    x.globalCompositeOperation = 'source-over';
+    if (sc.deco) {                                         // 場景擺設：避開柱子與熔岩，數量跟著房間大小走
+      const free = (X, Y) => !room.pillars.some(p => Math.hypot(X - p.x * K, Y - p.y * K) < p.r * K + 6) && !room.lava.some(l => Math.hypot(X - l.x * K, Y - l.y * K) < l.r * K + 5);
+      for (let i = 0, n = Math.round(pw * ph / 620); i < n; i++) { const X = 6 + Math.random() * (pw - 30), Y = 8 + Math.random() * (ph - 18); if (free(X, Y)) DECO[sc.deco[i % sc.deco.length]](x, mx + (X | 0), my + (Y | 0), Math.random()); }
+      if (sc.ring) { const R0 = Math.min(pw, ph) * 0.2; for (let i = 0; i < 22; i++) { const a = i / 22 * TAU, X = pw / 2 + Math.cos(a) * R0, Y = ph / 2 + Math.sin(a) * R0 * 0.9; if (free(X, Y)) DECO.shroom(x, mx + (X | 0), my + (Y | 0), i % 3 / 3); } }   // 房間中央的妖精環
+      if (sc.wall === 'cracks') for (let i = 0; i < tw; i++) if (Math.random() < 0.4) { x.fillStyle = '#ff8a2a'; x.fillRect(mx + i * 16 + (Math.random() * 14 | 0), 18 + (Math.random() * 18 | 0), 1, 3 + (Math.random() * 6 | 0)); }
+    }
+    x.globalCompositeOperation = 'source-atop';
     const v = x.createRadialGradient(mx + pw / 2, my + ph / 2, Math.min(pw, ph) * 0.3, mx + pw / 2, my + ph / 2, Math.max(pw, ph) * 0.8); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.5)'); x.fillStyle = v; x.fillRect(0, 0, c.width, c.height);
     x.globalCompositeOperation = 'source-over';
     room.cv = c; room.cvRS = K; room.cvOx = mx / K; room.cvOy = my / K; room.cv3d = false; room.pxMx = mx; room.pxMy = my;
-    const pal = BIOMES[b].pal; room.pillars.forEach((p, i) => { p.px = stone(Math.round(p.r * 2 * K), Math.round(p.r * K * 3.4) + (i % 3) * 3, pal, b, i * 1.7); });
+    room.pillars.forEach((p, i) => { const w = Math.round(p.r * 2 * K), h = Math.round(p.r * K * 3.4) + (i % 3) * 3; p.px = prop(sc.prop, w, h, rpal, i * 1.7 + 0.3) || stone(w, h, rpal, b, i * 1.7); });
     return true;
   };
 
   /* ---------- 每幀：世界畫在低解析度的底層畫布 ---------- */
   PX.world = function (t) {
-    const c = ctxB, room = G.room, P = G.P, d = G.dprB, pal = BIOMES[room.biome].pal;
+    const c = ctxB, room = G.room, P = G.P, d = G.dprB, pal = roomPal(room);
     PX.ox = Math.round(d * (G.vw / 2 + G.shakeX - G.cam.x * G.Z)); PX.oy = Math.round(d * (G.vh / 2 + G.shakeY - G.cam.y * G.Z));
     c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = false; c.drawImage(room.cv, PX.ox - room.pxMx, PX.oy - room.pxMy);
     for (const dr of room.doors) {                          // 門：上牆用圖塊，左牆是一道開口
@@ -252,7 +302,7 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
       else { const R = Math.round(o.r * K); c.fillStyle = OUT; c.beginPath(); c.ellipse(x, y - 2, R + 2, R * 0.7 + 2, 0, 0, TAU); c.fill(); c.fillStyle = '#6f7c84'; c.beginPath(); c.ellipse(x, y - 2, R + 1, R * 0.7 + 1, 0, 0, TAU); c.fill(); c.fillStyle = o.used ? '#1c2a30' : '#2fc7b0'; c.beginPath(); c.ellipse(x, y - 3, R - 2, R * 0.7 - 2, 0, 0, TAU); c.fill(); if (!o.used) { c.fillStyle = '#dcfff5'; c.fillRect(x - 3 + Math.round(Math.sin(t * 2) * 3), y - 4, 2, 1); c.fillRect(x + 2, y - 2 - Math.floor(t * 3) % 2, 1, 1); } c.fillStyle = '#5a4028'; c.fillRect(x - R - 2, y - 24, 2, 22); c.fillStyle = '#3f8a4a'; c.fillRect(x - R - 6, y - 30, 10, 7); c.fillRect(x - R - 3, y - 33, 6, 3); }
     } });
     for (const e of G.enemies) {
-      now.add(e); e._px = { kind: e.kind, x: e.x, y: e.y, r: e.r, t: e.t, facing: e.facing, elite: e.elite, boss: e.boss, moving: false, state: 'active', alpha: 1, flash: 0 };
+      now.add(e); e._px = { kind: e.kind, x: e.x, y: e.y, r: e.r, t: e.t, facing: e.facing, elite: e.elite, mini: e.mini, boss: e.boss, moving: false, state: 'active', alpha: 1, flash: 0 };
       if (e.segs) list.push({ y: e.y + 1, f: () => drawCrom(c, e, t) }); else list.push({ y: e.y, f: () => drawEnemy(c, e, t) });
     }
     if (PX.prev) for (const e of PX.prev) if (!now.has(e) && e._px && !e.segs) dying.push({ e: e._px, t: 0 });   // 剛消失的敵人：留一個白色殘影

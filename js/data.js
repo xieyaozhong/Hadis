@@ -139,12 +139,49 @@ const ENEMIES = {
   raider: { name: '佛摩爾掠襲者', ai: 'melee', hp: 115, speed: 135, r: 21, dmg: 10, range: 86, windup: 0.55, recover: 0.8, cost: 2.5, gold: 6, guard: 0.6 },
   bull: { name: '庫利褐牛', ai: 'charger', hp: 250, speed: 90, r: 30, dmg: 15, windup: 0.9, recover: 1.2, chargeLen: 620, chargeSpeed: 820, cost: 3.5, gold: 10, heavy: true },
   druid: { name: '墮落德魯伊', ai: 'summoner', hp: 105, speed: 100, r: 18, dmg: 7, keep: 430, windup: 0.9, cd: [2.6, 3.8], cost: 3, gold: 8 },
-  ogham: { name: '歐甘咒石', ai: 'beam', hp: 95, speed: 0, r: 20, dmg: 12, windup: 1.1, cd: [1.4, 2.4], cost: 2, gold: 6, heavy: true, fly: true }
+  ogham: { name: '歐甘咒石', ai: 'beam', hp: 95, speed: 0, r: 20, dmg: 12, windup: 1.1, cd: [1.4, 2.4], cost: 2, gold: 6, heavy: true, fly: true },
+  redcap: { name: '紅帽妖', ai: 'melee', hp: 46, speed: 215, r: 15, dmg: 8, range: 66, windup: 0.34, recover: 0.55, cost: 1.2, gold: 3 },                       // 又小又快，出手幾乎不給反應時間
+  wisp: { name: '鬼火', ai: 'wisp', hp: 24, speed: 170, r: 13, dmg: 11, blast: 105, cost: 0.8, gold: 2, fly: true },                                      // 飄過來自爆；在它膨脹時打掉就不會炸
+  catsith: { name: '貓妖', ai: 'pounce', hp: 52, speed: 215, r: 15, dmg: 9, keep: 250, recover: 0.7, cd: [1.1, 2.0], cost: 1.6, gold: 4 },                // 繞著人打轉，看準了就撲
+  kelpie: { name: '凱爾派水馬', ai: 'charger', hp: 140, speed: 150, r: 24, dmg: 12, windup: 0.6, recover: 0.8, chargeLen: 560, chargeSpeed: 980, cost: 3, gold: 8 },
+  ember: { name: '餘燼屍', ai: 'melee', hp: 125, speed: 96, r: 21, dmg: 11, range: 82, windup: 0.6, recover: 0.9, cost: 2, gold: 5, deathLava: 66 },      // 倒下的地方會留下一灘熔岩
+  selkie: { name: '海豹女', ai: 'lobber', hp: 80, speed: 140, r: 17, dmg: 10, keep: 360, blast: 84, cd: [1.3, 2.1], cost: 2.2, gold: 6 },
+  shaman: { name: '佛摩爾薩滿', ai: 'warder', hp: 95, speed: 110, r: 18, dmg: 7, keep: 430, windup: 0.8, cd: [3.0, 4.4], cost: 3, gold: 8 }               // 替同伴罩上護甲，要優先處理
 };
+/* 各區的場景：同一區的房間在這幾種之間變化——色調、地表、擺設、柱子的樣子與排法、熔岩多寡都不同 */
+const SCENES = [
+  [{ name: '巨石長廊' },
+    { name: '蘑菇圈', tint: 'rgba(110,90,190,0.26)', acc: '#c9a8ff', deco: ['shroom', 'shroom', 'grass'], ring: true, prop: 'shroom', wall: 'vines', lay: ['ring', 'ring', 'none', 'two'], pal: { trim: '#c9a8ff', glow: '#d0a8ff', ember: '#e0c8ff', moss: '#7a6ad0', void1: '#1c1640', tileA: '#3f3f58', tileB: '#36364c', floor: '#2c2c40' } },
+    { name: '地下湖畔', tint: 'rgba(50,130,160,0.3)', acc: '#7fd8e8', deco: ['puddle', 'puddle', 'reed', 'bone'], prop: 'tree', wall: 'roots', lay: ['two', 'diag', 'none', 'four'], pal: { trim: '#8fe0e8', glow: '#7fd8e8', ember: '#bff7ff', moss: '#3f8a9a', void1: '#0c2a36', tileA: '#34494f', tileB: '#2c4046', floor: '#24363c' } }],
+  [{ name: '焦土立石', lava: [2, 4] },
+    { name: '泥炭沼地', tint: 'rgba(120,130,40,0.28)', acc: '#9aa83a', deco: ['puddle', 'reed', 'reed', 'bone', 'skull'], prop: 'tree', wall: 'roots', lava: [0, 1], lay: ['diag', 'two', 'four', 'none'], pal: { trim: '#c8d84a', glow: '#c8d84a', ember: '#e0ec8a', moss: '#7a8a2a', void1: '#2a3008', stone: '#5a5a40', tileA: '#44422a', tileB: '#3a3824', floor: '#32301e' } },
+    { name: '龍窟', tint: 'rgba(170,40,20,0.34)', acc: '#ffb03a', plain: 0.7, deco: ['crack', 'crack', 'bone', 'skull', 'coin'], prop: 'stalag', wall: 'cracks', lava: [3, 5], lay: ['ring', 'four', 'diag'], pal: { glow: '#ffb03a', trim: '#ffb03a', void1: '#5a1204', stone: '#5a3a30', tileA: '#4a2a22', tileB: '#3e221c', floor: '#341c16' } }],
+  [{ name: '玻璃長廊' },
+    { name: '礁岸', tint: 'rgba(40,150,140,0.32)', acc: '#7fe0c8', deco: ['puddle', 'shell', 'shell', 'star', 'reed'], prop: 'coral', wall: 'vines', lay: ['diag', 'ring', 'two', 'none'], pal: { trim: '#8fe6d6', glow: '#7fe0c8', ember: '#bff7ec', moss: '#2f8a80', void1: '#0a2e30', tileA: '#2f4f52', tileB: '#284548', floor: '#203a3c' } },
+    { name: '觀星頂', tint: 'rgba(110,80,220,0.3)', acc: '#c9a8ff', deco: ['stars', 'stars', 'rune'], prop: 'crystal', wall: 'icicles', lay: ['none', 'two', 'ring', 'four'], pal: { trim: '#d8c0ff', glow: '#c9a8ff', ember: '#e8dcff', void1: '#241a4a', tileA: '#3a3660', tileB: '#322e54', floor: '#2a2648' } }]
+];
+/* 菁英房的小首領：每層四名，同一輪不重複。kind＝外型與基本打法沿用哪種怪物（放大、加名字與血條）；moves＝額外插進去的專屬招式 */
+const MINIS = [
+  [{ id: 'bloodcap', kind: 'redcap', name: '血帽頭目', title: '帽子從來沒乾過', color: '#ff5a4a', moves: ['rushes', 'summon'], adds: ['redcap', 3] },
+    { id: 'irusan', kind: 'catsith', name: '伊魯桑', title: '貓之王', color: '#b8ff5a', moves: ['leap', 'nova'] },
+    { id: 'whitehart', kind: 'stag', name: '白鹿王', title: '把獵人引進彼世的白鹿', color: '#eaf6ff', moves: ['rushes', 'beams'] },
+    { id: 'herne', kind: 'hunter', name: '獵王', title: '狂獵的領頭人', color: '#ffd76a', moves: ['volley', 'summon'], adds: ['hound', 4] }],
+  [{ id: 'donn', kind: 'bull', name: '唐．庫林格', title: '庫利的褐牛', color: '#ff8a3c', moves: ['rushes', 'shock'] },
+    { id: 'bogking', kind: 'bogman', name: '沼王', title: '在泥炭裡睡了千年', color: '#c8d84a', moves: ['rain', 'summon'], adds: ['bogman', 2] },
+    { id: 'cinder', kind: 'ember', name: '餘燼領主', title: '還在燒的那一個', color: '#ff7a2a', moves: ['lava', 'nova'] },
+    { id: 'eachuisge', kind: 'kelpie', name: '厄赫烏斯吉', title: '湖裡吃人的水馬', color: '#7fe0c8', moves: ['rushes', 'rain'] }],
+  [{ id: 'centurion', kind: 'raider', name: '佛摩爾百夫長', title: '塔下的守門人', color: '#8fe6d6', moves: ['shock', 'rushes', 'summon'], adds: ['raider', 2] },
+    { id: 'aibell', kind: 'banshee', name: '艾薇爾', title: '報喪女妖之后', color: '#ff7a9a', moves: ['nova', 'beams'] },
+    { id: 'faceless', kind: 'darkman', name: '無面者', title: '暗人之首', color: '#b48cff', moves: ['beams', 'volley'] },
+    { id: 'archdruid', kind: 'druid', name: '大德魯伊', title: '背棄了橡樹的人', color: '#9be86b', moves: ['rain', 'wisps'] }]
+];
+const MINI_HP = 460;                                       // 小首領的基礎血量（再乘上該層的血量倍率），不看原本是哪種怪
+const BOSS_SCENE = { queen: 1, dragon: 2, cethlenn: 2, balor: 2 };                 // 首領房的場景：女王在蘑菇圈、火龍在龍窟、塔頂兩位在觀星頂
+function roomPal(room) { return room && room.pal || BIOMES[room ? room.biome : 0].pal; }
 const BIOME_POOL = [
-  ['sluagh', 'sluagh', 'hound', 'hunter', 'bogman', 'fomor', 'stag', 'elf', 'lepre'],
-  ['sluagh', 'hound', 'bogman', 'banshee', 'fomor', 'hunter', 'bull', 'raider', 'druid', 'lepre'],
-  ['darkman', 'banshee', 'elf', 'fomor', 'ogham', 'raider', 'hound', 'druid', 'bull', 'stag']
+  ['sluagh', 'sluagh', 'hound', 'hunter', 'bogman', 'fomor', 'stag', 'elf', 'lepre', 'redcap', 'redcap', 'wisp', 'catsith'],
+  ['sluagh', 'hound', 'bogman', 'banshee', 'fomor', 'hunter', 'bull', 'raider', 'druid', 'lepre', 'ember', 'ember', 'kelpie', 'wisp', 'redcap'],
+  ['darkman', 'banshee', 'elf', 'fomor', 'ogham', 'raider', 'hound', 'druid', 'bull', 'stag', 'selkie', 'selkie', 'shaman', 'catsith', 'kelpie']
 ];
 const DRAGON = { id: 'dragon', name: '艾連．特雷亨', title: '爬出克魯阿罕洞窟的三首火龍', hp: 3000, r: 52, speed: 150 };
 const QUEEN = { id: 'queen', name: '烏娜', title: '仙丘的精靈女王', hp: 1500, r: 30, speed: 165 };

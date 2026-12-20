@@ -188,6 +188,12 @@ const GFX = { on: false, state: 'none', progress: 0, err: null, shadows: true };
     elf: { q: 'q_elf', h: 98, top: 106, mat: { Skin: 0xe8c09a, Clothes: 0x2f7a4a, Hat: 0x1f5a34 }, an: { idle: 'Idle', move: 'Run', wind: 'Shoot_OneHanded', windSp: 0.9, hurt: 'RecieveHit' }, R: 'Skeleton_Crossbow', Rt: [0, 0, 0, 0, 0, 0, 0.8] },
     lepre: { q: 'q_goblin', h: 58, top: 70, mat: { Skin: 0x7a9a4a, Pants: 0x2f8a3a, Teeth: 0xffe07a }, emis: 0x2a2000, an: { idle: 'Idle', move: 'Run', moveSp: 1.7, hurt: 'RecieveHit' } },
     raider: { q: 'q_viking', h: 100, top: 108, wash: ['#3f8a80', 0.28], mat: { Skin: 0xa8c4b0 }, an: { idle: 'Idle', move: 'Run', wind: 'SwordSlash', windSp: 0.55, windOnce: true, strikeSp: 2.2, hurt: 'RecieveHit' }, R: 'Skeleton_Axe', Rt: [0, 0, 0, Math.PI / 2, 0, 0] },
+    redcap: { q: 'q_goblin', h: 64, top: 74, mat: { Skin: 0x9aa870, Pants: 0x5a4630, Teeth: 0xffe07a }, an: { idle: 'Idle', move: 'Run', moveSp: 1.6, wind: 'SwordSlash', windSp: 1.5, windOnce: true, hurt: 'RecieveHit' } },
+    catsith: { q: 'q_wolf', h: 34, top: 46, mat: { Main: 0x1c1a24, Main_Light: 0x34303f, Nose: 0xe8e8f0, Eyes_Black: 0xb8ff5a }, glow: { Eyes_Black: 0x4a7a10 }, an: { idle: 'Idle', move: 'Gallop', wind: 'Idle_Headlow', strike: 'Gallop', strikeSp: 2.4, hurt: 'Idle_HitReact1' } },
+    kelpie: { q: 'q_horse', h: 118, top: 124, mat: { Main: 0x2f5a5e, Main_Dark: 0x1c383c, Main_Light: 0x4f8a8a, Hair: 0x7fe0c8, Hooves: 0x16282c, Muzzle: 0x1c383c, Eye_White: 0xbff7ff, Eye_Black: 0xbff7ff }, glow: { Hair: 0x1c5a4c, Eye_White: 0x4aa0a0, Eye_Black: 0x4aa0a0 }, an: { idle: 'Idle', move: 'Gallop', strike: 'Gallop', strikeSp: 2.2 } },
+    ember: { q: 'q_zombie', h: 88, top: 96, wash: ['#2a0c06', 0.7], mat: { Face: 0xffb03a }, emis: 0x3a1004, glow: { Face: 0x8a3a08 }, an: { idle: 'Idle', move: 'Walk', moveSp: 1.1, wind: 'SwordSlash', windSp: 1, windOnce: true, hurt: 'RecieveHit' } },
+    selkie: { q: 'q_witch', h: 100, top: 108, wash: ['#7f9aa8', 0.5], mat: { Hair: 0x3a4a5a, Hat: 0x5a6e7c }, an: { idle: 'Idle', move: 'Walk', wind: 'Victory', windSp: 1.5, hurt: 'RecieveHit' } },
+    shaman: { q: 'q_wizard', h: 110, top: 118, mat: { Skin: 0xa8c4b0, Clothes: 0x4a3a6a, Hat: 0x32264a, Belt: 0x8fe6d6, Gold: 0x8fe6d6 }, emis: 0x0c0a18, an: { idle: 'Idle', move: 'Walk', wind: 'Victory', windSp: 1.4, hurt: 'RecieveHit' }, R: 'Skeleton_Staff', Rt: [0, 0, 0, Math.PI / 2, 0, 0] },
     steed: { q: 'q_horse', h: 150, top: 150, mat: { Main: 0x1c1626, Main_Dark: 0x120e1a, Main_Light: 0x2a2238, Hair: 0x8cff9a, Hooves: 0x0a080e, Muzzle: 0x16121e, Eye_White: 0xb8ff7a, Eye_Black: 0xb8ff7a }, glow: { Hair: 0x2a7a36, Eye_White: 0x6ad040, Eye_Black: 0x6ad040 }, an: { idle: 'Idle', move: 'Gallop' } },
     fomor: { tpl: 'barbarian', s: 1.42, top: 136, tint: 0xc4ece2, emis: 0x04140f, show: ['Barbarian_Hat', '2H_Axe'], anim: { idle: '2H_Melee_Idle', move: 'Walking_A', wind: 'Taunt', charge: 'Running_B', death: 'Death_A' } },
     queen: { q: 'q_witch', h: 172, top: 196, float: 16, mat: { Skin: 0xf8e2cc, Clothes: 0xeef3f8, Hat: 0xf4cf5a, Hair: 0xf2c64a, Belt: 0xf4cf5a, Gold: 0xf4cf5a }, emis: 0x24302c, an: { idle: 'Idle', move: 'Idle', wind: 'Victory', windSp: 1.4, strike: 'Shoot_OneHanded', strikeSp: 1.6, hurt: 'RecieveHit' }, R: 'Skeleton_Staff', Rt: [0, 0, 0, -Math.PI / 2, 0, 0],
@@ -335,6 +341,12 @@ const GFX = { on: false, state: 'none', progress: 0, err: null, shadows: true };
   }
   Crom.prototype.look = Actor.prototype.look; Crom.prototype.dispose = Ogham.prototype.dispose = function () { scene.remove(this.grp); for (const m of this.mats) m.dispose(); for (const o of this.own) o.dispose(); };
 
+  class Wisp {                                             // 鬼火：一顆飄著的光球，要炸時變紅變大
+    constructor() { this.grp = new THREE.Group(); this.K = { top: 70 }; this.mat = basic(0x9ff5ff, { transparent: true, opacity: 0.9 }); this.mats = []; this.own = [this.mat]; this.em = new THREE.Color(0); this.orb = new THREE.Mesh(GEO.sph, this.mat); this.grp.add(this.orb); this.yaw = null; this.dead = 0; scene.add(this.grp); }
+    update(e) { const wu = e.anim === 'windup', t = G.t; this.orb.position.y = 34 + Math.sin(t * 3 + e.t) * 6; this.orb.scale.setScalar(wu ? 17 + Math.sin(t * 30) * 3 : 12); this.mat.color.set(e.flash > 0 ? '#ffffff' : wu ? '#ff8a6a' : '#9ff5ff'); this.mat.opacity = 0.9 * clamp(e.alpha, 0, 1); }
+    die() { this.fall = true; }
+  }
+  Wisp.prototype.look = function () { }; Wisp.prototype.place = Actor.prototype.place; Wisp.prototype.dispose = function () { scene.remove(this.grp); for (const o of this.own) o.dispose(); };
   class Dragon {                                           // 三首火龍：橢球身軀、三條頸與頭、皮膜翅、尖刺長尾
     constructor(e) {
       this.grp = new THREE.Group(); this.K = { top: 190 }; this.red = lam(0xb42c1c, { emissive: 0x1c0402 }); this.dark = lam(0x7c1812); this.belly = lam(0xf0b452); this.bone = lam(0xefe4c8); this.wingM = lam(0x8c1e18, { side: THREE.DoubleSide }); this.fire = basic(0xffd040);
@@ -361,10 +373,10 @@ const GFX = { on: false, state: 'none', progress: 0, err: null, shadows: true };
   Dragon.prototype.look = Actor.prototype.look; Dragon.prototype.place = Actor.prototype.place; Dragon.prototype.dispose = function () { scene.remove(this.grp); for (const m of this.mats) m.dispose(); for (const o of this.own) o.dispose(); };
   function actorFor(e) {
     let a = actors.get(e); if (a) return a;
-    const K = KINDS[e.kind]; a = e.kind === 'ogham' ? new Ogham() : e.kind === 'crom' ? new Crom(e) : e.kind === 'dragon' ? new Dragon(e) : K && K.q ? new Beast(e.kind) : new Actor(K ? e.kind : 'sluagh');
+    const K = KINDS[e.kind]; a = e.kind === 'ogham' ? new Ogham() : e.kind === 'wisp' ? new Wisp() : e.kind === 'crom' ? new Crom(e) : e.kind === 'dragon' ? new Dragon(e) : K && K.q ? new Beast(e.kind) : new Actor(K ? e.kind : 'sluagh');
     a.chill = new THREE.Color(0x12303f); a.gold = new THREE.Color(0x3a2800); actors.set(e, a); return a;
   }
-  GFX.top = e => { const K = KINDS[e.kind], t = K ? K.top : e.kind === 'ogham' ? 118 : 110; return (t + (e.mounted ? 96 : 0)) * (e.elite ? 1.25 : 1); };
+  GFX.top = e => { const K = KINDS[e.kind], t = K ? K.top : e.kind === 'ogham' ? 118 : 110; return (t + (e.mounted ? 96 : 0)) * (e.mini ? 1.7 : e.elite ? 1.25 : 1); };
 
   /* ---------- 每幀同步與算圖 ---------- */
   function syncCam() {
@@ -388,7 +400,7 @@ const GFX = { on: false, state: 'none', progress: 0, err: null, shadows: true };
     for (const e of G.enemies) {
       const a = actorFor(e), sp = e.state === 'spawn'; a.seen = true;
       if (a instanceof Actor) { enemyAnim(a, e, dt); if (e.mounted) a.play('L', 'Sit_Chair_Idle', { fade: 0.2 }); a.tick(dt); if (a.K.tick) a.K.tick(a, e, dt); } else a.update(e, dt);
-      const fl = (a.K.float ? a.K.float + Math.sin(t * 2.4 + e.t) * 4 : 0) + jumpK(e) * 130; const ho = hitOff(e); a.place(e.x + ho[0], e.y + ho[1], fl, e.facing, sp || e.anim === 'windup');
+      const fl = (a.K.float ? a.K.float + Math.sin(t * 2.4 + e.t) * 4 : 0) + jumpK(e) * (e.boss ? 130 : 55); const ho = hitOff(e); a.place(e.x + ho[0], e.y + ho[1], fl, e.facing, sp || e.anim === 'windup');
       if (e.steedT !== undefined) {                                   // 杜拉漢的戰馬：先從地裡升起，再載著主人
         if (!a.steed) { a.steed = new Beast('steed'); a.steed.rise = 0; }
         const h = a.steed, run = e.mounted && (e.moving || e.mode === 'dir'); h.rise = Math.min(1, h.rise + dt / 1.1);
@@ -397,7 +409,7 @@ const GFX = { on: false, state: 'none', progress: 0, err: null, shadows: true };
         else { h.place(e.sx, e.sy, -(1 - h.rise) * 160, e.facing, true); a.root.position.set(0, 0, 0); }
         h.look(e.flash > 0 && e.mounted, 1, null);
       }
-      const sc = e.elite ? 1.25 : 1; if (a.grp.scale.x !== sc) a.grp.scale.setScalar(sc);
+      const sc = e.mini ? 1.7 : e.elite ? 1.25 : 1; if (a.grp.scale.x !== sc) a.grp.scale.setScalar(sc);
       const total = e.boss ? 1.5 : 0.75, k = sp ? clamp(1 - e.st / total, 0, 1) : 1;
       if (sp && a.K.q) a.grp.position.y -= (1 - k) * a.K.h * 1.15;      // 沒有爬出動作的模型：直接從地面升起
       a.look(e.flash > 0, (a instanceof Dragon ? Math.max(0.6, e.alpha) : e.alpha) * (a.K.op || 1) * (sp ? Math.min(1, k * 2.5) : 1), e.chill > 0 ? a.chill : e.elite ? a.gold : null);
@@ -431,7 +443,7 @@ const GFX = { on: false, state: 'none', progress: 0, err: null, shadows: true };
   const keepR = o => { roomTrash.push(o); return o; };
   GFX.enterRoom = function (room) {
     if (!GFX.on) return; clearRoom();
-    const pal = BIOMES[room.biome].pal, W = room.W, H = room.H, seed = room.seed || 1;
+    const pal = roomPal(room), W = room.W, H = room.H, seed = room.seed || 1;
     hemi.color.set(pal.ember).lerp(new THREE.Color(0xffffff), 0.55); hemi.groundColor.set(pal.wall1); rim.color.set(pal.glow).lerp(new THREE.Color(0xffffff), 0.35);
     catcher = new THREE.Mesh(keepR(new THREE.PlaneGeometry(W, H)), keepR(new THREE.ShadowMaterial({ opacity: 0.46 }))); catcher.rotation.x = -Math.PI / 2; catcher.position.set(W / 2, 0.3, H / 2); catcher.receiveShadow = true; catcher.renderOrder = -1; scene.add(catcher);
     // 立石
@@ -478,7 +490,7 @@ const GFX = { on: false, state: 'none', progress: 0, err: null, shadows: true };
   /* ---------- 房間：預先算好的底圖（地板、巨石牆、旗幟、壁火） ---------- */
   GFX.buildRoom = function (room) {
     if (!GFX.on) return false;
-    const pal = BIOMES[room.biome].pal, W = room.W, H = room.H, RS = G.RS, b = room.biome, trash = [], keep = o => { trash.push(o); return o; };
+    const pal = roomPal(room), W = room.W, H = room.H, RS = G.RS, b = room.biome, trash = [], keep = o => { trash.push(o); return o; };
     room.seed = room.seed || (1 + Math.floor(Math.random() * 9999)); let sd = room.seed; const rnd = () => { sd = (sd * 16807) % 2147483647; return (sd & 0xffffff) / 0x1000000; }, rr = (a, c) => a + rnd() * (c - a);
     const mr = Math.random; Math.random = rnd;
     try {

@@ -14,6 +14,10 @@ function spawnEnemy(kind, x, y, o = {}) {
   const b = run.biome, e = baseEnemy({ kind, def: d, x, y, r: d.r * (o.elite ? 1.3 : 1), hp: d.hp * hs, maxHp: d.hp * hs, speed: d.speed * [1, 1.12, 1.25][b], keep: d.keep || 300, elite: !!o.elite, dmgMul: run.dmgScale * (o.elite ? 1.25 : 1), cdMul: [1, 0.8, 0.66][b], wuMul: [1, 0.92, 0.84][b], pMul: [1, 1.15, 1.3][b] });
   if (o.elite) e.armor = e.maxArmor = d.hp * run.hpScale * 1.2; else if (d.guard) e.armor = e.maxArmor = d.hp * hs * d.guard;   // 掠襲者自帶一層護甲
   if (o.fast) e.st = 0.45;
+  if (o.mini) {                                              // 小首領：有名字、有血條、不會被打斷
+    const M = e.mini = o.mini; e.def = Object.assign({}, d, { name: M.name, heavy: true, gold: 30 }); e.hp = e.maxHp = Math.round(MINI_HP * run.hpScale); e.armor = e.maxArmor = Math.round(e.maxHp * 0.25); e.r = d.r * 1.5; e.st = 1.1;
+    e.script = AI.mini(e); G.mini = e; banner(M.name, M.title, '#ffd76a', 2.4); Sfx.play('roar'); G.enemies.push(e); return e;
+  }
   e.script = AI[d.ai](e);
   G.enemies.push(e); return e;
 }
@@ -32,7 +36,7 @@ function spawnBoss() {
 function stagger(e, t, force) {
   if (e.boss) return; if (!force && e.poiseT > 0) return;
   e.stun = Math.max(e.stun, t); e.poiseT = t + 1.2; cancelTeles(e);
-  e.script = AI[e.def.ai](e); e.wait = 0; e.contact = 0; e.mode = 'still'; e.anim = 'hurt'; if (e.inv > 5) e.inv = 0;
+  e.script = e.mini ? AI.mini(e) : AI[e.def.ai](e); e.wait = 0; e.contact = 0; e.mode = 'still'; e.anim = 'hurt'; if (e.inv > 5) e.inv = 0;
 }
 function leadAng(e, speed, k) { const P = G.P, t = dist(e, P) / speed * k; return Math.atan2(P.y + P.vy * t - e.y, P.x + P.vx * t - e.x); }
 function lob(e, tx, ty, dur, color) { G.lobs.push({ x0: e.x, y0: e.y, x1: tx, y1: ty, t: 0, dur, color: color || '#ff8a3c' }); }
@@ -46,7 +50,61 @@ function blinkTo(e, x, y) {
   e.x = clamp(x, e.r + 10, room.W - e.r - 10); e.y = clamp(y, e.r + 10, room.H - e.r - 10); collideRoom(e, false); burst(e.x, e.y, 12, '#b48cff');
 }
 
+/* 小首領的專屬招式：每一招都是一段可以插進原本打法裡的動作 */
+const MINI_MOVES = {
+  *nova(e) { const d = e.def.dmg * e.dmgMul * 0.8; e.mode = 'still'; e.anim = 'windup'; yield 0.5; for (let v = 0; v < 2; v++) { const off = rand(TAU); e.anim = 'strike'; for (let i = 0; i < 12; i++) shoot(e, off + i / 12 * TAU, 250, d, { color: e.mini.color }); Sfx.play('shoot'); yield 0.45; } },
+  *volley(e) { const d = e.def.dmg * e.dmgMul * 0.8; e.mode = 'still'; e.anim = 'windup'; yield 0.45; for (let v = 0; v < 3; v++) { const a = leadAng(e, 340, 0.5); e.facing = a; e.anim = 'strike'; for (let k = -2; k <= 2; k++) shoot(e, a + k * 0.16, 340, d, { color: e.mini.color }); Sfx.play('shoot'); yield 0.3; } },
+  *summon(e) { e.mode = 'still'; e.anim = 'windup'; Sfx.play('roar'); yield 0.6; const ad = e.mini.adds || ['hound', 3]; if (G.enemies.filter(o => !o.dead && o !== e).length < 6) summon(ad[0], e, ad[1], 170); yield 0.5; },
+  *wisps(e) { e.mode = 'still'; e.anim = 'windup'; yield 0.6; if (G.enemies.filter(o => !o.dead && o.kind === 'wisp').length < 4) summon('wisp', e, 3, 160); yield 0.4; },
+  *shock(e) { const d = e.def.dmg * e.dmgMul; e.mode = 'still'; e.anim = 'windup'; addTele({ type: 'circle', x: e.x, y: e.y, r: 175, delay: 0.65, dmg: d * 1.2, owner: e, color: e.mini.color, boom: true }); yield 0.65; e.anim = 'strike'; shake(7); addTele({ type: 'ring', x: e.x, y: e.y, r: 330, r0: 160, delay: 0.45, dmg: d, owner: e, color: e.mini.color, boom: true }); yield 0.6; },
+  *rain(e) { const d = e.def.dmg * e.dmgMul, room = G.room; e.mode = 'still'; e.anim = 'windup'; yield 0.4; for (let i = 0; i < 6; i++) { const P = G.P, tx = clamp(P.x + (i ? rand(-210, 210) : 0), 50, room.W - 50), ty = clamp(P.y + (i ? rand(-210, 210) : 0), 50, room.H - 50); lob(e, tx, ty, 0.85, e.mini.color); addTele({ type: 'circle', x: tx, y: ty, r: 84, delay: 0.85, dmg: d, color: e.mini.color, boom: true, quiet: i > 0 }); yield 0.14; } yield 0.5; },
+  *rushes(e) { const d = e.def.dmg * e.dmgMul; for (let i = 0; i < 3; i++) { e.mode = 'still'; e.facing = angTo(e, G.P); e.anim = 'windup'; addTele({ type: 'line', x: e.x, y: e.y, ang: e.facing, len: 420, w: 64, delay: 0.45, owner: e, visual: true }); yield 0.45; e.anim = 'strike'; e.mode = 'dir'; e.dx = Math.cos(e.facing); e.dy = Math.sin(e.facing); e.dspeed = 1200; e.contact = d; e.wallStop = true; yield 0.35; e.contact = 0; e.mode = 'still'; yield 0.15; } },
+  *beams(e) { const d = e.def.dmg * e.dmgMul; e.mode = 'still'; e.anim = 'windup'; for (let i = 0; i < 4; i++) { const P = G.P, an = rand(TAU), L = 1300; addTele({ type: 'line', x: P.x - Math.cos(an) * L / 2, y: P.y - Math.sin(an) * L / 2, ang: an, len: L, w: 56, delay: 0.8, dmg: d, owner: e, beam: true, color: e.mini.color, quiet: i > 0 }); yield 0.3; } yield 0.7; },
+  *leap(e) { const d = e.def.dmg * e.dmgMul, room = G.room, P = G.P, tx = clamp(P.x, 60, room.W - 60), ty = clamp(P.y, 60, room.H - 60), dd = Math.hypot(tx - e.x, ty - e.y) || 1, dur = 0.5; e.mode = 'still'; e.facing = Math.atan2(ty - e.y, tx - e.x); e.anim = 'windup'; addTele({ type: 'circle', x: tx, y: ty, r: 130, delay: 0.4 + dur, dmg: d * 1.3, color: e.mini.color, boom: true }); yield 0.4; e.jump = { t0: e.t, dur }; e.anim = 'strike'; e.mode = 'dir'; e.dx = (tx - e.x) / dd; e.dy = (ty - e.y) / dd; e.dspeed = dd / dur; e.wallStop = false; yield dur; e.mode = 'still'; e.jump = null; shake(8); yield 0.3; },
+  *lava(e) { const d = e.def.dmg * e.dmgMul, P = G.P, room = G.room; e.mode = 'still'; e.anim = 'windup'; yield 0.5; e.anim = 'strike'; for (let i = 0; i < 4; i++) { const k = (i + 1) / 4, x = clamp(e.x + (P.x - e.x) * k, 50, room.W - 50), y = clamp(e.y + (P.y - e.y) * k, 50, room.H - 50); addTele({ type: 'circle', x, y, r: 70, delay: 0.55 + i * 0.12, dmg: d, color: '#ff7a2a', boom: true, quiet: i > 0, onDone() { G.zones.push({ from: 'e', kind: 'lava', x, y, r: 62, dur: 4, t: 0, tick: 0.5, acc: 0 }); } }); } yield 1.2; }
+};
 const AI = {
+  /* 小首領：照原本那種怪物的打法行動，每隔幾秒在空檔插進一招專屬招式 */
+  *mini(e) {
+    const M = e.mini, base = AI[e.def.ai](e); let next = e.t + rand(1.5, 3);
+    for (;;) {
+      if (e.t >= next && !e.anim && e.mode !== 'dir') { const mode = e.mode; let mv = pick(M.moves); if (mv === e.lastMove && M.moves.length > 1) mv = pick(M.moves); e.lastMove = mv; yield* MINI_MOVES[mv](e); e.anim = null; e.mode = mode; e.contact = 0; next = e.t + rand(3.2, 5); }
+      const r = base.next(); if (r.done) return; yield r.value;
+    }
+  },
+  /* 鬼火：飄向主角，貼近後停下膨脹、自爆（炸完就沒了）；膨脹時被打掉就不會炸 */
+  *wisp(e) {
+    const d = e.def; e.mode = 'chase'; yield rand(0.2, 0.8);
+    for (;;) {
+      e.mode = 'chase'; while (dist(e, G.P) > 95) yield 0;
+      const w = 0.75 * e.wuMul; e.mode = 'still'; e.anim = 'windup'; addTele({ type: 'circle', x: e.x, y: e.y, r: d.blast, delay: w, dmg: d.dmg * e.dmgMul, owner: e, color: '#9ff5ff', boom: true });
+      yield w + 0.05; e.fled = true; killEnemy(e); return;
+    }
+  },
+  /* 貓妖：繞著主角打轉，看準了就撲到主角正要去的位置，落地一爪 */
+  *pounce(e) {
+    const d = e.def; e.mode = 'keep'; yield rand(0.5, 1.4);
+    for (;;) {
+      e.mode = 'keep'; yield rand(d.cd[0], d.cd[1]) * e.cdMul;
+      const P = G.P, room = G.room, tx = clamp(P.x + P.vx * 0.25, 40, room.W - 40), ty = clamp(P.y + P.vy * 0.25, 40, room.H - 40), dd = Math.hypot(tx - e.x, ty - e.y) || 1, dur = 0.42, w = 0.4 * e.wuMul;
+      if (dd > 460) continue;
+      e.mode = 'still'; e.facing = Math.atan2(ty - e.y, tx - e.x); e.anim = 'windup'; addTele({ type: 'circle', x: tx, y: ty, r: 62, delay: w + dur, dmg: d.dmg * e.dmgMul, owner: e, color: '#b8ff5a' }); yield w;
+      e.jump = { t0: e.t, dur }; e.anim = 'strike'; e.mode = 'dir'; e.dx = (tx - e.x) / dd; e.dy = (ty - e.y) / dd; e.dspeed = dd / dur; e.wallStop = false; yield dur;
+      e.mode = 'still'; e.jump = null; e.anim = null; yield d.recover * rand(0.8, 1.2);
+    }
+  },
+  /* 薩滿：躲在後排，定時替身邊沒有護甲的同伴罩上一層護甲；沒人可護時自己丟三顆咒彈 */
+  *warder(e) {
+    const d = e.def; e.mode = 'keep'; yield rand(1.2, 2.4);
+    for (;;) {
+      e.mode = 'keep'; yield rand(d.cd[0], d.cd[1]) * e.cdMul;
+      e.mode = 'still'; e.anim = 'windup'; e.facing = angTo(e, G.P); yield d.windup * e.wuMul;
+      const list = G.enemies.filter(o => o !== e && !o.dead && o.state !== 'spawn' && !o.boss && o.kind !== 'shaman' && o.kind !== 'wisp' && o.armor <= 0 && dist(o, e) < 520).sort((a, b) => dist(a, e) - dist(b, e)).slice(0, 3);
+      if (list.length) { for (const o of list) { o.armor = o.maxArmor = Math.round(o.maxHp * 0.45); ringFx(o.x, o.y, o.r * 2.4, '#8fe6d6', 0.4, true); burst(o.x, o.y, 6, '#8fe6d6'); } Sfx.play('cast'); }
+      else { const a = angTo(e, G.P); for (let k = -1; k <= 1; k++) shoot(e, a + k * 0.22, 300 * e.pMul, d.dmg * e.dmgMul, { color: '#8fe6d6' }); Sfx.play('shoot'); }
+      e.anim = null; yield 0.4;
+    }
+  },
   *melee(e) {
     const d = e.def; e.mode = 'chase'; yield rand(0.15, 0.5);
     for (;;) {

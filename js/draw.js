@@ -105,7 +105,7 @@ function paintFloor(x, room, pal) {
 function buildRoomCanvas(room) {
   room.cv3d = false; if (PX.on) return PX.buildRoom(room);   // 像素風：圖塊拼成的房間
   if (GFX.on && GFX.buildRoom(room)) return;   // 3D 模式：由 gfx3d.js 算出底圖
-  const RS = G.RS, W = room.W, H = room.H, pal = BIOMES[room.biome].pal, mar = 40, ledge = 80;
+  const RS = G.RS, W = room.W, H = room.H, pal = roomPal(room), mar = 40, ledge = 80;
   const minX = -H * ISO_A, maxX = W * ISO_A, maxY = (W + H) * ISO_B;
   const c = document.createElement('canvas'); c.width = Math.ceil((maxX - minX + mar * 2) * RS); c.height = Math.ceil((maxY + WALL_H + mar * 2 + ledge + 20) * RS);
   const x = c.getContext('2d'), ox = -minX + mar, oy = WALL_H + mar + 20;
@@ -149,7 +149,7 @@ function buildRoomCanvas(room) {
 /* ===== 背景 ===== */
 const MOTES = []; for (let i = 0; i < 46; i++) MOTES.push({ x: Math.random(), y: Math.random(), s: rand(0.6, 2.4), v: rand(0.01, 0.045), p: rand(TAU) });
 function drawBackground() {
-  const b = G.state === 'play' && G.room ? G.room.biome : -1, pal = b >= 0 ? BIOMES[b].pal : { void0: '#030807', void1: '#0f3a2a', ember: '#b8ffd8' };
+  const b = G.state === 'play' && G.room ? G.room.biome : -1, pal = b >= 0 ? roomPal(G.room) : { void0: '#030807', void1: '#0f3a2a', ember: '#b8ffd8' };
   setScreen(); ctx.fillStyle = pal.void0; ctx.fillRect(0, 0, G.vw, G.vh);
   const g = ctx.createRadialGradient(G.vw / 2, G.vh * 1.05, 0, G.vw / 2, G.vh * 1.05, Math.max(G.vw, G.vh) * 0.95); g.addColorStop(0, pal.void1); g.addColorStop(1, rgba(pal.void0, 0));
   ctx.fillStyle = g; ctx.fillRect(0, 0, G.vw, G.vh);
@@ -273,7 +273,7 @@ function drawGround(t) {
 
 /* ===== 實體 ===== */
 function drawEnemy(e, t) {
-  const c = ctx, sc = (e.elite ? 1.28 : 1) * (e.kind === 'dullahan' ? 1.3 : e.boss ? 1.12 : MODEL_SCALE); setLocal(e.x, e.y);
+  const c = ctx, sc = (e.mini ? 1.7 : e.elite ? 1.28 : 1) * (e.kind === 'dullahan' ? 1.3 : e.boss ? 1.12 : MODEL_SCALE); setLocal(e.x, e.y);
   if (e.elite) { c.strokeStyle = rgba('#ffd76a', 0.75); c.lineWidth = 2.5; c.beginPath(); c.ellipse(0, 0, e.r * 1.6, e.r * 0.8, 0, 0, TAU); c.stroke(); c.lineWidth = 1.2; c.beginPath(); c.ellipse(0, 0, e.r * 1.85, e.r * 0.92, 0, 0, TAU); c.stroke(); }
   const fn = MDL[e.kind];
   if (fn) { const ho = hitOff(e); setLocal(e.x + ho[0], e.y + ho[1], 0, sc); c.globalAlpha = e.alpha * (e.kind === 'sluagh' ? 0.9 : 1); m3begin(e.facing, e.flash > 0); fn(e, e.t); m3draw(c); c.globalAlpha = 1; setLocal(e.x, e.y); }
@@ -314,7 +314,7 @@ function drawPickup(pk, t) {
   drawIcon(c, rewardIcon(pk.reward), 0, 0, 36, col);
 }
 function drawEntities(t) {
-  const c = ctx, room = G.room, P = G.P, pal = BIOMES[room.biome].pal, list = [], g3 = GFX.on || PX.on, topOf = e => PX.on ? PX.top(e) : GFX.top(e);   // g3：角色、立石、物件由 3D 圖層畫，這裡只畫疊在上面的東西
+  const c = ctx, room = G.room, P = G.P, pal = roomPal(room), list = [], g3 = GFX.on || PX.on, topOf = e => PX.on ? PX.top(e) : GFX.top(e);   // g3：角色、立石、物件由 3D 圖層畫，這裡只畫疊在上面的東西
   for (const p of room.pillars) {
     const py = isoY(p.x, p.y), dy = py - isoY(P.x, P.y), dx = Math.abs(isoX(p.x, p.y) - isoX(P.x, P.y));
     const hide = !P.dead && dy > 0 && dy < 150 && dx < p.r * 1.1 + 18;
@@ -425,12 +425,12 @@ function drawHUD(t) {
   if (run.keys) { drawIcon(c, 'key', R - 4 * u, top + 52 * u, 16 * u, '#9fd8ff'); text(c, String(run.keys), R - 16 * u, top + 52 * u, 15 * u, '#cfeaff', 'right'); }
   // 地區
   const b = BIOMES[run.biome];
-  text(c, `${b.name}　${run.roomNo} / ${ROOMS_PER_BIOME}${run.heat ? '　禁制 ' + run.heat : ''}`, vw / 2, vh - 14 * u - G.safeBottom, 12 * u, 'rgba(255,255,255,0.55)', 'center', 500);
+  text(c, `${b.name}${G.room && G.room.scene && G.room.type !== 'rest' ? '．' + G.room.scene.name : ''}　${run.roomNo} / ${ROOMS_PER_BIOME}${run.heat ? '　禁制 ' + run.heat : ''}`, vw / 2, vh - 14 * u - G.safeBottom, 12 * u, 'rgba(255,255,255,0.55)', 'center', 500);
   // 首領血條
-  const boss = G.boss;
+  const mini = G.mini && !G.mini.dead && G.enemies.includes(G.mini) ? G.mini : null, boss = mini || G.boss;   // 小首領沿用首領血條，窄一點、金色
   if (boss && !boss.dead && G.enemies.includes(boss) && boss.state !== 'spawn') {
-    const bw = Math.min(vw * 0.7, 520), by = top + 86 * u + (vw > 700 ? -70 * u : 0);
-    bar(c, vw / 2 - bw / 2, by, bw, 11 * u, boss.hp / boss.maxHp, boss.phase ? '#ff7a1a' : '#ff5a3a');
+    const bw = Math.min(vw * 0.7, 520) * (mini ? 0.72 : 1), by = top + 86 * u + (vw > 700 ? -70 * u : 0);
+    bar(c, vw / 2 - bw / 2, by, bw, (mini ? 8 : 11) * u, boss.hp / boss.maxHp, mini ? '#ffb03a' : boss.phase ? '#ff7a1a' : '#ff5a3a');
     text(c, boss.def.name, vw / 2, by - 13 * u, 15 * u, '#ffe9d0', 'center', 900);
   }
   // 畫面外敵人指示
@@ -491,7 +491,7 @@ function render() {
   ctxB.imageSmoothingEnabled = true;
   ctx = g3 ? ctxB : ctxT; drawBackground();
   if (play) {
-    const room = G.room, pal = BIOMES[room.biome].pal; let c = ctx;
+    const room = G.room, pal = roomPal(room); let c = ctx;
     if (PX.on) PX.world(t);   // 像素風：整個世界由 pixel.js 畫在低解析度的底層
     else {
       setScreen();
