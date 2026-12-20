@@ -264,7 +264,8 @@ function updatePlayer(dt) {
     P.trail.push({ x: P.x, y: P.y, t: 0 }); dashContact();
     if (P.dashT <= 0) endDash();
   } else {
-    const sp = PLAYER_SPEED * (1 + bv('ep_speed') / 100) * (P.slowT > 0 ? 0.3 : 1);
+    const bog = P.dashT <= 0 && G.zones.some(z => z.kind === 'bog' && Math.hypot(P.x - z.x, P.y - z.y) < z.r - 6);   // 沼王的泥沼：走起來變慢
+    const sp = PLAYER_SPEED * (1 + bv('ep_speed') / 100) * (P.slowT > 0 ? 0.3 : 1) * (bog ? 0.55 : 1);
     P.x += wx * sp * mag * dt; P.y += wy * sp * mag * dt;
   }
   P.x += P.px * dt; P.y += P.py * dt; const f = Math.exp(-11 * dt); P.px *= f; P.py *= f;
@@ -288,7 +289,7 @@ function updatePlayer(dt) {
   // 熔岩
   if (P.dashT <= 0) {
     const room = G.room; let hot = room.lava.some(l => Math.hypot(P.x - l.x, P.y - l.y) < l.r - 6);
-    if (!hot) hot = G.zones.some(z => z.from === 'e' && Math.hypot(P.x - z.x, P.y - z.y) < z.r - 6);
+    if (!hot) hot = G.zones.some(z => z.from === 'e' && z.kind !== 'bog' && Math.hypot(P.x - z.x, P.y - z.y) < z.r - 6);
     if (hot) hurtPlayer(4 * G.run.dmgScale, null, true);
   }
   P.face = Math.cos(scrAng(P.aim)) >= 0 ? 1 : -1;
@@ -362,7 +363,7 @@ function killEnemy(e) {
   burst(e.x, e.y, e.boss ? 70 : 16, col, { s1: e.boss ? 480 : 240, l1: e.boss ? 1.4 : 0.7, g: e.boss ? 200 : 300 });
   burst(e.x, e.y, 6, '#1a1a22', { glow: false, z1: 8 }); ringFx(e.x, e.y, e.r * 3, col, 0.3);
   Sfx.play('kill');
-  if (e.mini) { G.slowT = Math.max(G.slowT, 0.8); shake(14); buzz([30, 40, 90]); notice(e.mini.name + ' 倒下了', '#ffd76a'); burst(e.x, e.y, 36, e.mini.color, { s1: 420, l1: 1 }); if (G.mini === e) G.mini = null; }
+  if (e.mini) { say(e, e.mini.say[2]); G.slowT = Math.max(G.slowT, 0.8); shake(14); buzz([30, 40, 90]); notice(e.mini.name + ' 倒下了', '#ffd76a'); burst(e.x, e.y, 36, e.mini.color, { s1: 420, l1: 1 }); if (G.mini === e) G.mini = null; }
   if (e.def.deathLava && !e.fled) G.zones.push({ from: 'e', kind: 'lava', x: e.x, y: e.y, r: e.def.deathLava, dur: 4.5, t: 0, tick: 0.5, acc: 0 });   // 餘燼屍倒下的地方留一灘熔岩
   if (!e.boss && !e.fled) { hitstop(e.elite ? 0.11 : 0.07); shake(e.elite ? 9 : 6); buzz(e.elite ? 26 : 16); if (e.hitT > 0) sparks(e.x, e.y, e.hitAng, 12, col, 720); }   // 擊殺的那一下再頓一次
   const gold = e.fled ? 0 : Math.round((e.def.gold || 2) * (e.elite ? 3 : 1) * (1 + bv('ma_wealth') / 100)); run.gold += gold;
@@ -497,7 +498,7 @@ function startRun() {
   G.fade.a = 1; G.fade.dir = -1;
   enterRoom({ type: 'combat', reward: { type: 'boon', god: pick(MAIN_GODS) } });
 }
-function resetLists() { G.enemies = []; G.projs = []; G.teles = []; G.zones = []; G.parts = []; G.texts = []; G.slashes = []; G.hits = []; G.bolts = []; G.lobs = []; G.rings = []; G.timers = []; G.interact = null; }
+function resetLists() { G.enemies = []; G.projs = []; G.teles = []; G.zones = []; G.parts = []; G.texts = []; G.slashes = []; G.hits = []; G.says = []; G.bolts = []; G.lobs = []; G.rings = []; G.timers = []; G.interact = null; }
 function enterRoom(d) {
   const run = G.run, P = G.P;
   if (d.nextBiome) { run.biome++; run.roomNo = 0; }
@@ -731,6 +732,7 @@ function update(rawDt) {
   for (const t of G.texts) { t.t += dt; t.z += 70 * dt; t.x += t.vx * dt; } G.texts = G.texts.filter(t => t.t < 0.8);
   for (const s of G.slashes) s.t += dt; G.slashes = G.slashes.filter(s => s.t < s.dur);
   for (const h of G.hits) h.t += dt; G.hits = G.hits.filter(h => h.t < h.dur);
+  if (G.says) { for (const s of G.says) s.t += dt; G.says = G.says.filter(s => s.t < s.dur); }
   for (const b of G.bolts) b.t += dt; G.bolts = G.bolts.filter(b => b.t < 0.22);
   for (const l of G.lobs) l.t += dt; G.lobs = G.lobs.filter(l => l.t < l.dur);
   for (const r of G.rings) r.t += dt; G.rings = G.rings.filter(r => r.t < r.dur);

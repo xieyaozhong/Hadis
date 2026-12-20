@@ -228,6 +228,7 @@ function drawGround(t) {
   for (const z of G.zones) {
     const a = Math.min(1, z.t * 4, (z.dur - z.t) * 2);
     if (z.kind === 'lava') lavaDraw(z, a);
+    else if (z.kind === 'bog') { c.fillStyle = rgba('#3a2a4a', 0.55 * a); circ(c, z.x, z.y, z.r); c.strokeStyle = rgba('#8a6ab0', 0.6 * a); c.lineWidth = 3; c.beginPath(); c.arc(z.x, z.y, z.r * 0.92, 0, TAU); c.stroke(); c.fillStyle = rgba('#b89ad8', 0.5 * a); for (let i = 0; i < 5; i++) { const k = (t * 0.6 + i * 0.21) % 1, an = i * 2.4 + z.x; circ(c, z.x + Math.cos(an) * z.r * 0.5, z.y + Math.sin(an) * z.r * 0.5, 4 + k * 6); } }   // 卡爾曼的枯萎之地：會讓人變慢
     else { c.save(); c.translate(z.x, z.y); c.rotate(t * 9); c.strokeStyle = rgba(GODS.morrigan.color, 0.8 * a); c.lineWidth = 4; for (let i = 0; i < 4; i++) { c.rotate(TAU / 4); c.beginPath(); c.arc(0, 0, z.r * 0.72, 0, 1.0); c.stroke(); } c.fillStyle = rgba(GODS.morrigan.color, 0.14 * a); circ(c, 0, 0, z.r); c.restore(); }
   }
   for (const p of G.projs) if (p.kind === 'rift') { c.save(); c.translate(p.x, p.y); c.rotate(t * 11); c.strokeStyle = rgba(p.color, 0.85); c.lineWidth = 5; for (let i = 0; i < 3; i++) { c.rotate(TAU / 3); c.beginPath(); c.arc(0, 0, p.r * 0.7, 0, 1.3); c.stroke(); } c.fillStyle = rgba(p.color, 0.16); circ(c, 0, 0, p.r); c.restore(); }
@@ -432,6 +433,15 @@ function drawHUD(t) {
     const bw = Math.min(vw * 0.7, 520) * (mini ? 0.72 : 1), by = top + 86 * u + (vw > 700 ? -70 * u : 0);
     bar(c, vw / 2 - bw / 2, by, bw, (mini ? 8 : 11) * u, boss.hp / boss.maxHp, mini ? '#ffb03a' : boss.phase ? '#ff7a1a' : '#ff5a3a');
     text(c, boss.def.name, vw / 2, by - 13 * u, 15 * u, '#ffe9d0', 'center', 900);
+  }
+  // 小首領頭上的台詞泡泡
+  for (const s of G.says || []) {
+    const e = s.e; if (!e.dead) { s.x = e.x; s.y = e.y; } if (s.t > s.dur) continue;
+    const top = (PX.on ? PX.top(e) : GFX.on ? GFX.top(e) : 110) + 18, x = sX(s.x, s.y), y = sY(s.x, s.y, top), a = Math.min(1, s.t * 6, (s.dur - s.t) * 3), fs = 13 * u;
+    c.save(); c.globalAlpha = a; c.font = `700 ${fs}px 'Noto Serif TC', serif`; const w = Math.min(vw * 0.8, c.measureText(s.text).width + 18 * u), h = fs + 12 * u, bx = clamp(x - w / 2, 6, vw - w - 6), by = clamp(y - h - 8 * u, 70 * u, vh - h - 10);
+    c.fillStyle = 'rgba(12,10,18,0.86)'; c.strokeStyle = e.mini ? e.mini.color : '#ffd76a'; c.lineWidth = 1.5 * u; c.beginPath(); c.roundRect(bx, by, w, h, 7 * u); c.fill(); c.stroke();
+    c.beginPath(); c.moveTo(clamp(x, bx + 10, bx + w - 10) - 5 * u, by + h); c.lineTo(clamp(x, bx + 10, bx + w - 10), by + h + 7 * u); c.lineTo(clamp(x, bx + 10, bx + w - 10) + 5 * u, by + h); c.fill();
+    c.fillStyle = '#f6e9d2'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s.text, bx + w / 2, by + h / 2 + 1, w - 12 * u); c.restore();
   }
   // 畫面外敵人指示
   for (const e of G.enemies) {

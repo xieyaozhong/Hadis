@@ -160,22 +160,35 @@ const SCENES = [
     { name: '礁岸', tint: 'rgba(40,150,140,0.32)', acc: '#7fe0c8', deco: ['puddle', 'shell', 'shell', 'star', 'reed'], prop: 'coral', wall: 'vines', lay: ['diag', 'ring', 'two', 'none'], pal: { trim: '#8fe6d6', glow: '#7fe0c8', ember: '#bff7ec', moss: '#2f8a80', void1: '#0a2e30', tileA: '#2f4f52', tileB: '#284548', floor: '#203a3c' } },
     { name: '觀星頂', tint: 'rgba(110,80,220,0.3)', acc: '#c9a8ff', deco: ['stars', 'stars', 'rune'], prop: 'crystal', wall: 'icicles', lay: ['none', 'two', 'ring', 'four'], pal: { trim: '#d8c0ff', glow: '#c9a8ff', ember: '#e8dcff', void1: '#241a4a', tileA: '#3a3660', tileB: '#322e54', floor: '#2a2648' } }]
 ];
-/* 菁英房的小首領：每層四名，同一輪不重複。kind＝外型與基本打法沿用哪種怪物（放大、加名字與血條）；moves＝額外插進去的專屬招式 */
+/* 菁英房的小首領：每層四名，同一輪不重複。各有專屬造型（pxboss.js）、專屬招式與半血後的二階段（enemies.js 的 MINI_AI）。
+   kind＝3D 畫風與舊版備援沿用哪種怪物的模型；hp＝血量倍數；dmg＝每招基礎傷害；say＝登場／二階段／倒下的台詞 */
 const MINIS = [
-  [{ id: 'bloodcap', kind: 'redcap', name: '血帽頭目', title: '帽子從來沒乾過', color: '#ff5a4a', moves: ['rushes', 'summon'], adds: ['redcap', 3] },
-    { id: 'irusan', kind: 'catsith', name: '伊魯桑', title: '貓之王', color: '#b8ff5a', moves: ['leap', 'nova'] },
-    { id: 'whitehart', kind: 'stag', name: '白鹿王', title: '把獵人引進彼世的白鹿', color: '#eaf6ff', moves: ['rushes', 'beams'] },
-    { id: 'herne', kind: 'hunter', name: '獵王', title: '狂獵的領頭人', color: '#ffd76a', moves: ['volley', 'summon'], adds: ['hound', 4] }],
-  [{ id: 'donn', kind: 'bull', name: '唐．庫林格', title: '庫利的褐牛', color: '#ff8a3c', moves: ['rushes', 'shock'] },
-    { id: 'bogking', kind: 'bogman', name: '沼王', title: '在泥炭裡睡了千年', color: '#c8d84a', moves: ['rain', 'summon'], adds: ['bogman', 2] },
-    { id: 'cinder', kind: 'ember', name: '餘燼領主', title: '還在燒的那一個', color: '#ff7a2a', moves: ['lava', 'nova'] },
-    { id: 'eachuisge', kind: 'kelpie', name: '厄赫烏斯吉', title: '湖裡吃人的水馬', color: '#7fe0c8', moves: ['rushes', 'rain'] }],
-  [{ id: 'centurion', kind: 'raider', name: '佛摩爾百夫長', title: '塔下的守門人', color: '#8fe6d6', moves: ['shock', 'rushes', 'summon'], adds: ['raider', 2] },
-    { id: 'aibell', kind: 'banshee', name: '艾薇爾', title: '報喪女妖之后', color: '#ff7a9a', moves: ['nova', 'beams'] },
-    { id: 'faceless', kind: 'darkman', name: '無面者', title: '暗人之首', color: '#b48cff', moves: ['beams', 'volley'] },
-    { id: 'archdruid', kind: 'druid', name: '大德魯伊', title: '背棄了橡樹的人', color: '#9be86b', moves: ['rain', 'wisps'] }]
+  [{ id: 'fachan', kind: 'fomor', name: '法漢', title: '一眼、一臂、一腿的山中巨人', color: '#7fb8ff', hp: 1.05, dmg: 10, speed: 150, r: 26,
+      say: ['（獨腳一蹬，整座山谷都在晃。）', '（牠的獨眼燒得發白。）', '（巨人單膝……單腿跪了下去。）'] },
+    { id: 'glaistig', kind: 'selkie', name: '格拉斯提格', title: '羊足的綠衣女', color: '#9be86b', hp: 0.95, dmg: 9, speed: 235, r: 22, keep: 240,
+      say: ['來呀，到水邊來，讓我替你梳頭。', '你看見我的腳了？那就別想走了。', '……裙子……弄髒了……'] },
+    { id: 'afanc', kind: 'kelpie', name: '阿凡克', title: '湖底的巨獸', color: '#7fd8c8', hp: 1.1, dmg: 10, speed: 160, r: 32, keep: 300,
+      say: ['（湖面鼓起一個大包，有什麼東西爬了出來。）', '（阿凡克甩尾，整片湖水跟著翻起來。）', '（巨獸沉回了湖底。）'] },
+    { id: 'aillen', kind: 'banshee', name: '艾倫', title: '吹火的豎琴手', color: '#ffb05a', hp: 0.95, dmg: 9, speed: 150, r: 22, keep: 320,
+      say: ['聽一曲吧。聽完，你就睡著了。', '醒著的人，就用火燒。', '弦……斷了……'] }],
+  [{ id: 'twrch', kind: 'bull', name: '特爾赫．特魯伊斯', title: '耳間藏著梳與剪的野豬王', color: '#ff8a5a', hp: 1.15, dmg: 12, speed: 165, r: 34,
+      say: ['（野豬王的鬃毛豎了起來，耳間的銀梳閃著光。）', '（牠的獠牙燒得通紅，地被犁開了。）', '（巨大的野豬倒下，銀梳滾到你腳邊。）'] },
+    { id: 'carman', kind: 'druid', name: '卡爾曼', title: '讓麥田枯死的女巫', color: '#c9a8ff', hp: 1, dmg: 10, speed: 120, r: 24, keep: 340,
+      say: ['你們的麥子，我一穗一穗都記得怎麼弄死。', '黑暗、邪惡、暴力——我的兒子們，來！', '……我的……兒子們……'] },
+    { id: 'scathach', kind: 'raider', name: '斯卡哈', title: '影之國的女武神', color: '#ff6a7a', hp: 1.1, dmg: 11, speed: 205, r: 24,
+      say: ['庫丘林在我這裡學了一年。你撐得過一分鐘嗎？', '鮭魚躍、雷霆擊——還有，迦耶伯格。', '……好。你可以出師了。'] },
+    { id: 'roth', kind: 'wisp', name: '羅斯．拉瑪赫', title: '盲眼德魯伊的雷火飛輪', color: '#ffe066', hp: 1, dmg: 11, speed: 220, r: 30,
+      say: ['（飛輪的輻條間劈啪作響，火花四濺。）', '（輪子燒成了一圈白光。）', '（飛輪倒在地上，慢慢停止了轉動。）'] }],
+  [{ id: 'muirdris', kind: 'raider', name: '穆爾德里斯', title: '把弗格斯嚇破膽的海獸', color: '#7fe0e8', hp: 1.15, dmg: 12, speed: 130, r: 34,
+      say: ['（礁石動了。那是一副殼。）', '（殼縫裡噴出了海水。）', '（海獸縮回殼裡，再也不動了。）'] },
+    { id: 'greenknight', kind: 'fomor', name: '綠騎士', title: '持冬青與巨斧的砍頭遊戲', color: '#7ad87a', hp: 1.1, dmg: 12, speed: 150, r: 30,
+      say: ['來玩個遊戲：你砍我一斧，一年後我還你一斧。', '（頭掉了。牠彎腰撿起頭，頭還在笑。）', '……明年……這一天……'] },
+    { id: 'fintan', kind: 'wisp', name: '芬坦', title: '活了五千年、化成巨鷹的人', color: '#ffd76a', hp: 0.95, dmg: 11, speed: 210, r: 28, keep: 300,
+      say: ['我看過洪水，也看過你這樣的人來了又走。', '五千年的眼睛，看得見你下一步。', '……又……要換一個身體了……'] },
+    { id: 'bricriu', kind: 'darkman', name: '布里克留', title: '毒舌者', color: '#e07aff', hp: 1, dmg: 11, speed: 175, r: 22, keep: 280,
+      say: ['哎呀，這不是那個迷路的小戰士嗎？', '你知道別人背後都怎麼說你嗎？', '……說句好話……很難嗎……'] }]
 ];
-const MINI_HP = 460;                                       // 小首領的基礎血量（再乘上該層的血量倍率），不看原本是哪種怪
+const MINI_HP = 700;                                       // 小首領的基礎血量（再乘上該層的血量倍率與各自的倍數）
 const BOSS_SCENE = { queen: 1, dragon: 2, cethlenn: 2, balor: 2 };                 // 首領房的場景：女王在蘑菇圈、火龍在龍窟、塔頂兩位在觀星頂
 function roomPal(room) { return room && room.pal || BIOMES[room ? room.biome : 0].pal; }
 const BIOME_POOL = [

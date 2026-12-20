@@ -189,8 +189,8 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
   }
   function weapon(c, name, x, y, rot, s, push) { const r = T[name]; if (!r) return; c.save(); c.translate(x, y); c.rotate(rot); c.drawImage(img, r[0], r[1], r[2], r[3], -Math.round(r[2] * s / 2), -(r[3] - 4) * s - (push || 0), r[2] * s, r[3] * s); c.restore(); }
   const shadow = (c, x, y, rx) => { c.fillStyle = 'rgba(0,0,0,0.32)'; c.beginPath(); c.ellipse(x, y, rx, Math.max(1.5, rx * 0.42), 0, 0, TAU); c.fill(); };
-  const sizeOf = e => { const cfg = S[e.kind], s = cfg && cfg.s || 1; if (PB.kinds[e.kind]) return PB.top(e) - (e.mounted ? 34 : 0); if (e.kind === 'crom') return 46; if (e.kind === 'ogham') return 30; if (e.kind === 'wisp') return 16; if (cfg && cfg.q) return (Q[cfg.q][0].height - 4) * s; const r = cfg ? rectOf(cfg, false, 0, false) : [0, 0, 16, 16]; return r[3] * s; };
-  PX.top = e => (sizeOf(e) + (e.mounted ? 34 : 0) + (S[e.kind] && S[e.kind].float || 0)) / K * (e.mini ? 2 : e.elite ? 1.25 : 1) + 4;
+  const sizeOf = e => { const cfg = S[e.kind], s = cfg && cfg.s || 1; if (PB.hasMini(e)) return PB.miniTop(e); if (PB.kinds[e.kind]) return PB.top(e) - (e.mounted ? 34 : 0); if (e.kind === 'crom') return 46; if (e.kind === 'ogham') return 30; if (e.kind === 'wisp') return 16; if (cfg && cfg.q) return (Q[cfg.q][0].height - 4) * s; const r = cfg ? rectOf(cfg, false, 0, false) : [0, 0, 16, 16]; return r[3] * s; };
+  PX.top = e => (sizeOf(e) + (e.mounted ? 34 : 0) + (S[e.kind] && S[e.kind].float || 0)) / K * (e.mini && !PB.hasMini(e) ? 2 : e.elite && !e.mini ? 1.25 : 1) + 4;
 
   /* 畫一個敵人（或死亡殘影）；回傳畫的內容供死亡時重播 */
   function drawEnemy(c, e, t, ghost) {
@@ -198,7 +198,8 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
     const ho = ghost ? [0, 0] : hitOff(e); let [x, y] = P2(e.x + ho[0], e.y + ho[1]); const s = (cfg.s || 1) * (e.mini ? 2 : 1), k = sp ? clamp(1 - e.st / (e.boss ? 1.5 : 0.75), 0.05, 1) : 1, fl = e.flash > 0 || ghost;
     const al = (ghost ? ghost.a : e.alpha) * (cfg.alpha || 1) * (sp ? Math.min(1, k * 2) : 1); if (wu) x += Math.round(Math.sin(t * 46));
     const lift = (cfg.float ? cfg.float + Math.round(Math.sin(t * 2.4 + e.t) * 1.5) : 0) + (ghost ? 0 : Math.round(jumpK(e) * 14)), sq = ghost ? ghost.sq : 1;
-    if (!sp && !ghost) shadow(c, x, y, Math.max(4, e.r * K * (PB.kinds[e.kind] ? 1.25 : 0.9)));
+    if (!sp && !ghost) shadow(c, x, y, Math.max(4, e.r * K * (PB.kinds[e.kind] || PB.hasMini(e) ? 1.25 : 0.9)));
+    if (PB.hasMini(e)) { PB.drawMini(c, e, t, x, y, flip, fl, al, k, ghost); return; }   // 菁英小首領：專屬造型
     if (PB.kinds[e.kind]) { PB.draw(c, e, t, x, y, flip, fl, al, k, ghost); return; }   // 首領：原尺寸逐格繪製（pxboss.js）
     if (e.kind === 'wisp') {                               // 鬼火：一團飄著的冷光，膨脹要炸時轉紅
       const by = y - 9 - Math.round(Math.sin(t * 3 + (e.t || 0)) * 2), r = 3 + (wu ? 1 + (Math.floor(t * 14) & 1) : 0), col = fl ? '#ffffff' : wu ? '#ff8a6a' : '#9ff5ff'; c.globalAlpha = al;
