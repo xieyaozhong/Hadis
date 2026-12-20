@@ -56,6 +56,12 @@ const SCRIPT = {
   puca: [['puca', 's', '嘿嘿嘿，稀客！半死不活的客人最好了，付錢爽快。'], ['cael', 'n', '你是……妖精？'], ['puca', 'n', '普卡！有時候是馬，有時候是山羊，今天是做生意的。環幣拿來，東西拿去，不二價！']],
   pucaLines: ['嘿嘿，又是你！錢帶夠了沒？', '今天的粥是昨天的，但價錢是今天的！', '不買也行，看一眼算你半個環幣——開玩笑的啦！'],
   boss: {
+    dragon: {
+      first: [['narr', 'n', '地面在震。熔岩的光裡，一顆、兩顆、三顆頭顱接連抬了起來。'], ['cael', 'a', '克魯阿罕的火龍……達格達說過，牠燒光過整個愛爾蘭的麥田。'], ['narr', 'n', '中間那顆頭盯著你，另外兩顆還半閉著眼。牠開始吸氣。']],
+      again: [['narr', 'n', '三首火龍艾連．特雷亨又盤在洞口，鼻孔裡冒著煙。'], ['cael', 'n', '還是你。這次我記得往哪邊躲了。']],
+      won: [['narr', 'n', '火龍認得你身上的焦味。牠的三條頸子同時繃直。'], ['cael', 's', '上次砍下的鱗片，我還留著一片。']],
+      dead: '三顆頭……總算都安靜了。', deadWho: 'cael'
+    },
     dullahan: {
       first: [['narr', 'n', '馬蹄聲停在你面前。騎士沒有頭——他把它提在手上，像提一盞燈。'], ['dullahan', 'n', '凱——爾——'], ['cael', 'a', '閉嘴。'], ['dullahan', 's', '還差一個音節。讓我把它說完，你就可以休息了。']],
       again: [['dullahan', 'n', '又是你。你的名字在我舌頭上都放涼了。']],
@@ -163,10 +169,10 @@ const Story = {
   hubNext() { const s = this.st(); return SCRIPT.hub.find(h => !s.seen[h.id] && h.if(s)) || null; },
   talkDagda(done) { const h = this.hubNext(); if (h) this.play(h.lines, () => { this.mark(h.id); done(); }); else this.play([['dagda', 's', pick(SCRIPT.hubIdle)]], done); },
   bossIntro(done) {
-    const id = BOSSES[G.run.biome].id, s = this.st(), b = SCRIPT.boss[id], key = 'boss_' + id;
+    const id = bossDef().id, s = this.st(), b = SCRIPT.boss[id], key = 'boss_' + id;
     const lines = !s.seen[key] ? b.first : s.kills[id] ? b.won : b.again; this.play(lines, () => { this.mark(key); done(); });
   },
-  bossKill(id) { const s = this.st(); s.kills[id] = (s.kills[id] || 0) + 1; saveGame(); const b = SCRIPT.boss[id]; if (b && b.dead) setTimeout(() => this.bark(id, b.dead, 'a'), 500); },
+  bossKill(id) { const s = this.st(); s.kills[id] = (s.kills[id] || 0) + 1; saveGame(); const b = SCRIPT.boss[id]; if (b && b.dead) setTimeout(() => this.bark(b.deadWho || id, b.dead, b.deadWho ? 'n' : 'a'), 500); },
   lowHp() { if (G.t - this.lastLow < 25) return; this.lastLow = G.t; this.bark('cael', pick(SCRIPT.lowHp), 'a'); },
   met(id) { return id === 'cael' || (id === 'dagda' ? this.seen('intro') : id === 'puca' ? this.seen('puca') : CAST[id] && GODS[id] ? !!this.st().met[id] : this.seen('boss_' + id)); }
 };

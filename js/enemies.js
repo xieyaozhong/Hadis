@@ -18,7 +18,7 @@ function spawnEnemy(kind, x, y, o = {}) {
   G.enemies.push(e); return e;
 }
 function spawnBoss() {
-  const run = G.run, room = G.room, d = BOSSES[run.biome], hs = 1 + 0.12 * run.heat;
+  const run = G.run, room = G.room, d = bossDef(), hs = 1 + 0.12 * run.heat;
   const b = baseEnemy({ kind: d.id, def: { name: d.name, title: d.title, heavy: true, gold: 60 }, boss: true, x: room.W * 0.4, y: room.H * 0.4, r: d.r, hp: d.hp * hs, maxHp: d.hp * hs, speed: d.speed, st: 1.5, dmgMul: 1 + 0.1 * run.heat, phase: 0, head: Math.PI * 0.25 });
   if (d.id === 'crom') { b.segs = []; for (let i = 0; i < 13; i++) b.segs.push({ x: b.x - i * 6, y: b.y - i * 6, r: Math.max(16, 32 - i * 1.3), gap: 34 - i * 0.7 }); }
   if (d.id === 'balor') b.onZero = balorPhase2;
@@ -188,6 +188,40 @@ const BOSS_AI = {
         if (ph) for (let i = 0; i < 26; i++) { shoot(b, i * 0.52, 250, 8 * m, { color: '#e0ffb0' }); if (i % 2) yield 0.06; }
       }
       b.anim = null; b.mode = 'chase'; yield 0.45;
+    }
+  },
+  /* 三首火龍艾連．特雷亨：甩尾、追著人掃的火息、火球齊射、飛起俯衝；半血後三顆頭都醒來，招式更密 */
+  *dragon(b) {
+    const m = b.dmgMul, room = G.room, turn = (a, c, k) => { let d = (c - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return a + clamp(d, -k, k); }; yield 1.5; let woke = false;
+    for (;;) {
+      const ph = b.hp < b.maxHp * 0.5 ? 1 : 0; b.phase = ph;
+      if (ph && !woke) { woke = true; b.mode = 'still'; b.anim = 'roar'; b.inv = 1.2; Sfx.play('roar'); shake(12); Story.bark('cael', '另外兩顆頭也醒了——', 'a'); for (let i = 0; i < 12; i++) shoot(b, i / 12 * TAU, 230, 8 * m, { color: '#ff8a3c' }); yield 1.2; }
+      b.mode = 'chase'; b.anim = null; b.breath = 0; yield rand(1.0, 1.8) * (ph ? 0.7 : 1);
+      const r = Math.random(), d = dist(b, G.P);
+      if (d < 230 && r < 0.3) {                                       // 甩尾：身邊一整圈
+        b.mode = 'still'; b.anim = 'windup'; addTele({ type: 'circle', x: b.x, y: b.y, r: 215, delay: 0.65, dmg: 14 * m, owner: b, color: '#ff7a2a' }); yield 0.65; b.anim = 'strike'; shake(8); yield 0.45;
+      } else if (r < 0.56) {                                          // 火息：先預警，再連噴數段，角度慢慢追著主角
+        for (let k = 0; k < 1 + ph; k++) {
+          b.mode = 'still'; b.facing = b.head = angTo(b, G.P); b.anim = 'windup';
+          addTele({ type: 'cone', x: b.x, y: b.y, ang: b.facing, half: 0.42, r: 470, delay: 0.85, dmg: 12 * m, owner: b, color: '#ff7a2a' }); yield 0.85;
+          b.anim = 'strike'; b.breath = 1; Sfx.play('roar'); shake(6);
+          for (let i = 0; i < 3 + ph; i++) { b.facing = b.head = turn(b.facing, angTo(b, G.P), 0.4); addTele({ type: 'cone', x: b.x, y: b.y, ang: b.facing, half: 0.36, r: 470, delay: 0.34, dmg: 9 * m, owner: b, color: '#ffb03a', quiet: true }); yield 0.34; }
+          b.breath = 0; b.anim = null; yield 0.4;
+        }
+      } else if (r < 0.8) {                                           // 火球齊射：落地後留下熔岩
+        b.mode = 'still'; b.anim = 'windup'; yield 0.45;
+        for (let i = 0, n = 6 + ph * 3; i < n; i++) {
+          const P = G.P, tx = clamp(P.x + (i ? rand(-260, 260) : 0), 60, room.W - 60), ty = clamp(P.y + (i ? rand(-260, 260) : 0), 60, room.H - 60);
+          lob(b, tx, ty, 0.95); addTele({ type: 'circle', x: tx, y: ty, r: 84, delay: 0.95, dmg: 10 * m, color: '#ff7a2a', boom: true, quiet: true, onDone() { G.zones.push({ from: 'e', kind: 'lava', x: tx, y: ty, r: 72, dur: 4, t: 0, tick: 0.5, acc: 0 }); } });
+          Sfx.play('shoot'); yield 0.12;
+        }
+        b.anim = null; yield 0.5;
+      } else {                                                        // 飛起俯衝：落點有紅圈，落地時向四周噴火星
+        b.mode = 'still'; b.anim = 'vanish'; b.inv = 1.7; Sfx.play('roar'); yield 0.55;
+        const P = G.P, tx = clamp(P.x, 90, room.W - 90), ty = clamp(P.y, 90, room.H - 90);
+        addTele({ type: 'circle', x: tx, y: ty, r: 165, delay: 0.95, dmg: 18 * m, color: '#ff5a2a', boom: true }); yield 0.8;
+        b.x = tx; b.y = ty; yield 0.15; b.anim = 'strike'; shake(14); const n = 12 + ph * 6; for (let i = 0; i < n; i++) shoot(b, i / n * TAU, 260, 8 * m, { color: '#ff8a3c' }); yield 0.6;
+      }
     }
   },
   *crom(b) {

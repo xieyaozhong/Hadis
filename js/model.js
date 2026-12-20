@@ -408,8 +408,8 @@ const MDL = {
   }
 };
 
-MDL.stag = MDL.bull = MDL.hound; MDL.elf = MDL.hunter; MDL.druid = MDL.banshee; MDL.lepre = MDL.bogman; MDL.raider = MDL.fomor;   // 3D 無法使用時，新敵人借用相近的舊模型
-const MDL_TOP = { stag: 40, bull: 40, elf: 96, druid: 98, lepre: 70, raider: 112, sluagh: 86, hound: 40, hunter: 96, bogman: 70, fomor: 112, banshee: 98, darkman: 108, ogham: 78, dullahan: 130, crom: 96, balor: 150 };
+MDL.dragon = MDL.balor; MDL.stag = MDL.bull = MDL.hound; MDL.elf = MDL.hunter; MDL.druid = MDL.banshee; MDL.lepre = MDL.bogman; MDL.raider = MDL.fomor;   // 3D 無法使用時，新敵人借用相近的舊模型
+const MDL_TOP = { stag: 40, bull: 40, elf: 96, druid: 98, lepre: 70, raider: 112, sluagh: 86, hound: 40, hunter: 96, bogman: 70, fomor: 112, banshee: 98, darkman: 108, ogham: 78, dullahan: 130, crom: 96, balor: 150, dragon: 150 };
 
 /* 克羅姆．克魯赫：黃金面具、公羊角的巨蛇 */
 function mdlCromSeg(s, i, n, t) {

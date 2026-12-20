@@ -154,6 +154,64 @@ const PB = (function () {
     });
   }
 
+  /* ---------- 三首火龍艾連．特雷亨 ---------- */
+  const R1 = '#b42c1c', R2 = '#7c1812', R3 = '#e2602f', RS = '#96221a', BE = '#f0b452', BE2 = '#c47e2a', WM = '#8c1e18', WM2 = '#c9442c', HN = '#efe4c8', F1 = '#ff7a1a', F2 = '#ffd040', F3 = '#fff6c8';
+  const bez = (a, b, c, n) => { const o = []; for (let i = 0; i <= n; i++) { const u = i / n, v = 1 - u; o.push([v * v * a[0] + 2 * v * u * b[0] + u * u * c[0], v * v * a[1] + 2 * v * u * b[1] + u * u * c[1]]); } return o; };
+  /* 一條頸子：沿曲線由粗到細的圓管，喉側一排腹甲，背側一排骨刺 */
+  function drNeck(q, pts, t0, t1, col, be, be2) {
+    const n = pts.length - 1, th = i => t0 + (t1 - t0) * i / n, nr = i => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; };
+    for (let i = 1; i < n; i += 2) { const v = nr(i), r = th(i) / 2, x = pts[i][0] - v[0] * r, y = pts[i][1] - v[1] * r; q.p([[x + v[1] * 2, y - v[0] * 2], [x - v[0] * 5, y - v[1] * 5], [x - v[1] * 2, y + v[0] * 2]], HN); }
+    for (let i = 0; i <= n; i++) q.e(pts[i][0], pts[i][1], th(i) / 2, th(i) / 2, col);
+    for (let i = 0; i <= n; i++) { const v = nr(i), r = th(i) / 2 - 1.5; q.r(pts[i][0] + v[0] * r - 1, pts[i][1] + v[1] * r - 1, 2, 2, i % 2 ? be2 : be); if (i < n) { const w = nr(i + 1), r2 = th(i + 1) / 2 - 1.5; q.r((pts[i][0] + v[0] * r + pts[i + 1][0] + w[0] * r2) / 2 - 1, (pts[i][1] + v[1] * r + pts[i + 1][1] + w[1] * r2) / 2 - 1, 2, 2, be); } }
+  }
+  const drHead = (q, x, y, s, open, col) => {                // 朝右的龍頭：吻部、下顎、後掠的雙角、頰鰭、鼻角
+    const P = pts => pts.map(v => [x + v[0] * s, y + v[1] * s]), dk = col === R1 ? R2 : '#5a100c';
+    q.p(P([[-7, -5], [-19, -13], [-17, -16], [-4, -8]]), HN).p(P([[-3, -7], [-12, -19], [-9, -21], [1, -9]]), HN);
+    q.p(P([[-5, 2], [2, 3], [15, 3 + open], [12, 6 + open], [0, 7 + open * 0.4], [-5, 5]]), dk);          // 下顎以後端為軸張開
+    q.p(P([[-8, -6], [2, -9], [14, -4], [19, 0], [15, 3], [2, 3], [-7, 2]]), col).p(P([[-7, 0], [-14, 6], [-5, 4]]), WM2).p(P([[-8, -3], [-14, -1], [-7, 0]]), WM2).p(P([[12, -5], [15, -9], [16, -3]]), HN).p(P([[4, -9], [6, -12], [8, -8]]), HN);
+  };
+  const drFace = (q, x, y, s, open, hot, awake) => {         // 眉、眼、鼻孔、牙與口中的火光（不受光）；沒醒的頭只睜著一條縫
+    q.l(x + 2 * s, y - 5 * s - 2, x + 8 * s, y - 5 * s - 1, '#4a0e0c');
+    if (awake) q.r(x + 4 * s, y - 5 * s, 3, 2, '#ffe060').d(x + 5 * s + 1, y - 5 * s, INK); else q.r(x + 4 * s, y - 5 * s + 1, 3, 1, '#c98a2c');
+    q.d(x + 17 * s, y - 1 * s, INK).l(x + 2 * s, y + 3 * s, x + 14 * s, y + 3 * s, '#4a0e0c');
+    for (let i = 3; i <= 12; i += 3) q.d(x + i * s, y + 3 * s, HN);
+    if (open > 1) { const P = pts => pts.map(v => [x + v[0] * s, y + v[1] * s]); q.p(P([[3, 4], [15, 4], [14, 2 + open]]), hot ? F1 : '#3a0a08'); if (hot) q.p(P([[7, 4], [15, 4], [14, 1 + open]]), F2).p(P([[11, 4], [15, 4], [14.5, open]]), F3); for (let i = 5; i <= 13; i += 4) q.d(x + i * s, y + (2 + open * (i - 2) / 12) * s, HN); }
+  };
+  function wing(q, rx, ry, fl, c1, c2, c0) {                // 蝙蝠式的皮膜翅：腕、三根指骨，指骨之間是一片片下緣內凹的膜
+    const w = [rx - 12, ry - 30 + fl], t1 = [rx - 46, ry - 36 + fl * 1.6], t2 = [rx - 56, ry - 12 + fl], t3 = [rx - 43, ry + 9 + fl * 0.4], t4 = [rx - 12, ry + 10], mid = (a, b, k) => [(a[0] + b[0]) / 2 + (w[0] - (a[0] + b[0]) / 2) * k, (a[1] + b[1]) / 2 + (w[1] - (a[1] + b[1]) / 2) * k];
+    q.p([w, t1, mid(t1, t2, 0.3), t2], c1).p([w, t2, mid(t2, t3, 0.32), t3], c0).p([w, t3, mid(t3, t4, 0.3), t4, [rx, ry]], c1);
+    q.l(w[0], w[1], t1[0], t1[1], c2).l(w[0], w[1], t2[0], t2[1], c2).l(w[0], w[1], t3[0], t3[1], c2).l(w[0], w[1], t4[0], t4[1], c2).l(rx, ry, w[0], w[1], c2, 3);
+    q.p([[w[0] - 1, w[1]], [w[0] + 1, w[1] - 7], [w[0] + 3, w[1]]], HN).d(t1[0], t1[1], HN).d(t2[0], t2[1], HN).d(t3[0], t3[1], HN);
+  }
+  function dragon(f, pose, awake) {                         // pose：idle、walk、breath（蓄力與噴火）、fly（飛起俯衝）；awake：另外兩顆頭醒了沒
+    return stack(176, 128, (part, meta) => {
+      const walk = pose === 'walk', fly = pose === 'fly', br = pose === 'breath', B = walk ? f & 1 : f === 1 || f === 2 ? 1 : 0, sw = Math.round(Math.sin(f * Math.PI / 2) * 3), st = walk ? [-4, 0, 4, 0][f] : 0, nod = [0, 1, 0, -1][f];
+      const fl = fly ? [-16, 8, -16, 8][f] : [-6, 0, 8, 0][f], tk = fly ? 5 : 0, open = br ? 6 : 1, so = br && awake ? 4 : 1;
+      part(q => wing(q, 20, -47 + B, fl + 6, '#5e1410', WM, '#4a0e0c'));                                  // 另一側的翅膀
+      part(q => { let tx = 0, ty = 0; for (let i = 0; i < 10; i++) { tx = -28 - i * 5.2; ty = -22 + i * 1.1 - (i > 5 ? (i - 5) * 4.5 : 0) + sw * i / 9 + B; const r = 10 - i * 0.85; if (i % 2 === 1 && i < 9) q.p([[tx - 2, ty - r * 0.7], [tx - 1, ty - r * 0.8 - 6 + i * 0.3], [tx + 2, ty - r * 0.7]], HN); q.e(tx, ty, r, r * 0.85, R1); if (i < 8) q.r(tx - 3, ty + r * 0.85 - 2, 6, 2, i % 2 ? BE2 : BE); } q.p([[tx + 2, ty], [tx - 9, ty - 8], [tx - 5, ty], [tx - 9, ty + 7]], R3).l(tx, ty, tx - 8, ty, HN); });   // 尾巴與尾鰭
+      const hind = (q, x0, s, c) => { q.e(x0, -19 + B - tk, 10, 11, c).l(x0 + 4, -11 + B - tk, x0 - 3 + s, -6 - tk, c, 6).r(x0 - 6 + s, -5 - tk, 13, 5, c).p([[x0 + 7 + s, -5 - tk], [x0 + 11 + s, -1 - tk], [x0 + 7 + s, -1 - tk]], HN).r(x0 + 2 + s, -2 - tk, 2, 2, HN).r(x0 - 3 + s, -2 - tk, 2, 2, HN); };
+      const fore = (q, x0, s, c) => { q.e(x0, -19 + B - tk, 7, 9, c).l(x0 - 1, -12 + B - tk, x0 + 2 + s, -6 - tk, c, 5).r(x0 - 2 + s, -5 - tk, 11, 5, c).p([[x0 + 9 + s, -5 - tk], [x0 + 13 + s, -1 - tk], [x0 + 9 + s, -1 - tk]], HN).r(x0 + 5 + s, -2 - tk, 2, 2, HN).r(x0 + 1 + s, -2 - tk, 2, 2, HN); };
+      part(q => { hind(q, -26, -st, R2); fore(q, 8, st, R2); });
+      const hA = [0, -86 + B + nod], hC = br ? [52, -33 + B] : [54, -41 + B - nod], hM = br ? [50, -54 + B] : [44, -70 + B + nod];
+      part(q => { drNeck(q, bez([4, -40 + B], [-14, -62 + B], [hA[0] - 4, hA[1] + 4], 12), 11, 6, R2, BE2, '#8a5a1e'); drHead(q, hA[0], hA[1], 0.8, so > 1 ? 3 : 1, R2); });   // 後頸與後首
+      part(q => drFace(q, hA[0], hA[1], 0.8, so > 1 ? 3 : 1, br && awake, awake), FLAT);
+      part(q => {                                                                                         // 軀幹與鱗片
+        q.e(-22, -24 + B, 12, 12, R1).e(-6, -26 + B, 24, 14, R1).e(14, -30 + B, 13, 13, R1);
+        for (let gy = -37, k = 0; gy <= -15; gy += 4, k++) for (let gx = -27 + (k & 1) * 3; gx <= 22; gx += 6) { const u = (gx + 6) / 24, v = (gy + 26) / 14; if (u * u + v * v > 0.72) continue; q.d(gx, gy + B, RS).d(gx + 1, gy + 1 + B, RS).d(gx + 2, gy + B, RS); if (v < -0.05 && u < 0.45) q.d(gx + 1, gy - 1 + B, R3); }
+      });
+      part(q => { q.p([[-26, -17 + B], [16, -20 + B], [28, -32 + B], [24, -16 + B], [-18, -10 + B]], BE); for (let i = -22; i <= 20; i += 5) q.l(i, -18 + B, i + 1, -11 + B, BE2); });   // 腹甲
+      part(q => { for (let i = 0; i < 6; i++) { const bx = -30 + i * 8, by = -36 + B - Math.sin(i / 5 * Math.PI) * 4; q.p([[bx - 3, by], [bx - 1, by - 9], [bx + 3, by]], HN); } });           // 背棘
+      part(q => { hind(q, -18, st, R1); fore(q, 16, -st, R1); });
+      part(q => { drNeck(q, bez([20, -27 + B], [42, -17 + B], [hC[0] - 5, hC[1] + 2], 12), 11, 6, R1, BE, BE2); drHead(q, hC[0], hC[1], 0.85, so, R1); });   // 前頸與前首
+      part(q => drFace(q, hC[0], hC[1], 0.85, so, br && awake, awake), FLAT);
+      part(q => { drNeck(q, bez([14, -36 + B], [br ? 18 : 12, br ? -62 + B : -68 + B], [hM[0] - 6, hM[1] + 3], 14), 13, 7, R1, BE, BE2); drHead(q, hM[0], hM[1], 1, open, R1); });   // 主頸與主首
+      part(q => drFace(q, hM[0], hM[1], 1, open, br, true), FLAT);
+      part(q => wing(q, -4, -40 + B, fl, WM, WM2, '#74161a'));                                             // 靠近觀者的翅膀
+      part(q => { for (let i = 0; i < 4; i++) q.d(-50 + i * 13 + (f * 5) % 9, -8 - ((f * 7 + i * 5) % 12), i % 2 ? F2 : F1); if (br) { q.d(hM[0] + 21, hM[1] + 3, F3).d(hM[0] + 23, hM[1] + 6, F2); if (awake) q.d(hC[0] + 19, hC[1] + 3, F2).d(hA[0] + 17, hA[1] + 3, F2); } }, FLAT);   // 火星
+      meta.mouth = [hM[0] + 17, hM[1] + 5]; meta.top = 100;
+    });
+  }
+
   /* ---------- 快取與繪製 ---------- */
   const cache = {}, get = (key, make) => { let v = cache[key]; if (!v) { v = cache[key] = make(); v.w = null; } return v; }, white = s => s.w || (s.w = mask(s));
   function blit(c, s, x, y, flip, al, clip, fl) {
@@ -163,7 +221,7 @@ const PB = (function () {
   }
   function wield(c, spr, x, y, rot, fl) { c.save(); c.translate(x, y); c.rotate(rot); c.drawImage(fl ? white(spr) : spr, -(spr.width >> 1), -(spr.height >> 1)); c.restore(); }
   const glow = (c, x, y, r, col) => { c.globalCompositeOperation = 'lighter'; c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.globalCompositeOperation = 'source-over'; };
-  const api = { kinds: { dullahan: 1, balor: 1 }, top: e => e.kind === 'balor' ? 96 : e.mounted ? 88 : 62 };
+  const api = { kinds: { dullahan: 1, balor: 1, dragon: 1 }, top: e => e.kind === 'dragon' ? 100 : e.kind === 'balor' ? 96 : e.mounted ? 88 : 62 };
   /* e：敵人（或死亡殘影的快照）；(x,y)＝腳底的畫布座標；k＝從地面升起的比例 */
   api.draw = function (c, e, t, x, y, flip, fl, al, k, ghost) {
     const wu = e.anim === 'windup', stk = e.anim === 'strike', mv = e.moving || (stk && e.mode === 'dir'), dir = flip ? -1 : 1, f4 = n => Math.floor((t + (e.t || 0)) * n) % 4, clip = ghost ? ghost.sq : k;
@@ -180,6 +238,18 @@ const PB = (function () {
       if (!back && clip >= 1) wield(c, SWORD, x + dir * h[0], y + h[1], rot, fl);
       return;
     }
+    if (e.kind === 'dragon') {
+      const up = ghost ? 0 : Math.round((1 - clamp(e.alpha, 0, 1)) * 70), pose = up > 3 ? 'fly' : wu || e.breath ? 'breath' : mv ? 'walk' : 'idle', f = f4(pose === 'fly' ? 8 : mv ? 7 : 3), aw = e.phase ? 1 : 0, s = get('dg' + f + pose + aw, () => dragon(f, pose, aw)), m = s.meta.mouth, mx = x + dir * m[0], my = y + m[1] - up;
+      if ((wu || e.breath) && !ghost) glow(c, mx, my, e.breath ? 13 : 8, 'rgba(255,150,40,0.3)');
+      blit(c, s, x, y - up, flip, ghost ? al : Math.max(al, 0.55), clip, fl);
+      if (e.breath && !ghost) {                               // 火息：從口中噴出、落到地面的扇形預警範圍裡，一團團由小變大的像素火焰
+        const a = scrAng(e.facing), cs = Math.cos(a), sn = Math.sin(a), L = 470 * PX.K, sp = Math.tan(0.33), hx = mx - x, hy = my - y;
+        for (let i = 0; i < 96; i++) { const u = (i * 0.618 + t * 2.1) % 1, ln = ((i * 7919) % 97) / 48 - 1 + Math.sin(t * 7 + i) * 0.12, d = u * L, lift = Math.pow(1 - Math.min(1, u / 0.42), 2), j = ln * d * sp, w = Math.round(3 + u * 9), heat = (1 - u) * (1 - Math.abs(ln) * 0.55) + (i % 5 === 0 ? 0.15 : 0), px = Math.round(x + cs * d - sn * j + hx * lift), py = Math.round(y + sn * d + cs * j + hy * lift);
+          c.fillStyle = heat > 0.72 ? F3 : heat > 0.45 ? F2 : heat > 0.2 ? F1 : '#a8281c'; c.globalAlpha = heat > 0.2 ? 1 : 0.6; c.fillRect(px - (w >> 1), py - (w >> 1), w, w); }
+        c.globalAlpha = 1;
+      }
+      return;
+    }
     const lid = e.lasers ? 2 : wu || e.phase ? (wu ? 2 : 1) : 0, pose = wu ? 'wind' : mv ? 'walk' : 'idle', f = pose === 'wind' ? 0 : f4(mv ? 7 : 2.5), s = get('b' + f + pose + lid, () => balor(f, pose, lid)), h = s.meta.hand;
     if (lid && !ghost) glow(c, x, y - s.meta.eye[1], lid === 2 ? 16 + Math.sin(t * 20) * 2 : 9, lid === 2 ? 'rgba(255,150,40,0.3)' : 'rgba(255,90,20,0.2)');
     blit(c, s, x, y, flip, al, clip, fl);
@@ -193,6 +263,7 @@ const PB = (function () {
   };
   /* 測試用：把首領的幾個姿勢排成一張圖 */
   api.sheet = function (k) {
+    if (k < 0) { const l2 = [dragon(0, 'idle', 0), dragon(2, 'walk', 1), dragon(0, 'breath', 1), dragon(0, 'fly', 1)], W2 = l2.length * 180 + 8, c2 = mk(W2 * -k, 132 * -k), x2 = c2.getContext('2d'); x2.imageSmoothingEnabled = false; x2.fillStyle = '#2a3a34'; x2.fillRect(0, 0, c2.width, c2.height); l2.forEach((s, i) => x2.drawImage(s, (4 + i * 180) * -k, 2 * -k, s.width * -k, s.height * -k)); return c2; }
     const list = [dullahanFoot(0, 'idle'), dullahanFoot(0, 'run'), dullahanFoot(0, 'wind'), dullahanRide(0, 'idle', false), dullahanRide(0, 'idle', true), dullahanRide(2, 'wind', true), balor(0, 'idle', 0), balor(0, 'walk', 1), balor(0, 'wind', 2), cromHead(0, false), cromHead(0, true), cromSeg(9, 0), cromSeg(7, 1)];
     const W = list.reduce((a, s) => a + s.width + 4, 8), c = mk(W * k, 118 * k), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.fillStyle = '#2a3a34'; x.fillRect(0, 0, c.width, c.height); let X = 4;
     for (const s of list) { x.drawImage(s, X * k, (114 - s.height) * k, s.width * k, s.height * k); X += s.width + 4; }

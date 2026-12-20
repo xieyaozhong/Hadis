@@ -312,9 +312,33 @@ const GFX = { on: false, state: 'none', progress: 0, err: null, shadows: true };
   }
   Crom.prototype.look = Actor.prototype.look; Crom.prototype.dispose = Ogham.prototype.dispose = function () { scene.remove(this.grp); for (const m of this.mats) m.dispose(); for (const o of this.own) o.dispose(); };
 
+  class Dragon {                                           // 三首火龍：橢球身軀、三條頸與頭、皮膜翅、尖刺長尾
+    constructor(e) {
+      this.grp = new THREE.Group(); this.K = { top: 190 }; this.red = lam(0xb42c1c, { emissive: 0x1c0402 }); this.dark = lam(0x7c1812); this.belly = lam(0xf0b452); this.bone = lam(0xefe4c8); this.wingM = lam(0x8c1e18, { side: THREE.DoubleSide }); this.fire = basic(0xffd040);
+      this.mats = [this.red, this.dark, this.belly, this.bone, this.wingM]; this.own = [this.fire]; this.em = new THREE.Color(0x1c0402); this.dead = 0; this.yaw = null;
+      const add = (geo, mat, sx, sy, sz, x, y, z, par) => { const m = new THREE.Mesh(geo, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.castShadow = true; (par || this.body).add(m); return m; };
+      this.body = new THREE.Group(); this.grp.add(this.body); add(GEO.sph, this.red, 44, 34, 62, 0, 56, 0); add(GEO.sph, this.belly, 34, 20, 52, 0, 40, 4);
+      for (const [x, z] of [[-30, 34], [30, 34], [-34, -36], [34, -36]]) { add(GEO.cyl, this.dark, 11, 46, 11, x, 23, z); add(GEO.box, this.dark, 22, 8, 30, x, 4, z + 8); }
+      for (let i = 0; i < 7; i++) { add(GEO.sph, this.red, 20 - i * 2.4, 18 - i * 2.2, 22, 0, 52 - i * 3, -64 - i * 20); if (i % 2 === 0) add(GEO.cone, this.bone, 5, 16, 5, 0, 72 - i * 5, -64 - i * 20); }
+      for (let i = 0; i < 5; i++) add(GEO.cone, this.bone, 6, 20, 6, 0, 94, 34 - i * 18);
+      this.necks = [[0, 1, 1], [-30, 0.8, 0.82], [30, 0.8, 0.82]].map(([x, h, s]) => { const g = new THREE.Group(); g.position.set(x * 0.6, 70, 44); this.body.add(g); for (let i = 0; i < 4; i++) add(GEO.sph, this.red, 15 * s, 17 * s, 15 * s, x * 0.12 * i, 18 * i * h, 13 * i, g);
+        const hd = new THREE.Group(); hd.position.set(x * 0.5, 76 * h, 54); g.add(hd); add(GEO.box, this.red, 26 * s, 20 * s, 44 * s, 0, 0, 12, hd); add(GEO.box, this.dark, 22 * s, 8 * s, 38 * s, 0, -13 * s, 12, hd).name = 'jaw'; for (const sd of [-1, 1]) { add(GEO.cone, this.bone, 5 * s, 30 * s, 5 * s, sd * 9 * s, 16 * s, -14, hd).rotation.x = -1.0; add(GEO.sph, this.fire, 3.5 * s, 3.5 * s, 3.5 * s, sd * 13 * s, 4 * s, 20, hd); } return { g, hd, jaw: hd.getObjectByName('jaw'), x }; });
+      const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 40, 70, -10, 150, 60, -30, 0, 0, 0, 150, 60, -30, 165, -10, -70, 0, 0, 0, 165, -10, -70, 110, -40, -90, 0, 0, 0, 110, -40, -90, 20, -20, -50], 3)); wg.computeVertexNormals(); this.own.push(wg);
+      this.wings = [-1, 1].map(sd => { const m = new THREE.Mesh(wg, this.wingM); m.scale.x = sd; m.position.set(sd * 26, 84, 10); m.castShadow = true; this.body.add(m); return m; });
+      scene.add(this.grp);
+    }
+    update(e, dt) {
+      const t = G.t, wu = e.anim === 'windup', up = (1 - clamp(e.alpha, 0, 1)) * 260, fl = Math.sin(t * (up > 10 ? 9 : 2.4)) * (up > 10 ? 0.7 : 0.22);
+      this.body.position.y = up + Math.sin(t * 2) * 2; this.wings.forEach((w, i) => { w.rotation.z = (i ? 1 : -1) * (fl - 0.15); });
+      this.necks.forEach((n, i) => { n.g.rotation.x = (wu || e.breath ? 0.55 : 0.1) + Math.sin(t * 1.7 + i * 2) * 0.07; n.g.rotation.y = Math.sin(t * 1.3 + i * 2.1) * 0.12; n.jaw.position.y = -13 - (wu || e.breath ? 9 : 0); });
+      this.fire.color.set(e.breath ? '#fff6c8' : wu ? '#ffb03a' : '#ffd040');
+    }
+    die() { this.fall = true; }
+  }
+  Dragon.prototype.look = Actor.prototype.look; Dragon.prototype.place = Actor.prototype.place; Dragon.prototype.dispose = function () { scene.remove(this.grp); for (const m of this.mats) m.dispose(); for (const o of this.own) o.dispose(); };
   function actorFor(e) {
     let a = actors.get(e); if (a) return a;
-    const K = KINDS[e.kind]; a = e.kind === 'ogham' ? new Ogham() : e.kind === 'crom' ? new Crom(e) : K && K.q ? new Beast(e.kind) : new Actor(K ? e.kind : 'sluagh');
+    const K = KINDS[e.kind]; a = e.kind === 'ogham' ? new Ogham() : e.kind === 'crom' ? new Crom(e) : e.kind === 'dragon' ? new Dragon(e) : K && K.q ? new Beast(e.kind) : new Actor(K ? e.kind : 'sluagh');
     a.chill = new THREE.Color(0x12303f); a.gold = new THREE.Color(0x3a2800); actors.set(e, a); return a;
   }
   GFX.top = e => { const K = KINDS[e.kind], t = K ? K.top : e.kind === 'ogham' ? 118 : 110; return (t + (e.mounted ? 96 : 0)) * (e.elite ? 1.25 : 1); };
@@ -353,7 +377,7 @@ const GFX = { on: false, state: 'none', progress: 0, err: null, shadows: true };
       const sc = e.elite ? 1.25 : 1; if (a.grp.scale.x !== sc) a.grp.scale.setScalar(sc);
       const total = e.boss ? 1.5 : 0.75, k = sp ? clamp(1 - e.st / total, 0, 1) : 1;
       if (sp && a.K.q) a.grp.position.y -= (1 - k) * a.K.h * 1.15;      // 沒有爬出動作的模型：直接從地面升起
-      a.look(e.flash > 0, e.alpha * (a.K.op || 1) * (sp ? Math.min(1, k * 2.5) : 1), e.chill > 0 ? a.chill : e.elite ? a.gold : null);
+      a.look(e.flash > 0, (a instanceof Dragon ? Math.max(0.6, e.alpha) : e.alpha) * (a.K.op || 1) * (sp ? Math.min(1, k * 2.5) : 1), e.chill > 0 ? a.chill : e.elite ? a.gold : null);
       if (a.eyeMat) { const hot = e.lasers ? 1.7 : e.anim === 'windup' ? 1.35 : e.phase ? 1.2 : 1; a.eye.scale.setScalar(0.12 * hot * (1 + Math.sin(t * 9) * 0.06)); a.eyeMat.color.set(e.lasers ? '#fff0c0' : e.phase ? '#ff3a0a' : '#ff7a1a'); }
     }
     for (const [e, a] of actors) if (!a.seen) {                      // 不在場上了：倒下、沉入地面後移除
