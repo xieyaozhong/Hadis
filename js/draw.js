@@ -278,8 +278,8 @@ function drawGround(t) {
   const blob = !(GFX.on && GFX.shadows) && !PX.on;   // 3D 模式有即時陰影，不畫假影子
   const shadow = (x, y, r, a = 1, len = 1.4) => { if (!blob) return; c.fillStyle = `rgba(0,0,0,${0.3 * a})`; ell(c, x + r * 0.5 * len, y + r * 0.04, r * len, r * 0.88); c.fillStyle = `rgba(0,0,0,${0.24 * a})`; circ(c, x, y, r * 0.72); };
   for (const p of room.pillars) shadow(p.x, p.y, p.r, 1, 2.3);
-  for (const o of room.objs) shadow(o.x, o.y, o.r, 1, 1.8);
-  for (const e of G.enemies) { if (e.state === 'spawn') continue; shadow(e.x, e.y, e.r * (e.kind === 'dullahan' ? 1.25 : 0.95), e.alpha, e.boss ? 1.7 : 1.45); if (e.segs) for (const s of e.segs) shadow(s.x, s.y, s.r * 0.9, 1, 1.3); }
+  for (const o of room.objs) if (o.kind !== 'npctalk') shadow(o.x, o.y, o.r, 1, 1.8);
+  for (const e of G.enemies) { if (e.state === 'spawn' || e.hidden) continue; shadow(e.x, e.y, e.r * (e.kind === 'dullahan' ? 1.25 : 0.95), e.alpha, e.boss ? 1.7 : 1.45); if (e.segs) for (const s of e.segs) shadow(s.x, s.y, s.r * 0.9, 1, 1.3); }
   c.fillStyle = 'rgba(0,0,0,0.3)';
   for (const p of G.projs) if (p.kind !== 'rift') circ(c, p.x, p.y, p.r * 0.7);
   for (const l of G.lobs) { const k = l.t / l.dur; circ(c, lerp(l.x0, l.x1, k), lerp(l.y0, l.y1, k), 8); }
@@ -347,9 +347,9 @@ function drawEntities(t) {
     p.a = lerp(p.a === undefined ? 1 : p.a, hide ? 0.35 : 1, 0.2);
     if (!g3) list.push({ y: py, f: () => { const sp = pillarSprite(p, pal); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = p.a; c.drawImage(sp, Math.round(G.dpr * sX(p.x, p.y) - p.ox), Math.round(G.dpr * sY(p.x, p.y) - p.oy)); c.globalAlpha = 1; } });
   }
-  if (!g3) for (const o of room.objs) list.push({ y: isoY(o.x, o.y), f: () => { setLocal(o.x, o.y, 0, o.kind === 'merchant' ? MODEL_SCALE : 1); mdlObj(o, t); } });
+  if (!g3) for (const o of room.objs) if (o.kind !== 'npctalk') list.push({ y: isoY(o.x, o.y), f: () => { setLocal(o.x, o.y, 0, o.kind === 'merchant' ? MODEL_SCALE : 1); mdlObj(o, t); } });
   for (const e of G.enemies) {
-    if (e.state === 'spawn') continue;
+    if (e.state === 'spawn' || e.hidden) continue;
     if (g3) { if (!e.segs) list.push({ y: isoY(e.x, e.y), f: () => { setLocal(e.x, e.y); enemyStatus(e, topOf(e)); } }); continue; }
     if (e.segs) {
       const fl = e.flash > 0;
@@ -465,7 +465,8 @@ function drawHUD(t) {
   // 小首領頭上的台詞泡泡
   for (const s of G.says || []) {
     const e = s.e; if (!e.dead) { s.x = e.x; s.y = e.y; } if (s.t > s.dur) continue;
-    const top = (PX.on ? PX.top(e) : GFX.on ? GFX.top(e) : 110) + 18, x = sX(s.x, s.y), y = sY(s.x, s.y, top), a = Math.min(1, s.t * 6, (s.dur - s.t) * 3), fs = 13 * u;
+    const top = (PX.on ? PX.top(e) : GFX.on ? GFX.top(e) : 110) + (e.passive ? 46 : 18),   // 還沒翻臉的 NPC 頭上有名牌，泡泡再往上推
+      x = sX(s.x, s.y), y = sY(s.x, s.y, top), a = Math.min(1, s.t * 6, (s.dur - s.t) * 3), fs = 13 * u;
     c.save(); c.globalAlpha = a; c.font = `700 ${fs}px 'Noto Serif TC', serif`; const w = Math.min(vw * 0.8, c.measureText(s.text).width + 18 * u), h = fs + 12 * u, bx = clamp(x - w / 2, 6, vw - w - 6), by = clamp(y - h - 8 * u, 70 * u, vh - h - 10);
     c.fillStyle = 'rgba(12,10,18,0.86)'; c.strokeStyle = e.mini ? e.mini.color : '#ffd76a'; c.lineWidth = 1.5 * u; c.beginPath(); c.roundRect(bx, by, w, h, 7 * u); c.fill(); c.stroke();
     c.beginPath(); c.moveTo(clamp(x, bx + 10, bx + w - 10) - 5 * u, by + h); c.lineTo(clamp(x, bx + 10, bx + w - 10), by + h + 7 * u); c.lineTo(clamp(x, bx + 10, bx + w - 10) + 5 * u, by + h); c.fill();
@@ -473,7 +474,7 @@ function drawHUD(t) {
   }
   // 畫面外敵人指示
   for (const e of G.enemies) {
-    if (e.state === 'spawn') continue; const ex = sX(e.x, e.y), ey = sY(e.x, e.y, 30), m = 26 * u;
+    if (e.state === 'spawn' || e.passive) continue; const ex = sX(e.x, e.y), ey = sY(e.x, e.y, 30), m = 26 * u;
     if (ex > 0 && ex < vw && ey > 0 && ey < vh) continue;
     const px = clamp(ex, m, vw - m), py = clamp(ey, m + 60 * u, vh - m), a = Math.atan2(ey - py, ex - px);
     c.save(); c.translate(px, py); c.rotate(a); c.fillStyle = e.boss || e.elite ? '#ffd76a' : '#ff5a4a'; c.globalAlpha = 0.6 + 0.3 * Math.sin(t * 8); poly(c, [[11 * u, 0], [-7 * u, -8 * u], [-3 * u, 0], [-7 * u, 8 * u]]); c.restore();

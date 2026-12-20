@@ -300,10 +300,12 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
     }
     for (const o of room.objs) list.push({ y: o.y, f: () => {
       const [x, y] = P2(o.x, o.y);
+      if (o.kind === 'npctalk') return;
       if (o.kind === 'merchant') { shadow(c, x, y, 9); const tl = (n, X, Y) => { const r = T[n]; if (r) c.drawImage(img, r[0], r[1], r[2], r[3], X, Y, r[2], r[3]); }; tl('crate', x - 24, y - 20); tl('chest_full_open_anim_f2', x + 9, y - 12); tl('flask_big_green', x - 22, y - 4); tl('flask_big_red', x + 12, y + 2); { const f = Q.puca[Math.floor(t * 2.5) % 2]; blit(c, f, [0, 0, f.width, f.height], x, y, 1, false, 1, 1); } const cr = fr('coin_anim', Math.floor(t * 8) % 4); c.drawImage(img, cr[0], cr[1], cr[2], cr[3], x + 14, y - 16, cr[2], cr[3]); }
       else { const R = Math.round(o.r * K); c.fillStyle = OUT; c.beginPath(); c.ellipse(x, y - 2, R + 2, R * 0.7 + 2, 0, 0, TAU); c.fill(); c.fillStyle = '#6f7c84'; c.beginPath(); c.ellipse(x, y - 2, R + 1, R * 0.7 + 1, 0, 0, TAU); c.fill(); c.fillStyle = o.used ? '#1c2a30' : '#2fc7b0'; c.beginPath(); c.ellipse(x, y - 3, R - 2, R * 0.7 - 2, 0, 0, TAU); c.fill(); if (!o.used) { c.fillStyle = '#dcfff5'; c.fillRect(x - 3 + Math.round(Math.sin(t * 2) * 3), y - 4, 2, 1); c.fillRect(x + 2, y - 2 - Math.floor(t * 3) % 2, 1, 1); } c.fillStyle = '#5a4028'; c.fillRect(x - R - 2, y - 24, 2, 22); c.fillStyle = '#3f8a4a'; c.fillRect(x - R - 6, y - 30, 10, 7); c.fillRect(x - R - 3, y - 33, 6, 3); }
     } });
     for (const e of G.enemies) {
+      if (e.hidden) continue;   // 普卡在攤子上時由攤子畫
       now.add(e); e._px = { kind: e.kind, x: e.x, y: e.y, r: e.r, t: e.t, facing: e.facing, elite: e.elite, mini: e.mini, boss: e.boss, moving: false, state: 'active', alpha: 1, flash: 0 };
       if (e.segs) list.push({ y: e.y + 1, f: () => drawCrom(c, e, t) }); else list.push({ y: e.y, f: () => drawEnemy(c, e, t) });
     }

@@ -27,6 +27,30 @@ function impact(e, ang, big, color) {                       // 打擊點：敵�
   G.hits.push({ x, y, ang, t: 0, dur: big ? 0.22 : 0.15, big, color, rot: rand(-0.45, 0.45) }); if (G.hits.length > 24) G.hits.shift(); sparks(x, y, ang, big ? 10 : 5, color, big ? 660 : 480);
 }
 function jumpK(e) { return e.jump ? Math.sin(Math.PI * clamp((e.t - e.jump.t0) / e.jump.dur, 0, 1)) : 0; }   // 躍起時離地的高度比例（0～1）
+/* ===== 流浪 NPC ===== */
+function placeNpc(id, x, y, hidden) {                     // 放一個和平的 NPC：是敵人清單裡的實體（才能被打到），但不行動、不傷人、不鎖定
+  const D = NPCS[id], room = G.room, e = spawnEnemy(D.kind, x, y, {}); e.passive = true; e.npc = D; e.mini = D; e.hidden = !!hidden; e.script = null; e.mode = 'still'; e.state = 'active'; e.st = 0; e.contact = 0; e.speed = 0; e.hp = e.maxHp = 1e9; e.armor = e.maxArmor = 0; e.r = D.r; e.facing = Math.PI * 0.75; e.npcHits = 0;
+  if (D.offer) room.objs.push({ kind: 'npctalk', npc: e, x, y: y + 30, r: 26, label: D.offer.label, fn: o => {
+    const P = G.P, run = G.run; if (o.used) return; if (run.gold < D.offer.cost) { say(e, '環幣不夠喔。'); Sfx.play('tele'); return; }
+    run.gold -= D.offer.cost; if (D.offer.cost) notice('-' + D.offer.cost + ' 環幣', '#ffd76a'); o.used = true; o.label = '（已經談過了）'; const r = D.offer.fn(); if (typeof r === 'string') say(e, r); else if (r && r.reward) giveReward(r.reward, () => {}); void P;
+  } });
+  after(0.8, () => { if (!e.dead && e.passive && D.greet) say(e, D.greet); });
+  return e;
+}
+function npcHit(e, slot, o) {                               // 被主角打：前兩下警告，第三下翻臉
+  if (!(slot === 'attack' || slot === 'special' || slot === 'cast') || e.hitCD > G.t) return false;
+  e.hitCD = G.t + 0.25; e.npcHits++; e.flash = 0.15; impact(e, o.ang !== undefined ? o.ang : angTo(G.P, e), false, '#ffffff'); Sfx.play('hit'); shake(2);
+  if (e.npcHits < 3) { say(e, e.npc.hit[e.npcHits - 1]); return true; }
+  provokeNpc(e); return true;
+}
+function provokeNpc(e) {
+  const D = e.npc, room = G.room; e.dead = true; e.passive = false; room.objs = room.objs.filter(o => o.npc !== e && !(D.merchant && o.kind === 'merchant')); if (D.merchant) { room.shop = null; room.solids = room.solids.filter(o => o.kind !== 'merchant'); }
+  const h = spawnEnemy(D.kind, e.x, e.y, { elite: true, mini: D }); h.st = 0.6; Sfx.play('roar'); shake(10); flashScreen(D.color, 0.35, 0.45); boomFx(e.x, e.y, 160, D.color); burst(e.x, e.y, 24, D.color, { s1: 360 });
+}
+function npcLoot(e) {
+  const D = e.mini, out = D.loot() || {}; if (out.notice) notice(out.notice, D.color); Sfx.play('boon');
+  if (out.reward) { const room = G.room; room.pickup = { x: e.x, y: e.y, reward: out.reward, t: 0 }; ringFx(e.x, e.y, 90, rewardColor(out.reward), 0.6); }
+}
 function boomFx(x, y, r, color) { G.booms = G.booms || []; G.booms.push({ x, y, r, color, t: 0, dur: 0.4 }); if (G.booms.length > 28) G.booms.shift(); }
 function flashScreen(color, a = 0.35, dur = 0.35) { G.flash = { color, a, dur, t: 0 }; }
 function hitOff(e) { const k = e.hitT > 0 ? Math.min(1, e.hitT / 0.14) : 0; return k ? [Math.cos(e.hitAng) * 11 * k, Math.sin(e.hitAng) * 11 * k] : [0, 0]; }   // 受擊時模型往被打的方向縮一下（只影響畫面）
@@ -101,7 +125,7 @@ function healPlayer(n) {
 }
 function nearestEnemy(from, range, skip) {
   let best = null, bd = range;
-  for (const e of G.enemies) { if (e.dead || e.state === 'spawn' || e.inv > 1 || (skip && skip.has(e))) continue; const d = dist(from, e) - e.r; if (d < bd) { bd = d; best = e; } }
+  for (const e of G.enemies) { if (e.dead || e.passive || e.state === 'spawn' || e.inv > 1 || (skip && skip.has(e))) continue; const d = dist(from, e) - e.r; if (d < bd) { bd = d; best = e; } }
   return best;
 }
 function autoAim(range) {
@@ -323,6 +347,7 @@ function playerDie() {
 
 /* ===== 對敵傷害 ===== */
 function hitEnemy(e, base, slot, o = {}) {
+  if (e.passive) return npcHit(e, slot, o);
   if (e.dead || e.state === 'spawn' || e.inv > 0) return false;
   const P = G.P; let mult = 1 + (o.bonus || 0), flat = 0, crit = bv('lu_mark') / 100 + (o.crit || 0), kb = o.kb || 0, chill = o.chill || 0;
   const sb = slot ? P.slots[slot] : null, sv = sb ? boonVal(sb) : 0, god = sb ? sb.def.god : null;
@@ -365,6 +390,7 @@ function killEnemy(e) {
   burst(e.x, e.y, e.boss ? 70 : 16, col, { s1: e.boss ? 480 : 240, l1: e.boss ? 1.4 : 0.7, g: e.boss ? 200 : 300 });
   burst(e.x, e.y, 6, '#1a1a22', { glow: false, z1: 8 }); ringFx(e.x, e.y, e.r * 3, col, 0.3);
   Sfx.play('kill');
+  if (e.mini && e.mini.loot) after(1.2, () => npcLoot(e));
   if (e.mini) { say(e, e.mini.say[2]); flashScreen(e.mini.color, 0.3, 0.45); G.slowT = Math.max(G.slowT, 0.8); shake(14); buzz([30, 40, 90]); notice(e.mini.name + ' 倒下了', '#ffd76a'); burst(e.x, e.y, 36, e.mini.color, { s1: 420, l1: 1 }); if (G.mini === e) G.mini = null; }
   if (e.def.deathLava && !e.fled) G.zones.push({ from: 'e', kind: 'lava', x: e.x, y: e.y, r: e.def.deathLava, dur: 4.5, t: 0, tick: 0.5, acc: 0 });   // 餘燼屍倒下的地方留一灘熔岩
   if (!e.boss && !e.fled) { hitstop(e.elite ? 0.11 : 0.07); shake(e.elite ? 9 : 6); buzz(e.elite ? 26 : 16); if (e.hitT > 0) sparks(e.x, e.y, e.hitAng, 12, col, 720); }   // 擊殺的那一下再頓一次
@@ -517,13 +543,14 @@ function enterRoom(d) {
   if (run.roomNo === 1) banner(b.name, b.sub, b.pal.trim);
   else if (d.type === 'rest') notice('普卡的營火');
   else if (d.elite) notice('菁英房間', '#ff8a5a');
-  if (d.type === 'rest') openDoors();
+  if (d.type === 'rest') { openDoors(); placeNpc('puca', room.W * 0.64, room.H * 0.3, true); }
+  if (d.type === 'npc') { const left = WANDERERS.filter(k => !(run.npcs || []).includes(k)), id = pick(left.length ? left : WANDERERS); (run.npcs = run.npcs || []).push(id); placeNpc(id, room.W / 2, room.H * 0.36); notice('邂逅　' + NPCS[id].name, NPCS[id].color); openDoors(); }
   SAVE.stats.best = Math.max(SAVE.stats.best, run.depth);
 }
 function buildRoom(type, reward, elite) {
   const run = G.run;
   const room = { type, reward, elite: !!elite, biome: run.biome, pillars: [], solids: [], lava: [], doors: [], objs: [], torches: [], cleared: false, waves: [], waveIdx: 0, waveDelay: 1.0, pickup: null, cv: null };
-  if (type === 'boss') room.W = room.H = 1260; else if (type === 'rest') room.W = room.H = 760; else { room.W = randi(10, 13) * 90; room.H = randi(10, 13) * 90; }
+  if (type === 'boss') room.W = room.H = 1260; else if (type === 'rest' || type === 'npc') room.W = room.H = 760; else { room.W = randi(10, 13) * 90; room.H = randi(10, 13) * 90; }
   const W = room.W, H = room.H, cx = W / 2, cy = H / 2, add = (x, y, r = 34) => room.pillars.push({ x, y, r });
   const scs = SCENES[run.biome]; let si = 0;                    // 這個房間的場景：戰鬥房在該區幾種場景間輪換（不連續重複），首領房看是誰
   if (type === 'boss') si = BOSS_SCENE[bossDef().id] || 0; else if (type === 'combat') { si = randi(0, scs.length - 1); if (si === run.lastScene) si = (si + 1) % scs.length; run.lastScene = si; }
@@ -549,6 +576,8 @@ function buildRoom(type, reward, elite) {
     if (run.biome === 1) { for (let i = 0; i < 12; i++) { const an = i / 12 * TAU + 0.26; add(cx + Math.cos(an) * W * 0.465, cy + Math.sin(an) * H * 0.465, 24); } }
     else { const k = 0.34; add(cx - W * k, cy - H * k, 38); add(cx + W * k, cy - H * k, 38); add(cx - W * k, cy + H * k, 38); add(cx + W * k, cy + H * k, 38); }
     room.waves = [[{ kind: 'boss' }]]; room.waveDelay = 1.3;
+  } else if (type === 'npc') {
+    room.cleared = true;
   } else {
     room.cleared = true;
     room.objs.push({ kind: 'merchant', x: W * 0.64, y: H * 0.3, r: 30, label: '與普卡交易', fn: () => UI.shop() });
@@ -622,6 +651,7 @@ function openDoors() {
     const ex = new Set(), k = Math.random() < 0.3 ? 3 : 2; opts = [];
     for (let i = 0; i < k; i++) opts.push({ type: 'combat', reward: weightedReward(ex) });
     if (n >= 3 && Math.random() < 0.5) { const o = pick(opts); if (o.reward.type !== 'hammer') { o.elite = true; o.reward.elite = true; } }
+    if (n >= 2 && n <= ROOMS_PER_BIOME - 2 && room.type !== 'npc' && Math.random() < 0.35 && (run.npcs || []).length < WANDERERS.length) { const o = opts.find(x => !x.elite) || opts[0]; o.type = 'npc'; o.reward = { type: 'npc' }; o.elite = false; }   // 中段有機會遇上流浪 NPC
   }
   const order = opts.length === 1 ? [0] : shuffle([0, 1, 2]).slice(0, opts.length).sort();
   opts.forEach((o, i) => { const d = room.doors[order[i]]; Object.assign(d, o, { open: true }); });
@@ -689,7 +719,8 @@ function findInteract() {
   const P = G.P, room = G.room; let best = null, bd = 1e9;
   const test = (x, y, r, label, fn) => { const d = Math.hypot(P.x - x, P.y - y); if (d < r && d < bd) { bd = d; best = { x, y, label, fn }; } };
   if (room.pickup) test(room.pickup.x, room.pickup.y, 78, '領取　' + rewardName(room.pickup.reward), takePickup);
-  for (const d of room.doors) if (d.open) test(d.ix, d.iy, 92, d.nextBiome ? '前往下一層' : '進入　' + rewardName(d.reward), () => useDoor(d));
+  const fighting = G.enemies.some(e => !e.dead && !e.passive);   // NPC 翻臉打起來的時候，門暫時打不開
+  for (const d of room.doors) if (d.open && !fighting) test(d.ix, d.iy, 92, d.nextBiome ? '前往下一層' : '進入　' + rewardName(d.reward), () => useDoor(d));
   for (const o of room.objs) if (!o.used) test(o.x, o.y, o.r + 62, o.label, () => o.fn(o));
   G.interact = best;
 }

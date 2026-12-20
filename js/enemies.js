@@ -90,6 +90,62 @@ const nova = (e, n, sp, dmg, col, off) => { for (let i = 0; i < n; i++) shoot(e,
 const alive = k => G.enemies.filter(o => !o.dead && (!k || o.kind === k)).length;
 /* 十二名小首領；與一般怪物不重複，也不召喚一般怪物 */
 const MINI_AI = {
+  /* ===== 翻臉的流浪 NPC ===== */
+  *bard(e) {                                                // 菲莉：音符螺旋、三道往外擴的音波、和弦齊射；二階段的「搖籃曲」只有貼著她才安全
+    const D = e.D, C = e.mini.color; yield 0.8;
+    for (;;) {
+      yield* miniPhase(e); const ph = e.phase;
+      e.mode = 'keep'; e.anim = null; yield rand(0.5, 0.9) * (ph ? 0.65 : 1); const r = Math.random();
+      if (r < 0.3) { e.mode = 'still'; e.anim = 'strike'; const off = rand(TAU), arms = 2 + ph; for (let i = 0; i < 15; i++) { for (let k = 0; k < arms; k++) shoot(e, off + i * 0.27 + k * TAU / arms, 220, D * 0.7, { color: i % 2 ? C : '#ffe08a' }); if (i % 3 === 0) Sfx.play('shoot'); yield 0.08; } }
+      else if (r < 0.58) { e.mode = 'still'; e.anim = 'windup'; for (const [ro, ri] of [[170, 0], [310, 160], [450, 300]]) { addTele(ri ? { type: 'ring', x: e.x, y: e.y, r: ro, r0: ri, delay: 0.6, dmg: D, owner: e, color: C, boom: true } : { type: 'circle', x: e.x, y: e.y, r: ro, delay: 0.6, dmg: D, owner: e, color: C, boom: true }); yield 0.3; } e.anim = 'strike'; yield 0.6; }
+      else if (r < 0.85 || !ph) for (let v = 0; v < 3; v++) { e.mode = 'still'; e.anim = 'windup'; yield v ? 0.22 : 0.4; e.anim = 'strike'; const a = e.facing = leadAng(e, 360, 0.7); fan(e, 3 + ph * 2, 0.2, 360, D * 0.8, v % 2 ? '#ffe08a' : C, a); Sfx.play('shoot'); yield 0.2; }
+      else { e.mode = 'still'; e.anim = 'roar'; notice('搖籃曲——靠近她！', C); addTele({ type: 'ring', x: e.x, y: e.y, r: 1000, r0: 140, delay: 1.5, dmg: D * 1.4, owner: e, color: C, boom: true }); yield 1.5; shake(8); yield 0.5; }
+    }
+  },
+  *smith(e) {                                               // 格倫：大鎚兩連砸（落地噴火花）、丟鐵砧、一路鍛出來的熔鐵；二階段砸過的地方會燒
+    const D = e.D, C = e.mini.color, room = G.room; yield 0.8;
+    const lava = (x, y, r) => G.zones.push({ from: 'e', kind: 'lava', x, y, r, dur: 3.5, t: 0, tick: 0.5, acc: 0 });
+    for (;;) {
+      yield* miniPhase(e); const ph = e.phase;
+      e.mode = 'chase'; e.anim = null; yield rand(0.5, 0.9) * (ph ? 0.65 : 1); const r = Math.random(), d = dist(e, G.P);
+      if (d < 260 && r < 0.45) for (let i = 0; i < 2 + ph; i++) { e.mode = 'still'; e.facing = angTo(e, G.P); e.anim = 'windup'; const x = e.x + Math.cos(e.facing) * 90, y = e.y + Math.sin(e.facing) * 90; addTele({ type: 'circle', x, y, r: 115, delay: i ? 0.45 : 0.6, dmg: D * 1.2, owner: e, color: C, boom: true, onDone() { if (ph) lava(x, y, 70); } }); yield i ? 0.45 : 0.6; e.anim = 'strike'; shake(7); Sfx.play('heavy'); for (let k = 0; k < 6; k++) shoot({ x, y, r: 4 }, rand(TAU), rand(220, 320), D * 0.6, { color: '#ffd76a', r: 6 }); yield 0.25; }
+      else if (r < 0.72) { e.mode = 'still'; e.anim = 'windup'; yield 0.45; e.anim = 'strike'; for (let i = 0; i < 2 + ph; i++) { const P = G.P, tx = clamp(P.x + (i ? rand(-160, 160) : 0), 60, room.W - 60), ty = clamp(P.y + (i ? rand(-160, 160) : 0), 60, room.H - 60); lob(e, tx, ty, 0.9, '#8a8a9a'); addTele({ type: 'circle', x: tx, y: ty, r: 110, delay: 0.9, dmg: D * 1.3, color: '#c8c8d8', boom: true, quiet: i > 0 }); yield 0.25; } yield 0.6; }
+      else { e.mode = 'still'; e.anim = 'windup'; const a0 = e.facing = angTo(e, G.P); yield 0.35; e.anim = 'strike'; lineOfCircles(e.x, e.y, a0, 8, 80, 58, 0.45, 0.08, D, '#ff7a2a', (x, y) => lava(x, y, 48)); if (ph) { lineOfCircles(e.x, e.y, a0 + 0.45, 7, 80, 54, 0.6, 0.08, D, '#ff7a2a'); lineOfCircles(e.x, e.y, a0 - 0.45, 7, 80, 54, 0.6, 0.08, D, '#ff7a2a'); } yield 1.2; }
+    }
+  },
+  *pilgrim(e) {                                             // 基蘭：燈籠光束、追著人落下的聖光、提燈躍擊；二階段十字光旋轉著掃過全場
+    const D = e.D, C = e.mini.color; yield 0.8;
+    for (;;) {
+      yield* miniPhase(e); const ph = e.phase;
+      e.mode = 'keep'; e.anim = null; yield rand(0.5, 1.0) * (ph ? 0.65 : 1); const r = Math.random();
+      if (r < 0.32) { e.mode = 'still'; e.anim = 'windup'; const a0 = e.facing = angTo(e, G.P), n = 3 + ph * 2; for (let k = 0; k < n; k++) addTele({ type: 'line', x: e.x, y: e.y, ang: a0 + (k - (n - 1) / 2) * 0.3, len: 760, w: 42, delay: 0.85, dmg: D, owner: e, beam: true, color: C, quiet: k > 0 }); yield 0.85; e.anim = 'strike'; yield 0.45; }
+      else if (r < 0.62) { e.mode = 'still'; e.anim = 'windup'; for (let i = 0; i < 5 + ph * 2; i++) { addTele({ type: 'circle', x: G.P.x, y: G.P.y, r: 80, delay: 0.62, dmg: D, owner: e, color: C, boom: true, quiet: i > 0 }); yield 0.28; } e.anim = 'strike'; yield 0.4; }
+      else if (r < 0.85 || !ph) yield* mJump(e, { dmg: D * 1.3, r: 125, dur: 0.5, wind: 0.45, land: () => { nova(e, 12 + ph * 6, 230, D * 0.7, C, rand(TAU)); } });
+      else { e.mode = 'still'; e.anim = 'roar'; const L = 1500, a0 = rand(TAU); for (let w = 0; w < 4; w++) { for (let k = 0; k < 2; k++) { const an = a0 + w * 0.4 + k * Math.PI / 2; addTele({ type: 'line', x: e.x - Math.cos(an) * L / 2, y: e.y - Math.sin(an) * L / 2, ang: an, len: L, w: 60, delay: 0.85, dmg: D, owner: e, beam: true, color: C, quiet: k + w > 0 }); } yield 0.5; } yield 0.6; }
+    }
+  },
+  *seer(e) {                                                // 莫伊拉：渡鴉齊射、預言印記（跟著你、最後定住）、鴉群環；二階段閃到你身邊、渡鴉更多
+    const D = e.D, C = e.mini.color; yield 0.8;
+    for (;;) {
+      yield* miniPhase(e); const ph = e.phase;
+      e.mode = 'keep'; e.anim = null; yield rand(0.5, 0.9) * (ph ? 0.6 : 1); const r = Math.random();
+      if (r < 0.35) for (let v = 0; v < 3; v++) { e.mode = 'still'; e.anim = 'windup'; yield v ? 0.25 : 0.4; e.anim = 'strike'; const a = e.facing = leadAng(e, 380, 0.7); fan(e, 4 + ph, 0.2, 380, D * 0.8, '#3a2a4a', a); Sfx.play('shoot'); yield 0.2; }
+      else if (r < 0.65) { e.mode = 'still'; e.anim = 'windup'; for (let i = 0; i < 2 + ph; i++) { const t = addTele({ type: 'circle', x: G.P.x, y: G.P.y, r: 110, delay: 1.0, dmg: D * 1.2, owner: e, color: C, boom: true, quiet: i > 0 }); for (let k = 0; k < 11; k++) { t.x = G.P.x; t.y = G.P.y; yield 0.05; } yield 0.3; } e.anim = 'strike'; yield 0.4; }
+      else if (r < 0.85 || !ph) { e.mode = 'still'; e.anim = 'roar'; Sfx.play('roar'); for (let v = 0; v < 2 + ph; v++) { nova(e, 14, 200 + v * 50, D * 0.7, v % 2 ? C : '#2a1e36', v * 0.22); yield 0.35; } }
+      else for (let i = 0; i < 3; i++) { e.mode = 'still'; e.anim = 'vanish'; e.inv = 9; yield 0.25; const an = rand(TAU); blinkTo(e, G.P.x + Math.cos(an) * 150, G.P.y + Math.sin(an) * 150); e.inv = 0; e.facing = angTo(e, G.P); e.anim = 'windup'; addTele({ type: 'cone', x: e.x, y: e.y, ang: e.facing, half: 0.9, r: 210, delay: 0.38, dmg: D * 1.1, owner: e, color: C }); yield 0.38; e.anim = 'strike'; yield 0.25; }
+    }
+  },
+  *pucabeast(e) {                                           // 普卡真身：黑馬連衝、山羊蹄後踢、撒錢雨（落地會爆的金幣）；二階段變老鷹俯衝
+    const D = e.D, C = e.mini.color, room = G.room; yield 0.8;
+    for (;;) {
+      yield* miniPhase(e); const ph = e.phase;
+      e.mode = 'keep'; e.anim = null; yield rand(0.5, 0.9) * (ph ? 0.65 : 1); const r = Math.random();
+      if (r < 0.35) for (let i = 0; i < 2 + ph; i++) yield* mCharge(e, { len: 640, speed: 1250, wind: i ? 0.38 : 0.55, dmg: D * 1.2, w: 90, track: 0.4, rest: 0.12 });
+      else if (r < 0.6) { e.mode = 'chase'; let g = 1.2; while (g > 0 && dist(e, G.P) > 160) { g -= G.dt; yield 0; } e.mode = 'still'; const a = e.facing = angTo(e, G.P) + Math.PI; e.anim = 'windup'; addTele({ type: 'cone', x: e.x, y: e.y, ang: a + Math.PI, half: 1.1, r: 230, delay: 0.45, dmg: D * 1.3, owner: e, color: C }); yield 0.45; e.anim = 'strike'; shake(7); Sfx.play('heavy'); yield 0.4; }
+      else if (r < 0.85 || !ph) { e.mode = 'still'; e.anim = 'roar'; notice('普卡撒錢了！', C); for (let i = 0; i < 8 + ph * 4; i++) { const tx = clamp(G.P.x + (i ? rand(-260, 260) : 0), 60, room.W - 60), ty = clamp(G.P.y + (i ? rand(-260, 260) : 0), 60, room.H - 60); lob(e, tx, ty, 0.85, '#ffd76a'); addTele({ type: 'circle', x: tx, y: ty, r: 72, delay: 0.85, dmg: D, color: '#ffd76a', boom: true, quiet: i > 0 }); yield 0.1; } yield 0.5; }
+      else for (let i = 0; i < 3; i++) yield* mJump(e, { dmg: D * 1.3, r: 115, dur: 0.42, wind: i ? 0.22 : 0.4, lead: 0.2, quiet: i > 0, land: () => nova(e, 8, 240, D * 0.7, C, rand(TAU)) });
+    }
+  },
   /* 法漢：狼牙棒三連砸、獨腳連跳、獨眼光束；二階段跳得更多、落地噴碎石 */
   *fachan(e) {                                            // 血帽頭目：長矛三連刺、鐵靴連跳、召喚紅帽妖；二階段更快、刺更多下、落地噴血
     const D = e.D, C = e.mini.color; yield 1.3;
@@ -751,6 +807,7 @@ function updateEnemies(dt) {
   for (const e of G.enemies) {
     if (e.dead) continue;
     e.t += dt; e.flash -= dt; e.hpShow -= dt; e.poiseT -= dt; e.slamT -= dt; if (e.hitT > 0) e.hitT -= dt;
+    if (e.passive) { e.facing = angTo(e, P); e.alpha = 1; continue; }   // 和平的 NPC：不行動，只看著主角
     if (e.state === 'spawn') { e.st -= dt; if (e.st <= 0) { e.state = 'active'; burst(e.x, e.y, 10, e.boss ? '#ff5a4a' : '#9fffd8'); } continue; }
     if (e.inv > 0 && e.inv < 5) e.inv -= dt;
     e.alpha = lerp(e.alpha, e.anim === 'vanish' ? 0 : 1, Math.min(1, dt * 9));

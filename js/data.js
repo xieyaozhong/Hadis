@@ -189,6 +189,30 @@ const MINIS = [
       say: ['哎呀，這不是那個迷路的小戰士嗎？', '你知道別人背後都怎麼說你嗎？', '……說句好話……很難嗎……'] }]
 ];
 const MINI_HP = 700;                                       // 小首領的基礎血量（再乘上該層的血量倍率與各自的倍數）
+/* ===== 流浪 NPC：在「邂逅」房間（普卡則在營火旁）提供服務；連打三下就會翻臉，打贏有專屬戰利品 =====
+   kind＝3D 與舊版畫風借用的模型；offer＝互動選項（cost 環幣，fn 執行）；hit＝被打第一、二下的台詞；say＝翻臉／二階段／倒下的台詞；loot＝打贏後的戰利品 */
+const NPCS = {
+  bard: { id: 'bard', name: '菲莉', title: '四處流浪的吟遊詩人', color: '#7fd8e8', kind: 'elf', hp: 0.9, dmg: 9, speed: 170, r: 22, keep: 300,
+    greet: '旅人，要聽一首歌嗎？不收錢——今天心情好。', offer: { label: '聽菲莉彈一曲（回復 30% 生命）', cost: 0, fn: () => { healPlayer(G.P.maxHp * 0.3); Sfx.play('heal'); return '願歌聲替你縫好傷口。'; } },
+    hit: ['哎！弦差點斷了！', '再碰我的琴一下，我就讓你聽聽什麼叫輓歌。'], say: ['好啊——那就聽我唱完這首戰歌！', '副歌來了！', '……這首……就唱到這裡……'],
+    loot: () => ({ notice: '菲莉留下了她的歌', reward: { type: 'boon', god: pick(MAIN_GODS), elite: true } }) },
+  smith: { id: 'smith', name: '格倫', title: '戈布紐的學徒鐵匠', color: '#ffb347', kind: 'raider', hp: 1.2, dmg: 12, speed: 125, r: 26,
+    greet: '這把鎚子是我師父的。給點環幣，我替你的武器加點東西。', offer: { label: '請格倫鍛打武器（120 環幣：戈布紐之鎚）', cost: 120, fn: () => ({ reward: { type: 'hammer' } }) },
+    hit: ['喂！看清楚，這裡是鍛爐，不是靶場！', '你再敲一下，我就拿你當鐵打。'], say: ['好，正好缺塊料。', '爐火，再熱一點！', '……鎚子……替我還給師父……'],
+    loot: () => { const n = Math.round(80 * (1 + 0.3 * G.run.biome)); G.run.gold += n; return { notice: '+' + n + ' 環幣', reward: { type: 'hammer', elite: true } }; } },
+  pilgrim: { id: 'pilgrim', name: '基蘭', title: '提著燈的老朝聖者', color: '#ffe8a0', kind: 'druid', hp: 1, dmg: 10, speed: 120, r: 22, keep: 320,
+    greet: '孩子，你走了很遠的路。來，讓這盞燈替你照一照。', offer: { label: '接受基蘭的祝福（生命上限 +15）', cost: 0, fn: () => { G.P.maxHp += 15; healPlayer(15); Sfx.play('heal'); return '燈還亮著，路就還在。'; } },
+    hit: ['……孩子，你迷路得比我想的還深。', '我不想對你舉起這盞燈。別逼我。'], say: ['那就讓燈火審判你吧。', '燈芯燒到底了。', '……燈……熄了……'],
+    loot: () => { const P = G.P; P.maxHp += 30; healPlayer(P.maxHp); Sfx.play('heal'); return { notice: '生命上限 +30，生命全滿' }; } },
+  seer: { id: 'seer', name: '莫伊拉', title: '養渡鴉的占卜女巫', color: '#c9a8ff', kind: 'banshee', hp: 0.9, dmg: 10, speed: 160, r: 22, keep: 300,
+    greet: '我的渡鴉說你會來。要不要知道接下來的事？要錢的。', offer: { label: '請莫伊拉占卜（40 環幣：10 歐甘石＋1 銀枝）', cost: 40, fn: () => { G.run.dark += 10; G.run.keys += 1; Sfx.play('dark'); return '你會活下來。大概。'; } },
+    hit: ['渡鴉都看見了。你確定？', '最後一次警告——牠們餓了。'], say: ['吃吧，孩子們。', '天黑了，渡鴉要回巢了。', '……我沒有……占卜到這個……'],
+    loot: () => { const r = G.run, n = Math.round(30 * (1 + 0.3 * r.biome)); r.dark += n; r.keys += 2; Sfx.play('dark'); return { notice: '+' + n + ' 歐甘石　+2 銀枝', reward: { type: 'pom' } }; } },
+  puca: { id: 'pucabeast', name: '普卡．真身', title: '翻臉的妖精商人', color: '#ffd76a', kind: 'kelpie', hp: 1.15, dmg: 11, speed: 190, r: 30, keep: 260, merchant: true,
+    hit: ['喂喂喂！打商人是要加價的！', '再一下……我就不做生意了，我做別的。'], say: ['嘿嘿嘿……做不成生意，就換個身體跟你算帳！', '黑馬、山羊、還是老鷹——你選一個怎麼死！', '……好啦好啦……錢袋給你……下次照價算……'],
+    loot: () => { const r = G.run, n = Math.round(150 * (1 + 0.3 * r.biome)); r.gold += n; r.keys += 1; G.room.shop = null; return { notice: '普卡的錢袋：+' + n + ' 環幣　+1 銀枝', reward: { type: 'boon', god: pick(MAIN_GODS), elite: true } }; } }
+};
+const WANDERERS = ['bard', 'smith', 'pilgrim', 'seer'];
 const BOSS_SCENE = { queen: 1, dragon: 2, cethlenn: 2, balor: 2 };                 // 首領房的場景：女王在蘑菇圈、火龍在龍窟、塔頂兩位在觀星頂
 function roomPal(room) { return room && room.pal || BIOMES[room ? room.biome : 0].pal; }
 const BIOME_POOL = [
@@ -232,7 +256,7 @@ const REWARD_INFO = {
   boon: { name: '神族祝福' }, pom: { name: '智慧榛果', color: '#e0a060', icon: 'pom' }, hammer: { name: '戈布紐之鎚', color: '#ffb347', icon: 'hammer' },
   gold: { name: '環幣', color: '#ffd76a', icon: 'gold' }, dark: { name: '歐甘石', color: '#c08bff', icon: 'dark' }, heart: { name: '生命之心', color: '#ff5a6e', icon: 'heart' },
   key: { name: '銀枝', color: '#cfe6ff', icon: 'key' }, shop: { name: '普卡的營火', color: '#ffd76a', icon: 'shop' }, boss: { name: '首領', color: '#ff4a4a', icon: 'skull' },
-  bossloot: { name: '首領的遺寶', color: '#c08bff', icon: 'dark' }
+  bossloot: { name: '首領的遺寶', color: '#c08bff', icon: 'dark' }, npc: { name: '邂逅', color: '#9fffd8', icon: 'hand' }
 };
 function rewardColor(r) { return r.type === 'boon' ? GODS[r.god].color : REWARD_INFO[r.type].color; }
 function rewardIcon(r) { return r.type === 'boon' ? r.god : REWARD_INFO[r.type].icon; }

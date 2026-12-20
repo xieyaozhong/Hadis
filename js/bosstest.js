@@ -30,6 +30,9 @@
       MINIS[b].forEach((m, i) => { html += `<button class="b" data-act="mini" data-b="${b}" data-i="${i}"><b>${esc(m.name)}</b><small>小首領．${esc(m.title)}</small></button>`; });
       html += '</div>';
     }
+    html += `<h3>翻臉的 NPC（在第一層打）</h3><div class="grid">`;
+    for (const k in NPCS) html += `<button class="b" data-act="npc" data-k="${k}"><b>${esc(NPCS[k].name)}</b><small>NPC．${esc(NPCS[k].title)}</small></button>`;
+    html += '</div>';
     UI.show('menu', html + '</div>', {
       god: () => { o.god = !o.god; keep(); UI.menu(); },
       dmg: () => { o.dmg = o.dmg === 1 ? 3 : o.dmg === 3 ? 10 : 1; keep(); UI.menu(); },
@@ -38,7 +41,8 @@
       weapon: () => { o.weapon = wk[(wk.indexOf(o.weapon) + 1) % wk.length]; keep(); UI.menu(); },
       style: () => { SAVE.style = SAVE.style === '3d' ? 'pixel' : '3d'; saveGame(); applyStyle(); UI.menu(); },
       boss: d => T.start({ b: +d.b, id: d.id }),
-      mini: d => T.start({ b: +d.b, mini: MINIS[+d.b][+d.i] })
+      mini: d => T.start({ b: +d.b, mini: MINIS[+d.b][+d.i] }),
+      npc: d => T.start({ b: 0, mini: NPCS[d.k] })
     });
   };
 
