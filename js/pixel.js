@@ -34,6 +34,7 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
       const hx = nx + 1, hy = ny - o.hh + 2; R(o.col, hx, hy, o.hw, o.hh); R(o.light, hx + 1, hy, o.hw - 2, 1); R(o.snout || o.dark, hx + o.hw - 2, hy + o.hh - 2, 2, 2); R(o.eye, hx + o.hw - 4, hy + 1, 1, 1);
       R(o.ear || o.dark, hx, hy - 2, 1, 2); R(o.ear || o.dark, hx + 2, hy - 2, 1, 2);
       if (o.horn === 'bull') { R(o.hornC, hx + 1, hy - 3, 1, 2); R(o.hornC, hx + o.hw - 2, hy - 3, 1, 3); R(o.hornC, hx + o.hw - 1, hy - 4, 1, 2); }
+      if (o.ex) o.ex({ x, R, f, run, ph, bob, bx, by, nx, ny, hx, hy, w, h, gy, o });   // 各角色獨有的細節
       if (o.horn === 'antler') for (const sd of [0, 3]) { R(o.hornC, hx + sd, hy - 7, 1, 6); R(o.hornC, hx + sd - 1, hy - 6, 1, 1); R(o.hornC, hx + sd + 1, hy - 4, 1, 1); R(o.hornC, hx + sd - 1, hy - 8, 3, 1); }
       out.push(outline(c));
     }
@@ -365,5 +366,6 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
     return c;
   };
   PX.sprite = (k, f) => Q[k] && Q[k][f || 0];
+  PX.kit = { human, quad };                                  // 給 pxboss.js 畫 NPC 用（跟主角同一套比例）
   PX.clear = () => { dying.length = 0; PX.prev = null; };
 })();

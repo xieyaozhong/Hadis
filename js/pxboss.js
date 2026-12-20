@@ -369,8 +369,6 @@ const PB = (function () {
       l(a, b, c2, d, col, t) { q.l(Z(a), Z(b), Z(c2), Z(d), col, Math.max(1, Math.round((t || 1) * S))); return o; }, cut(X, Y, W, H) { q.cut(Z(X), Z(Y), Math.round(W * S), Math.round(H * S)); return o; } }; return o; };
   const sst = (S, W, H, build) => stack(Math.round(W * S), Math.round(H * S), (part, meta) => { build((fn, o, dx, dy) => part(q => fn(scl(q, S)), o, dx, dy), meta); for (const k of ['hand', 'eye', 'palm', 'mouth']) if (meta[k]) meta[k] = [meta[k][0] * S, meta[k][1] * S]; });   // 同一套座標放大畫：線條與色塊都跟著變粗
   const SC = { fachan: 1.15, glaistig: 1.35, afanc: 1.15, aillen: 1.3, twrch: 1, carman: 1.35, scathach: 1.22, roth: 1, muirdris: 1.05, greenknight: 1.1, fintan: 1, bricriu: 1.35, bard: 1.35, smith: 1.25, pilgrim: 1.3, seer: 1.35, pucabeast: 1.05 };
-  const HAMMER = wpn(24, 84, q => { q.r(-1.5, -22, 3, 52, '#5a3a22').l(0, -20, 0, 28, '#7a5232').r(-9, -34, 18, 12, '#5a5a66').r(-9, -34, 18, 3, '#8a8a98').r(-9, -25, 18, 2, '#3a3a44').r(-2, 26, 4, 4, '#3a3a44'); });
-  const LANTERN = wpn(22, 100, q => { q.l(0, 46, 0, -30, '#6a5032', 3).l(0, -30, 6, -38, '#6a5032', 2).l(6, -38, 6, -32, '#3a3a40').r(2, -32, 9, 11, '#3a3a40').r(3, -31, 7, 9, '#ffe8a0').r(5, -29, 3, 5, '#ffffff').r(2, -33, 9, 2, '#5a5a66'); });
   const quadLeg = (q, x, y0, len, s, col, hoof, th) => { const kx = x + s * 0.55, ky = y0 + len * 0.58; q.e(x, y0 + len * 0.18, th * 0.75, len * 0.3, col).l(x, y0 + len * 0.3, kx, ky, col, th - 1).l(kx, ky, x + s, y0 + len - 2, col, Math.max(2, th - 3)).r(x + s - (th >> 1), y0 + len - 3, th + 1, 3, hoof).d(x + s, y0 + len - 1, '#000000'); };   // 腿：上粗下細，蹄子中間分趾
   const MA = {
     fachan: { top: Math.round(82 * SC.fachan), wep: CLUB, rot: { idle: 0.4, move: 0.55, wind: -0.75, strike: 2.1 }, back: { wind: 1 }, frame: (f, pose, ph) => sst(SC.fachan, 104, 100, (part, meta) => {   // 法漢：獨腳、獨臂、胸口正中伸出手臂，獨眼，頭頂一撮羽毛，披著羽毛斗篷
@@ -527,71 +525,83 @@ const PB = (function () {
       part(q => arm2(q, -5, -42 + B + dance, hb, C[3], 3));
       part(q => arm2(q, 5, -42 + B + dance, hf, C[1], 3));
       meta.hand = hf;
-    }) },
-    bard: { top: 62, wep: null, frame: (f, pose, ph) => sst(SC.bard, 72, 76, (part, meta) => {   // 菲莉：羽毛帽、紅髮長辮、藍綠色斗篷，抱著一把魯特琴
-      const { mv, wd, sk, B, st, sw } = mp(f, pose), SK = '#f2d8c4', CL = ph ? '#2a8aa0' : '#2a6a7a', CL2 = '#1c4a56', TU = '#e8dcc0', HR = '#c8502a', HR2 = '#a03a1e';
-      part(q => { q.p([[-6, -46 + B], [6, -46 + B], [9, -26], [12, -8 + sw], [-12, -8 - sw], [-9, -26]], CL).l(-7, -40, -10, -10, CL2).l(7, -40, 10, -10, '#3a8a9a'); });
-      part(q => { q.l(-2, -10, -3 - st, -2, '#4a3a2a', 3).l(3, -10, 4 + st, -2, '#4a3a2a', 3).r(-6 - st, -3, 5, 3, '#2a1e14').r(3 + st, -3, 5, 3, '#2a1e14'); });
-      part(q => { q.p([[-5, -48 + B], [5, -48 + B], [6, -38 + B], [-6, -38 + B]], TU).r(-6, -40 + B, 12, 2, '#a87a3a'); });
-      const hx = 1, hy = -54 + B;
-      part(q => { q.l(hx - 5, hy + 2, hx - 9 + sw, hy + 18, HR2, 3); q.e(hx, hy, 5, 5.5, SK).p([[hx - 6, hy + 2], [hx - 6, hy - 4], [hx - 2, hy - 7], [hx + 4, hy - 6], [hx + 6, hy - 2], [hx + 2, hy - 4], [hx - 3, hy - 2]], HR); });
-      part(q => { q.p([[hx - 8, hy - 5], [hx + 7, hy - 6], [hx + 4, hy - 10], [hx - 5, hy - 10]], '#2a5a3a').l(hx - 6, hy - 9, hx - 14, hy - 17, '#e8e0c0', 2).l(hx - 9, hy - 12, hx - 13, hy - 12, '#c8502a'); });
-      part(q => { q.r(hx, hy - 2, 2, 2, '#2a5a6a').r(hx + 3, hy - 2, 2, 2, '#2a5a6a').r(hx + 1, hy + 2, 3, 1, '#c0506a'); }, FLAT);
-      const ly = wd ? -50 + B : -38 + B;
-      part(q => { q.e(4, ly, 7, 5, '#a8682a').e(4, ly, 5, 3.5, '#c88a3a').e(4, ly, 1.5, 1.5, '#3a2210').l(9, ly - 2, 18, ly - 10, '#6a3a1a', 2).r(17, ly - 12, 3, 3, '#4a2a12'); for (let i = 0; i < 3; i++) q.l(2, ly - 1 + i, 17, ly - 10 + i * 0.6, '#fff0c0'); });   // 魯特琴
-      part(q => { arm2(q, -5, -46 + B, [2, ly + 2 + (sk ? -2 : 0)], SK, 3); arm2(q, 5, -46 + B, [10, ly - 4 + (f & 1)], SK, 3); });
-      meta.hand = [10, ly - 4];
-    }) },
-    smith: { top: 64, wep: HAMMER, rot: { idle: 0.3, move: 0.45, wind: -0.9, strike: 2.0 }, back: { wind: 1 }, frame: (f, pose, ph) => sst(SC.smith, 80, 80, (part, meta) => {   // 格倫：光頭、大把薑黃色鬍子、皮圍裙、粗壯的手臂，滿臉煤灰
-      const { mv, wd, sk, B, st } = mp(f, pose), SK = '#d8a07a', SK2 = '#b07e58', AP = '#6a4a2a', AP2 = '#4a321c', SH = '#5a5a66', BD = ph ? '#ff8a3a' : '#e07a2a';
-      part(q => { q.l(-4, -18, -5 - st, -4, '#3a3a44', 5).l(4, -18, 5 + st, -4, '#3a3a44', 5).r(-9 - st, -4, 8, 4, '#2a1e14').r(2 + st, -4, 9, 4, '#2a1e14'); });
-      part(q => { q.e(0, -30 + B, 14, 13, SH).p([[-10, -40 + B], [10, -40 + B], [12, -14], [-12, -14]], AP).l(-8, -38 + B, -9, -16, AP2).l(8, -38 + B, 9, -16, AP2).r(-4, -30 + B, 8, 5, AP2).r(-12, -22 + B, 24, 2, AP2); });
-      const hx = 2, hy = -48 + B;
-      part(q => { q.e(hx, hy, 7, 7, SK).e(hx - 2, hy - 3, 4, 2, '#e8b890').p([[hx - 6, hy + 1], [hx + 8, hy + 1], [hx + 7, hy + 10], [hx + 2, hy + 15], [hx - 4, hy + 10]], BD).l(hx, hy + 4, hx + 1, hy + 13, '#ffb050').l(hx + 3, hy + 4, hx + 4, hy + 11, '#a8501a'); for (const v of [[-4, -2], [5, 3], [-2, 6]]) q.d(hx + v[0], hy + v[1], '#4a3a30'); });
-      part(q => { q.r(hx, hy - 2, 2, 2, INK).r(hx + 4, hy - 2, 2, 2, INK).l(hx - 1, hy - 4, hx + 6, hy - 4, '#8a4a1a', 2); }, FLAT);
-      const hb = wd ? [-12, -44 + B] : [-13, -30 + B], hf = wd ? [-2, -60 + B] : sk ? [20, -34 + B] : [14, -34 + B + (f & 1)];
-      part(q => { arm2(q, -11, -40 + B, hb, SK2, 6); q.e(hb[0], hb[1], 3.5, 3.5, SK2); });
-      part(q => { arm2(q, 11, -40 + B, hf, SK, 6); q.e(hf[0], hf[1], 3.5, 3.5, SK).r(hf[0] - 3, hf[1] + 2, 6, 2, '#3a2a1a'); });
-      meta.hand = hf;
-    }) },
-    pilgrim: { top: 62, wep: LANTERN, rot: { idle: 0.05, move: 0.1, wind: -0.25, strike: 0.6 }, frame: (f, pose, ph) => sst(SC.pilgrim, 72, 76, (part, meta) => {   // 基蘭：灰色兜帽長袍、垂到胸前的白鬍子、駝著背，手上提著燈杖
-      const { mv, wd, sk, B, st, sw } = mp(f, pose), RB = '#7a7a72', RB2 = '#5a5a54', RB3 = '#9a9a90', SK = '#e0c0a0', BW = '#f0f0e8';
-      part(q => { q.l(-2, -10, -3 - st, -2, '#5a4a3a', 3).l(3, -10, 4 + st, -2, '#5a4a3a', 3).r(-6 - st, -3, 5, 3, '#3a2a1a').r(3 + st, -3, 5, 3, '#3a2a1a'); });
-      part(q => { q.p([[-6, -46 + B], [7, -44 + B], [10, -28], [12, -8 + sw], [-11, -8 - sw], [-10, -28]], RB).l(-6, -40, -8, -10, RB2).l(6, -40, 8, -10, RB3).r(-9, -30 + B, 18, 2, '#5a3a22').l(-2, -30 + B, -4, -22 + B, '#5a3a22'); });
-      const hx = 3, hy = -50 + B;
-      part(q => { q.p([[hx - 8, hy + 4], [hx - 8, hy - 5], [hx - 3, hy - 10], [hx + 4, hy - 9], [hx + 8, hy - 3], [hx + 7, hy + 4], [hx + 4, hy - 2], [hx - 3, hy - 3]], RB2); q.e(hx + 1, hy, 4.5, 5, SK).p([[hx - 3, hy + 2], [hx + 6, hy + 2], [hx + 5, hy + 10], [hx + 2, hy + 16], [hx - 2, hy + 9]], BW).l(hx + 1, hy + 4, hx + 2, hy + 14, '#c8c8c0'); });
-      part(q => { q.r(hx + 1, hy - 2, 2, 1, INK).r(hx + 4, hy - 2, 2, 1, INK).l(hx, hy - 4, hx + 6, hy - 4, '#e0e0d8'); }, FLAT);
-      const hb = wd ? [-10, -50 + B] : [-9, -32 + B], hf = wd ? [10, -56 + B] : sk ? [16, -44 + B] : [10, -36 + B + (f & 1)];
-      part(q => { arm2(q, -5, -42 + B, hb, RB2, 4); q.e(hb[0], hb[1], 2.5, 2.5, SK); });
-      part(q => { arm2(q, 5, -42 + B, hf, RB, 4); q.e(hf[0], hf[1], 2.5, 2.5, SK); });
-      meta.hand = hf;
-    }) },
-    seer: { top: 62, frame: (f, pose, ph) => sst(SC.seer, 72, 80, (part, meta) => {   // 莫伊拉：黑羽毛斗篷、及腰黑髮、紫色眼睛，頭頂與肩上各停一隻渡鴉
-      const { mv, wd, sk, B, st, sw } = mp(f, pose), FE = '#1e1a28', FE2 = '#3a2e4a', FE3 = '#5a4a72', SK = '#e8d0c8', HR = '#14101c', EY = ph ? '#ff5aff' : '#b48cff';
-      const raven = (q, x, y, flap) => { q.e(x, y, 4, 3, '#0e0c14').e(x + 3, y - 2, 2.5, 2.5, '#0e0c14').p([[x + 5, y - 2], [x + 8, y - 1], [x + 5, y]], '#3a3020').p([[x - 3, y], [x - 7, y + 2], [x - 3, y + 2]], '#0e0c14'); if (flap) q.p([[x - 1, y - 1], [x - 6, y - 7], [x + 1, y - 3]], '#1c1824'); };
-      part(q => { q.p([[-7, -46 + B], [7, -46 + B], [12, -28], [15 + sw, -6], [-15 - sw, -6], [-12, -28]], FE); for (let j = 0; j < 4; j++) for (let i = 0; i < 5; i++) { const x = -11 + i * 5 + (j & 1) * 2, y = -38 + j * 8; q.p([[x - 2, y], [x, y + 6], [x + 2, y]], j % 2 ? FE2 : FE3); } });
-      part(q => { q.l(-2, -8, -3 - st, -2, '#2a2030', 3).l(3, -8, 4 + st, -2, '#2a2030', 3); });
-      const hx = 1, hy = -52 + B;
-      part(q => { q.p([[hx - 6, hy - 4], [hx - 10, hy + 6], [hx - 12 + sw, hy + 22], [hx - 6, hy + 18], [hx - 4, hy + 4]], HR); q.e(hx, hy, 5, 5.5, SK).p([[hx - 6, hy + 2], [hx - 6, hy - 4], [hx - 2, hy - 7], [hx + 4, hy - 7], [hx + 6, hy - 2], [hx + 2, hy - 4], [hx - 3, hy - 1]], HR); });
-      part(q => { q.r(hx, hy - 2, 2, 2, EY).r(hx + 3, hy - 2, 2, 2, EY).r(hx + 1, hy + 2, 3, 1, '#8a2a5a'); }, FLAT);
-      part(q => { raven(q, hx - 1, hy - 9, wd || sk); raven(q, -9, -44 + B, f === 1 || f === 2); });
-      part(q => { q.d(hx + 2, hy - 11, '#ff3a3a').d(-6, -46 + B, '#ff3a3a'); }, FLAT);
-      const hf = wd ? [10, -60 + B] : sk ? [16, -44 + B] : [9, -38 + B + (f & 1)];
-      part(q => { arm2(q, 5, -44 + B, hf, FE2, 3); q.e(hf[0], hf[1], 2.5, 2.5, SK); if (wd || sk) q.r(hf[0] - 1, hf[1] - 6, 3, 3, '#f0e8d8').r(hf[0] + 2, hf[1] - 4, 3, 3, '#f0e8d8'); });
-      meta.hand = hf;
-    }) },
-    pucabeast: { top: 66, frame: (f, pose, ph) => sst(SC.pucabeast, 120, 84, (part, meta) => {   // 普卡的真身：黑毛蓬亂的山羊馬，彎曲的羊角、金色豎瞳、脖子上掛著叮噹作響的錢串
-      const { mv, wd, sk, B, st } = mp(f, pose), C1 = '#1e1a24', C2 = '#120e16', C3 = '#3a3248', EY = ph ? '#ff7a2a' : '#ffd76a', low = wd ? 3 : 0;
-      part(q => { quadLeg(q, -22, -24 + B, 22, -st, C2, '#0a080c', 6); quadLeg(q, 16, -24 + B, 22, st, C2, '#0a080c', 6); });
-      part(q => { q.p([[-34, -36 + B], [-44, -30 + B], [-40, -24 + B]], C1); q.e(-4, -34 + B, 30, 13, C1); for (let i = 0; i < 12; i++) q.p([[-30 + i * 5, -22 + B], [-28 + i * 5, -16 + B + (i % 3)], [-26 + i * 5, -22 + B]], C2); for (let i = 0; i < 8; i++) q.l(-24 + i * 6, -44 + B, -22 + i * 6, -40 + B, C3); });
-      const hx = 30, hy = -46 + B + low;
-      part(q => { q.p([[18, -42 + B], [28, -54 + B + low], [36, -50 + B + low], [30, -30 + B]], C1).p([[hx - 2, hy - 6], [hx + 14, hy + 2], [hx + 16, hy + 8], [hx + 6, hy + 8], [hx - 4, hy + 4]], C1).e(hx + 15, hy + 6, 2.5, 3, '#2a2230'); for (let i = 0; i < 5; i++) q.p([[20 + i * 3, -48 + B + i * 3], [16 + i * 3, -44 + B + i * 3], [22 + i * 3, -44 + B + i * 3]], C3); });
-      part(q => { q.l(hx - 2, hy - 6, hx - 10, hy - 12, '#c8b890', 3).l(hx - 10, hy - 12, hx - 12, hy - 4, '#c8b890', 3).l(hx - 12, hy - 4, hx - 8, hy, '#a8986a', 2).l(hx + 2, hy - 6, hx - 2, hy - 14, '#c8b890', 2); q.l(hx + 4, hy + 8, hx + 4, hy + 13, '#6a5a40', 2); });   // 彎角與山羊鬍
-      part(q => { q.r(hx + 4, hy - 2, 3, 2, EY).d(hx + 5, hy - 2, INK); for (let i = 0; i < 4; i++) q.e(22 + i * 2, -36 + B + i * 3, 1.5, 1.5, '#ffd76a'); }, FLAT);
-      part(q => { quadLeg(q, -16, -24 + B, 22, st, C1, '#0a080c', 7); quadLeg(q, 22, -24 + B, 22, -st, C1, '#0a080c', 7); });
-      meta.hand = [hx + 14, hy + 4];
     }) }
   };
+  /* ===== 流浪 NPC：用主角同一套人形產生器（pixel.js 的 human／quad）畫，和主角一樣大；翻臉後也不變大 =====
+   * make(pose, ph) 回傳那個姿勢的造型設定；ex 裡依姿勢畫手臂與道具，並記下手的位置（給武器用） */
+  const HAMMER_S = wpn(10, 22, q => { q.r(-0.5, -4, 2, 13, '#6a4428').d(0, -3, '#8a5e38').r(-4, -9, 9, 5, '#5a5a66').r(-4, -9, 9, 1, '#9a9aa8').r(-4, -5, 9, 1, '#3a3a44').d(-4, -8, '#7a7a86').d(0, 9, '#3a3a44'); });
+  const LANTERN_S = wpn(12, 50, q => { q.r(-0.5, -18, 2, 26, '#6a5032').d(0, -17, '#8a6a42').r(0, -21, 1, 3, '#6a5032').r(1, -22, 3, 1, '#6a5032').d(3, -21, '#3a3a40').r(1, -20, 5, 1, '#5a5a66').r(1, -19, 5, 5, '#3a3a40').r(2, -18, 3, 3, '#ffe8a0').d(3, -17, '#ffffff').r(1, -14, 5, 1, '#5a5a66'); });   // 手握在杖的下段，燈籠高過頭
+  const armPose = (g, pose, col, w) => {                   // 依姿勢畫前手：垂著、舉高、往前伸；回傳手的位置
+    const { R, ax, bt } = g;
+    if (pose === 'wind') { R(col, ax - 1, bt - 3, w, 5); return [ax, bt - 4]; }
+    if (pose === 'strike') { R(col, ax, bt + 2, 5, w); return [ax + 5, bt + 2 + (w >> 1)]; }
+    R(col, ax, bt + 2, w, 5 + (w > 2 ? 1 : 0)); return [ax + (w >> 1), bt + 7 + (w > 2 ? 1 : 0)];
+  };
+  const NPC_DEF = {
+    bard: { top: 31, make: (pose, ph) => ({ H: 25, leg: 5, bw: 8, hw: 8, hh: 7, hair: 'long', hairLen: 4, noArm: true, belt: 0,   // 菲莉：羽毛帽、紅色長辮、青綠斗篷，抱著魯特琴
+      c: { skin: '#f6dcc6', skin2: '#dcb69c', hair: '#c8502a', top: ph ? '#2a8aa0' : '#2f7a86', top2: '#1f5560', bot: '#5a3e2a', shoe: '#2e2016', cloak: '#245a66', eye: '#1e5a6a' },
+      ex(g) {
+        const { R, bl, bw, bt, bodyH, hx, ht, hw, hh, ax, cx, gy, f, C } = g;
+        R('#e8dcc0', bl + 2, bt, 4, 2); R('#e8dcc0', bl + 3, bt + 2, 2, 1); R('#3fa0aa', bl, bt + 1, 1, bodyH - 2); R('#c8a040', bl, bt + bodyH - 4, bw, 1); R('#f2c14a', bl + 4, bt + bodyH - 4, 1, 1);
+        for (let j = 0; j < 6; j++) R(j % 2 ? '#a03a1e' : '#d8602e', bl + 1 + (j > 3 ? 1 : 0), bt + j, 2, 1); R('#2a8a9a', bl + 2, bt + 6, 2, 1);   // 垂在胸前的辮子
+        R('#2f6a44', hx - 1, ht - 2, hw + 1, 2); R('#4f9a5a', hx, ht - 3, hw - 2, 1); R('#2f6a44', hx + hw - 2, ht - 1, 3, 1); R('#f2c14a', hx + 1, ht - 2, 1, 1);   // 帽子
+        for (let i = 0; i < 5; i++) R(i < 4 ? '#f4f0e0' : '#c8c0a0', hx - 1 - i, ht - 3 - i, 2, 1); R('#c8502a', hx - 4, ht - 6, 1, 1);   // 帽上的白羽毛
+        R('#e89a8a', hx + hw - 2, ht + 4, 1, 1); R('#c0506a', hx + hw - 3, ht + hh - 2, 2, 1);
+        const up = pose === 'wind' ? 2 : 0, lx = bl + 2, ly = bt + 4 - up;                                                         // 魯特琴：琴身斜抱在身前，琴頸往前上方伸
+        R('#8a5a22', lx, ly, 6, 4); R('#c88a3a', lx + 1, ly - 1, 4, 6); R('#d8a050', lx + 1, ly, 2, 1); R('#3a2210', lx + 2, ly + 2, 1, 1);
+        for (let i = 0; i < 3; i++) R('#6a3a1a', lx + 5 + i, ly - 1 - i, 1, 1); R('#4a2a12', lx + 8, ly - 5, 1, 2); R('#fff0c0', lx + 3, ly + 1, 1, 1);
+        R(C.top2, ax - 1, bt + 2, 2, 3); const hy = ly + 1 + (pose === 'strike' ? f & 1 : 1); R(C.skin, lx + 3 + (pose === 'strike' ? f & 1 : 0), hy, 2, 1);
+        g.meta.hand = [lx + 3 - cx, -(gy - hy)];
+      } }) },
+    smith: { top: 29, wep: HAMMER_S, rot: { idle: 2.75, move: 2.55, wind: -0.9, strike: 1.9 }, back: { wind: 1 }, make: (pose, ph) => ({ H: 23, leg: 5, bw: 11, hw: 8, hh: 7, belt: 0, noArm: true,   // 格倫：光頭、大把薑黃鬍子、皮圍裙、粗手臂
+      c: { skin: '#d8a07a', skin2: '#b07e58', top: '#5a5a66', top2: '#3e3e48', bot: '#3a3a44', shoe: '#2a1e14', eye: '#2a3a1a' },
+      ex(g) {
+        const { R, bl, bw, bt, bodyH, hx, ht, hw, hh, cx, gy, C } = g, AP = '#6a4a2a', AP2 = '#4a321c', BD = ph ? '#ff8a3a' : '#d86a22';
+        R(AP, bl + 2, bt + 2, bw - 4, bodyH - 1); R(AP2, bl + 2, bt + bodyH - 2, bw - 4, 1); R(AP2, bl + 3, bt, 1, 2); R(AP2, bl + bw - 4, bt, 1, 2); R(AP2, bl + 4, bt + 5, 3, 2); R('#8a6a4a', bl + 3, bt + 3, 1, 3);   // 皮圍裙
+        R('#f0c49a', hx + 2, ht, 3, 1); R('#6a4a3a', hx + 1, ht + 3, 1, 1); R('#a8501a', hx + hw - 6, ht + 2, 2, 1); R('#a8501a', hx + hw - 3, ht + 2, 2, 1);   // 光頭反光、煤灰、粗眉
+        R(BD, hx + 1, ht + hh - 3, hw, 3); R(BD, hx + 2, ht + hh, hw - 1, 3); R(BD, hx + 3, ht + hh + 3, hw - 3, 1); R('#ffb050', hx + hw - 3, ht + hh - 2, 1, 3); R('#a8501a', hx + 4, ht + hh + 1, 1, 2); R('#2a1412', hx + hw - 3, ht + hh - 3, 2, 1);   // 大鬍子
+        const [px, py] = armPose(g, pose, C.skin, 3); R('#3a2a1a', px - 1, py, 3, 1);
+        g.meta.hand = [px - cx, -(gy - py)];
+      } }) },
+    pilgrim: { top: 31, wep: LANTERN_S, rot: { idle: 0.05, move: 0.12, wind: -0.3, strike: 0.9 }, make: (pose, ph) => ({ H: 25, robe: true, bw: 9, hw: 7, hh: 7, hair: 'hood', noArm: true, belt: 0,   // 基蘭：灰兜帽長袍、垂到胸口的白鬍子、提燈杖
+      c: { skin: '#e0c0a0', skin2: '#c09a7a', hair: '#6a6a62', top: '#7a7a72', top2: '#5a5a54', eye: '#3a4a5a' },
+      ex(g) {
+        const { R, bl, bw, bt, bodyH, hx, ht, hw, hh, cx, gy, C } = g;
+        R('#8a6a3a', bl, bt + 6, bw, 1); R('#8a6a3a', bl + 3, bt + 7, 1, 3); R('#9a9a90', bl + 1, bt + 1, 1, bodyH - 2); R('#5a5a54', bl + 5, bt + 9, 1, Math.max(1, bodyH - 10));   // 繩腰帶、衣褶
+        R('#3a3a34', hx - 1, ht, 1, hh - 1); R('#f0f0e8', hx + hw - 5, ht + 2, 2, 1); R('#f0f0e8', hx + hw - 2, ht + 2, 2, 1);
+        R('#f0f0e8', hx + 1, ht + hh - 2, hw - 1, 2); R('#f0f0e8', hx + 2, ht + hh, hw - 2, 4); R('#f0f0e8', hx + 3, ht + hh + 4, hw - 4, 2); R('#c8c8c0', hx + 4, ht + hh + 1, 1, 4);   // 長白鬍子
+        const [px, py] = armPose(g, pose, '#8a8a80', 3); R(C.skin, px - 1, py, 2, 2);
+        if (pose === 'idle' || pose === 'move') { g.meta.hand = [px + 2 - cx, -(gy - py)]; return; }   // 平常燈杖拄在身前一點，不擋臉
+        g.meta.hand = [px - cx, -(gy - py)];
+      } }) },
+    seer: { top: 32, make: (pose, ph) => ({ H: 26, robe: true, bw: 9, hw: 8, hh: 7, hair: 'long', hairLen: 9, noArm: true, belt: 0,   // 莫伊拉：黑羽披肩、長黑髮、紫眼睛，肩上停著渡鴉
+      c: { skin: '#ecd6cc', skin2: '#d0b4aa', hair: '#16121e', top: '#241e30', top2: '#14101c', eye: ph ? '#ff6aff' : '#b48cff' },
+      ex(g) {
+        const { R, bl, bw, bt, bodyH, hx, ht, hw, hh, cx, gy, f, C } = g;
+        R('#2a2236', bl - 1, bt, bw + 2, 3); for (let i = 0; i < bw + 2; i += 2) R('#5a4a72', bl - 1 + i, bt + 2 + (i % 4 ? 1 : 0), 1, 1);   // 羽毛披肩
+        for (let j = 5; j < bodyH - 1; j += 3) for (let i = 1; i < bw - 1; i += 2) R((i + j) % 4 ? '#3a2e4a' : '#4a3c60', bl + i, bt + j + (i % 4 ? 1 : 0), 1, 1);   // 裙上的羽紋
+        R('#c8c8d8', hx, ht + 1, hw, 1); R('#b48cff', hx + hw - 3, ht + 1, 1, 1); R('#8a2a5a', hx + hw - 3, ht + hh - 2, 2, 1);   // 銀頭環、紫寶石、唇色
+        const rx = bl - 2, ry = bt - 3, flap = pose === 'wind' || pose === 'strike' || f === 1;   // 肩上的渡鴉
+        R('#0e0c14', rx, ry, 4, 3); R('#0e0c14', rx + 2, ry - 2, 3, 2); R('#4a3a24', rx + 5, ry - 1, 2, 1); R('#ff3a3a', rx + 3, ry - 2, 1, 1); R('#0e0c14', rx - 2, ry + 2, 2, 1); if (flap) R('#2a2236', rx - 1, ry - 3, 2, 3);
+        const [px, py] = armPose(g, pose, '#2a2236', 2); R(C.skin, px, py, 2, 1); if (pose !== 'idle' && pose !== 'move') R(ph ? '#ff6aff' : '#c9a8ff', px + 1, py - 1, 1, 1);
+        g.meta.hand = [px - cx, -(gy - py)];
+      } }) },
+    pucabeast: { top: 33, quad: true, hand: [12, -16], make: (pose, ph) => ({ L: 20, H: 9, leg: 9, neck: 5, hw: 7, hh: 6, up: 4, col: '#221c2a', dark: '#120e16', light: '#3e3450', eye: ph ? '#ff8a3a' : '#ffd76a', snout: '#2e2638', mane: '#3e3450', tail: '#221c2a', tailLen: 7, hoof: '#0a080c',   // 普卡真身：黑毛蓬亂的山羊馬
+      ex(g) {
+        const { R, bx, by, nx, ny, hx, hy, f, o } = g, HC = '#d8c8a0', HD = '#a8986a';
+        for (let i = 1; i < o.L - 1; i += 2) { R(o.dark, bx + i, by + o.H, 1, 1 + ((i + f) % 3 === 0 ? 1 : 0)); R(o.light, bx + i + 1, by - 1 + ((i >> 1) % 2), 1, 1); }   // 蓬亂的毛
+        R(HC, hx, hy - 2, 3, 1); R(HC, hx - 1, hy - 1, 1, 2); R(HC, hx - 2, hy, 1, 3); R(HD, hx - 1, hy + 3, 2, 1); R(HD, hx, hy + 2, 1, 1); R(HC, hx + 3, hy - 3, 2, 1); R(HD, hx + 5, hy - 4, 1, 1);   // 捲曲的羊角
+        R('#6a5a40', hx + o.hw - 3, hy + o.hh, 1, 2); R(o.eye, hx + o.hw - 4, hy + 1, 2, 1);   // 山羊鬍、金色眼睛
+        for (let i = 0; i < 5; i++) R(i % 2 ? '#ffd76a' : '#b8862a', nx - 1 + i, ny + o.neck - 1 + (i % 2), 1, 1);   // 脖子上的錢串
+      } }) }
+  };
+  const NPCQ = {};
+  function npcSprite(id, f, pose, ph) {
+    const N = NPC_DEF[id], key = id + pose + ph, set = NPCQ[key] || (NPCQ[key] = (N.quad ? PX.kit.quad : PX.kit.human)(N.make(pose, ph)));
+    const i = pose === 'move' || (N.quad && pose === 'strike') ? 2 + (f & 1) : pose === 'strike' ? f & 1 : f === 1 || f === 2 ? 1 : 0, src = set[i];
+    const c = mk(src.width, src.height + 3); c.getContext('2d').drawImage(src, 0, 0); c.meta = { hand: N.hand || (set.meta && set.meta.hand) || [4, -14] }; return c;   // 底下多留 3 格，讓腳踩在原點
+  }
+  for (const id in NPC_DEF) { const N = NPC_DEF[id]; MA[id] = { top: N.top, wep: N.wep, rot: N.rot, back: N.back, frame: (f, pose, ph) => npcSprite(id, f, pose, ph) }; }
   const MINI_API = {};
   MINI_API.miniTop = e => (MA[e.mini.id] && MA[e.mini.id].top || 70);
   MINI_API.hasMini = e => !!(e.mini && MA[e.mini.id]);

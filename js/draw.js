@@ -302,7 +302,7 @@ function drawGround(t) {
 
 /* ===== 實體 ===== */
 function drawEnemy(e, t) {
-  const c = ctx, sc = (e.mini ? 1.7 : e.elite ? 1.28 : 1) * (e.kind === 'dullahan' ? 1.3 : e.boss ? 1.12 : MODEL_SCALE); setLocal(e.x, e.y);
+  const c = ctx, sc = (isNpc(e) ? 1.05 : e.mini ? 1.7 : e.elite ? 1.28 : 1) * (e.kind === 'dullahan' ? 1.3 : e.boss ? 1.12 : MODEL_SCALE); setLocal(e.x, e.y);
   if (e.elite) { c.strokeStyle = rgba('#ffd76a', 0.75); c.lineWidth = 2.5; c.beginPath(); c.ellipse(0, 0, e.r * 1.6, e.r * 0.8, 0, 0, TAU); c.stroke(); c.lineWidth = 1.2; c.beginPath(); c.ellipse(0, 0, e.r * 1.85, e.r * 0.92, 0, 0, TAU); c.stroke(); }
   const fn = MDL[e.kind];
   if (fn) { const ho = hitOff(e); setLocal(e.x + ho[0], e.y + ho[1], 0, sc); c.globalAlpha = e.alpha * (e.kind === 'sluagh' ? 0.9 : 1); m3begin(e.facing, e.flash > 0); fn(e, e.t); m3draw(c); c.globalAlpha = 1; setLocal(e.x, e.y); }

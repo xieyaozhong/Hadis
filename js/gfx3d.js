@@ -376,7 +376,7 @@ const GFX = { on: false, state: 'none', progress: 0, err: null, shadows: true };
     const K = KINDS[e.kind]; a = e.kind === 'ogham' ? new Ogham() : e.kind === 'wisp' ? new Wisp() : e.kind === 'crom' ? new Crom(e) : e.kind === 'dragon' ? new Dragon(e) : K && K.q ? new Beast(e.kind) : new Actor(K ? e.kind : 'sluagh');
     a.chill = new THREE.Color(0x12303f); a.gold = new THREE.Color(0x3a2800); actors.set(e, a); return a;
   }
-  GFX.top = e => { const K = KINDS[e.kind], t = K ? K.top : e.kind === 'ogham' ? 118 : 110; return (t + (e.mounted ? 96 : 0)) * (e.mini ? 1.7 : e.elite ? 1.25 : 1); };
+  GFX.top = e => { const K = KINDS[e.kind], t = K ? K.top : e.kind === 'ogham' ? 118 : 110; return (t + (e.mounted ? 96 : 0)) * (isNpc(e) ? 1.08 : e.mini ? 1.7 : e.elite ? 1.25 : 1); };
 
   /* ---------- 每幀同步與算圖 ---------- */
   function syncCam() {
@@ -410,7 +410,7 @@ const GFX = { on: false, state: 'none', progress: 0, err: null, shadows: true };
         else { h.place(e.sx, e.sy, -(1 - h.rise) * 160, e.facing, true); a.root.position.set(0, 0, 0); }
         h.look(e.flash > 0 && e.mounted, 1, null);
       }
-      const sc = e.mini ? 1.7 : e.elite ? 1.25 : 1; if (a.grp.scale.x !== sc) a.grp.scale.setScalar(sc);
+      const sc = isNpc(e) ? 1.08 : e.mini ? 1.7 : e.elite ? 1.25 : 1; if (a.grp.scale.x !== sc) a.grp.scale.setScalar(sc);
       const total = e.boss ? 1.5 : 0.75, k = sp ? clamp(1 - e.st / total, 0, 1) : 1;
       if (sp && a.K.q) a.grp.position.y -= (1 - k) * a.K.h * 1.15;      // 沒有爬出動作的模型：直接從地面升起
       a.look(e.flash > 0, (a instanceof Dragon ? Math.max(0.6, e.alpha) : e.alpha) * (a.K.op || 1) * (sp ? Math.min(1, k * 2.5) : 1), e.chill > 0 ? a.chill : e.elite ? a.gold : null);
