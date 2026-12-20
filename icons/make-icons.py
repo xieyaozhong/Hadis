@@ -2,7 +2,6 @@
 # HADIS 的 PWA 圖示：像素風的三石門、門內的彼世綠光、門前的主角。邏輯解析度 64（可遮罩版 80），再整數倍放大。
 from PIL import Image, ImageDraw
 import math, sys
-A = Image.open('assets/pixel/dungeon.png').convert('RGBA')
 def scene(N):
     o = (N - 64) // 2; im = Image.new('RGBA', (N, N), (8, 20, 17, 255)); d = ImageDraw.Draw(im); px = im.putpixel
     for y in range(N):
@@ -31,10 +30,11 @@ def scene(N):
         for i in range(24):
             t = i / 23; a = a0 + math.pi + t * 4.2; r = 2.1 * (1 - t * 0.8); px((o + int(round(cx + math.cos(a) * r)), o + int(round(cy + math.sin(a) * r))), gold)
     sh = Image.new('RGBA', (N, N), (0, 0, 0, 0)); ImageDraw.Draw(sh).ellipse([o + 19, o + 57, o + 45, o + 62], fill=(0, 0, 0, 120)); im.alpha_composite(sh)
-    kn = A.crop((128, 100, 144, 128)).resize((32, 56), Image.NEAREST)
+    kn = Image.open('icons/cael.png').convert('RGBA'); kn = kn.crop(kn.getbbox()); kn = kn.resize((kn.width * 2, kn.height * 2), Image.NEAREST)   # 主角凱爾（遊戲內程式繪製的像素圖，由 PX.sprite('cael') 匯出）
     halo = Image.new('RGBA', (N, N), (0, 0, 0, 0)); m = kn.split()[3]                      # 主角外圍一圈深色描邊，從光裡跳出來
-    for dx, dy in [(-1, 0), (1, 0), (0, -1), (0, 1)]: halo.paste((18, 14, 24, 255), (o + 16 + dx, o + 5 + dy), m)
-    im.alpha_composite(halo); im.alpha_composite(kn, (o + 16, o + 5))
+    kx = o + 32 - kn.width // 2; ky = o + 61 - kn.height
+    for dx, dy in [(-1, 0), (1, 0), (0, -1), (0, 1)]: halo.paste((18, 14, 24, 255), (kx + dx, ky + dy), m)
+    im.alpha_composite(halo); im.alpha_composite(kn, (kx, ky))
     return im
 a = scene(64); m = scene(80)
 def save(img, size, name, pad=0):
