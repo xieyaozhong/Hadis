@@ -361,11 +361,11 @@ const AI = {
     const d = e.def; e.mode = 'keep'; yield rand(0.6, 1.6);
     for (;;) {
       e.mode = 'keep'; yield rand(d.cd[0], d.cd[1]) * e.cdMul;
-      e.mode = 'still'; e.facing = angTo(e, G.P); e.anim = 'windup'; const wu = d.windup * e.wuMul;
+      e.mode = 'still'; e.facing = angTo(e, G.P); e.anim = 'windup'; const wu = d.windup * e.wuMul; e.drawT0 = G.t; e.drawDur = wu;   // 拉弓：弦隨著蓄力慢慢拉滿
       addTele({ type: 'line', x: e.x, y: e.y, ang: e.facing, len: 560, w: 12, delay: wu, owner: e, visual: true, track: 0.7, quiet: true });
       yield wu * 0.7; const a = leadAng(e, d.projSpeed * e.pMul, e.pMul > 1 ? 0.6 : 0); e.facing = a; yield wu * 0.3;
       const n = d.volley || (e.elite ? 3 : e.pMul > 1.2 ? 2 : 1); for (let i = 0; i < n; i++) shoot(e, a + (i - (n - 1) / 2) * 0.2, d.projSpeed * e.pMul, d.dmg * e.dmgMul, { kind: 'bolt', color: '#e8e2c8' });
-      Sfx.play('shoot'); e.anim = null; yield 0.3;
+      Sfx.play('shoot'); e.anim = 'strike'; e.relT = G.t; yield 0.16; e.anim = null; yield 0.14;   // 放箭：弦彈回去、弓往後一震
     }
   },
   *lobber(e) {

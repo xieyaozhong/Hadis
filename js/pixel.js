@@ -209,7 +209,7 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
       c.fillStyle = '#ffffff'; c.fillRect(x - 1, by - 1, 3, 3); c.fillStyle = col; c.fillRect(x - 1 + (Math.floor(t * 9) % 3), by - r - 3, 1, 2); c.fillStyle = OUT; c.fillRect(x - 2, by, 1, 1); c.fillRect(x + 2, by, 1, 1); c.globalAlpha = 1; return;
     }
     if (e.kind === 'ogham') { c.globalAlpha = al; const by = y - 2 - Math.round(Math.sin(t * 2 + e.t) * 1.2); c.fillStyle = OUT; c.fillRect(x - 6, by - 25, 12, 26); c.fillStyle = fl ? '#fff' : '#76828a'; c.fillRect(x - 5, by - 24, 10, 24); c.fillStyle = fl ? '#fff' : '#9aa6ae'; c.fillRect(x - 5, by - 24, 3, 24); c.fillStyle = wu ? '#ff5a4a' : '#7df0c0'; for (let i = 0; i < 5; i++) c.fillRect(x - (i % 2 ? 3 : 1), by - 21 + i * 4, i % 3 === 1 ? 5 : 3, 1); c.fillRect(x - 1, by - 31 - (wu ? 1 : 0), 3, 3); c.globalAlpha = 1; return; }
-    const isQ = !!cfg.q, fi = (e.moving || stk ? 2 : 0) + Math.floor((t + (e.t || 0)) * (stk ? 14 : e.moving ? 9 : 2.5)) % 2, src = isQ ? (fl ? QW : Q)[cfg.q][fi] : fl ? white : img;
+    const isQ = !!cfg.q, fi = (e.moving || (stk && !cfg.aim) ? 2 : 0) + Math.floor((t + (e.t || 0)) * (stk ? 14 : e.moving ? 9 : 2.5)) % 2, src = isQ ? (fl ? QW : Q)[cfg.q][fi] : fl ? white : img;
     const r = isQ ? [0, 0, src.width, src.height] : rectOf(cfg, e.moving || stk, t + e.t, e.anim === 'hurt'), meta = isQ && Q[cfg.q].meta || { leg: 5, hand: [5, 5] }, dir = flip ? -1 : 1, wrot = cfg.aim ? a + Math.PI / 2 - dir * 0.2 : dir * (wu ? -1.3 : stk ? 1.7 : 0.5);
     if (e.steedT !== undefined) {                          // 杜拉漢的戰馬：先從地裡升起，再載著主人
       const run = e.mounted && (e.moving || e.mode === 'dir'), fs = fl && e.mounted ? QW.steed : Q.steed, f = fs[(run ? 2 : 0) + Math.floor(t * (run ? 12 : 2.5)) % 2], rise = clamp((G.t - (e._s0 || (e._s0 = G.t))) / 1.1, 0.05, 1);
@@ -217,13 +217,27 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
       const [hx, hy] = P2(e.sx, e.sy); shadow(c, hx, hy, 14); blit(c, f, [0, 0, f.width, f.height], hx, hy, 2, flip, 1, rise);
     }
     blit(c, src, [r[0], r[1], r[2], Math.round(r[3] * sq)], x, y - lift + (wu && isQ ? 1 : 0), s, flip, al, k);
-    if (cfg.w && k >= 1 && !ghost) weapon(c, cfg.w, x + dir * meta.hand[0] * s, y - meta.hand[1] * s - lift, wrot, s);
+    const archer = cfg.w === 'weapon_bow';
+    if (archer && k >= 1 && !ghost) { const pull = wu && e.drawDur ? clamp((G.t - e.drawT0) / (e.drawDur * 0.85), 0, 1) : 0, rel = e.relT !== undefined ? G.t - e.relT : 9; bowPx(c, x + dir * (meta.hand[0] + 2) * s, y - meta.hand[1] * s - lift - 1 + (rel < 0.1 ? 0 : 0), a + (rel < 0.12 ? -dir * 0.08 : 0), pull, rel, fl); }
+    else if (cfg.w && k >= 1 && !ghost) weapon(c, cfg.w, x + dir * meta.hand[0] * s, y - meta.hand[1] * s - lift, wrot, s);
     if (cfg.coin && !ghost) { const cr = fr('coin_anim', Math.floor(t * 8) % 4); c.drawImage(img, cr[0], cr[1], cr[2], cr[3], x - 3, y - r[3] - 6 - Math.round(Math.sin(t * 5)), cr[2], cr[3]); }
     if (meta.eye && !ghost && k >= 1 && (wu || e.lasers || e.phase)) {   // 巴羅爾的邪眼睜開
       const z = s * 2, ex = x + dir * meta.eye[0] * s, ey = y - meta.eye[1] * s; c.fillStyle = INKC; c.fillRect(ex - z * 2.5 - 1, ey - z - 1, z * 5 + 2, z * 2 + 2); c.fillStyle = e.lasers ? '#fff8d8' : '#ffd0a0'; c.fillRect(ex - z * 2.5, ey - z, z * 5, z * 2); c.fillStyle = e.lasers ? '#ffffff' : '#ff3a0a'; c.fillRect(ex - z, ey - z, z * 2, z * 2); c.fillStyle = INKC; c.fillRect(ex - z / 2, ey - z / 2, z, z);
     }
   }
   function drawCrom(c, e, t) { PB.crom(c, e, t, P2, shadow); }
+  /* 弓：逐格點出來（不旋轉貼圖，保持像素銳利）。pull＝拉弓程度 0→1，rel＝放箭後經過的秒數（弦會抖） */
+  function bowPx(c, x, y, ang, pull, rel, fl) {
+    const cs = Math.cos(ang), sn = Math.sin(ang), pts = [], put = (lx, ly, col) => pts.push([Math.round(x + lx * cs - ly * sn), Math.round(y + lx * sn + ly * cs), col]);
+    const L = 7.5 - pull, tip = -3 - pull * 3.4, back = rel < 0.18 ? Math.sin(rel * 70) * (1 - rel / 0.18) * 1.6 : 0, nock = pull > 0.02 ? 1.5 + pull * 9 : 0;
+    const W1 = fl ? '#ffffff' : '#7a4a22', W2 = fl ? '#ffffff' : '#c08a4a', ST = fl ? '#ffffff' : '#ece4cc';
+    for (let i = -L; i <= L; i += 0.5) { const q = i / L; put(tip * q * q + 1, i, Math.abs(i) < 2 ? '#3a2414' : Math.abs(i) > L - 1.5 ? W2 : W1); }   // 弓臂：拉得越滿，兩端彎得越回來
+    const mid = (pull > 0.02 ? -nock : tip + 1) + back;   // 弦的中點：沒拉時是直的，拉開時被拉到後面
+    for (const sd of [-1, 1]) for (let s = 0; s <= 1; s += 0.08) { const sx = tip + 1 + (mid - tip - 1) * s, sy = sd * L * (1 - s); put(sx, sy, ST); }   // 弦：從兩端拉到拉弦點
+    if (pull > 0.02) { for (let s = -nock; s <= 7; s += 0.5) put(s, 0, s > 5.5 ? '#d8e0e8' : s < -nock + 2 ? '#c84a3a' : '#c8a878'); put(7, -1, '#d8e0e8'); put(7, 1, '#d8e0e8'); put(-nock + 0.5, -1, '#c84a3a'); put(-nock + 0.5, 1, '#c84a3a'); put(-nock - 1, 0, '#f2c9a0'); }   // 搭在弦上的箭、拉弦的手
+    c.fillStyle = OUT; for (const [px, py] of pts) c.fillRect(px - 1, py - 1, 3, 3);
+    for (const [px, py, col] of pts) { c.fillStyle = col; c.fillRect(px, py, 1, 1); }
+  }
   /* 主角：每一招連段各有自己的動作。k＝這一下的進度（0→1），e＝緩動後的進度 */
   const ease = q => q * q * (3 - 2 * q), out = q => 1 - (1 - q) * (1 - q), pulse = (q, a, b) => q < a || q > b ? 0 : Math.sin((q - a) / (b - a) * Math.PI);
   const angLerp = (a0, a1, q) => a0 + Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)) * q;
@@ -267,7 +281,7 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
         else if (mv === 'sweep') { rot = a + Math.PI / 2 + lerp(2.0, -2.0, out(k)) * -1 * (P.swingDir || 1); push = 3; if (k < 0.8) for (const lag of [0.16, 0.08]) { c.globalAlpha = 0.3; weapon(c, 'weapon_spear', hx, hy, a + Math.PI / 2 + lerp(2.0, -2.0, out(Math.max(0, k - lag))) * -1 * (P.swingDir || 1), 1, 3); } c.globalAlpha = 1; }
         else if (k >= 0) push = sg * 8;
         weapon(c, 'weapon_spear', hx, hy, rot, 1, push);
-      } else if (W === 'bow') { const b = T.weapon_bow; c.save(); c.translate(hx, hy - 2); c.rotate(a); c.drawImage(img, b[0], b[1], b[2], b[3], 2 - sg * 3, -13, b[2], b[3]); c.restore(); }
+      } else if (W === 'bow') { const rel = k >= 0 ? (1 - P.swingT) * 0.2 : 9, pull = k >= 0 && k < 0.12 ? 1 - k / 0.12 : P.atkBuf > 0 ? 0.6 : 0; bowPx(c, hx + Math.round(Math.cos(a) * 2) - (k >= 0 && k < 0.3 ? Math.round(Math.cos(a) * 1) : 0), hy - 2, a, pull, k >= 0.12 ? rel - 0.024 : 9, false); }   // 拉滿 → 放弦 → 弦抖
       else {                                                 // 雙拳：出手的那隻往前，另一隻收在身前
         const act = P.hand === undefined ? 1 : P.hand;
         for (const hand of [-1, 1]) {
