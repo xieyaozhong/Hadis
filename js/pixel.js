@@ -159,6 +159,7 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
     return outline(c);
   }
   /* 立石：上窄下寬的巨石，左亮右暗，頂上長苔，中間刻一圈螺旋 */
+  function glowPx(c, x, y, r, col) { c.globalCompositeOperation = 'lighter'; glow(c, x, y, r, col, 0.5); c.globalCompositeOperation = 'source-over'; }
   function stone(w, h, pal, biome, seed) {
     const c = mk(w + 2, h + 2), x = c.getContext('2d'), col = pal.stone, hi = shade(col, 0.22), lo = shade(col, -0.35);
     for (let j = 0; j < h; j++) { const t = j / h, hw = Math.round(w * (biome === 2 ? 0.12 + 0.38 * t : 0.3 + 0.2 * Math.min(1, t * 1.6))), lean = Math.round(Math.sin(seed + j * 0.31) * 0.8), cx = 1 + (w >> 1) + lean; x.fillStyle = col; x.fillRect(cx - hw, 1 + j, hw * 2, 1); x.fillStyle = hi; x.fillRect(cx - hw, 1 + j, Math.max(1, hw * 0.5 | 0), 1); x.fillStyle = lo; x.fillRect(cx + (hw * 0.45 | 0), 1 + j, hw - (hw * 0.45 | 0), 1); }
@@ -310,7 +311,7 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
     PX.prev = now;
     for (let i = dying.length - 1; i >= 0; i--) { const q = dying[i]; q.t += 1 / 60; if (q.t > 0.32) { dying.splice(i, 1); continue; } const k = q.t / 0.32; list.push({ y: q.e.y, f: () => drawEnemy(c, q.e, t, { a: 1 - k, sq: 1 - k * 0.55 }) }); }
     for (const p of G.projs) if (p.kind !== 'rift') list.push({ y: p.y, f: () => drawProj(p, t) });
-    for (const l of G.lobs) list.push({ y: l.y1, f: () => { const k = l.t / l.dur, [x, y] = P2(lerp(l.x0, l.x1, k), lerp(l.y0, l.y1, k), Math.sin(k * Math.PI) * 190 + 20); c.fillStyle = OUT; c.fillRect(x - 3, y - 3, 6, 6); c.fillStyle = l.color; c.fillRect(x - 2, y - 2, 4, 4); } });
+    for (const l of G.lobs) list.push({ y: l.y1, f: () => { const k = l.t / l.dur, [x, y] = P2(lerp(l.x0, l.x1, k), lerp(l.y0, l.y1, k), Math.sin(k * Math.PI) * 190 + 20); glowPx(c, x, y, 7, l.color); c.fillStyle = OUT; c.fillRect(x - 3, y - 4, 7, 8); c.fillRect(x - 4, y - 3, 9, 6); c.fillStyle = l.color; c.fillRect(x - 3, y - 3, 7, 6); c.fillRect(x - 2, y - 4, 5, 8); c.fillStyle = '#ffffff'; c.fillRect(x - 1, y - 2, 2, 2); const tx = lerp(l.x0, l.x1, Math.max(0, k - 0.08)), ty = lerp(l.y0, l.y1, Math.max(0, k - 0.08)), [x2, y2] = P2(tx, ty, Math.sin(Math.max(0, k - 0.08) * Math.PI) * 190 + 20); c.globalAlpha = 0.45; c.fillStyle = l.color; c.fillRect(x2 - 2, y2 - 2, 4, 4); c.globalAlpha = 1; } });   // 拋射物：發光的彈體與一點殘影
     list.push({ y: P.y, f: () => drawPlayer(c, P, t) });
     list.sort((p, q) => p.y - q.y); for (const it of list) { it.f(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
   };

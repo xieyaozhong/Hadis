@@ -27,6 +27,8 @@ function impact(e, ang, big, color) {                       // 打擊點：敵�
   G.hits.push({ x, y, ang, t: 0, dur: big ? 0.22 : 0.15, big, color, rot: rand(-0.45, 0.45) }); if (G.hits.length > 24) G.hits.shift(); sparks(x, y, ang, big ? 10 : 5, color, big ? 660 : 480);
 }
 function jumpK(e) { return e.jump ? Math.sin(Math.PI * clamp((e.t - e.jump.t0) / e.jump.dur, 0, 1)) : 0; }   // 躍起時離地的高度比例（0～1）
+function boomFx(x, y, r, color) { G.booms = G.booms || []; G.booms.push({ x, y, r, color, t: 0, dur: 0.4 }); if (G.booms.length > 28) G.booms.shift(); }
+function flashScreen(color, a = 0.35, dur = 0.35) { G.flash = { color, a, dur, t: 0 }; }
 function hitOff(e) { const k = e.hitT > 0 ? Math.min(1, e.hitT / 0.14) : 0; return k ? [Math.cos(e.hitAng) * 11 * k, Math.sin(e.hitAng) * 11 * k] : [0, 0]; }   // 受擊時模型往被打的方向縮一下（只影響畫面）
 function after(t, fn) { G.timers.push({ t, fn }); }
 function notice(text, color = '#ffe9b0') { G.notices.push({ text, color, t: 0 }); if (G.notices.length > 4) G.notices.shift(); }
@@ -363,13 +365,13 @@ function killEnemy(e) {
   burst(e.x, e.y, e.boss ? 70 : 16, col, { s1: e.boss ? 480 : 240, l1: e.boss ? 1.4 : 0.7, g: e.boss ? 200 : 300 });
   burst(e.x, e.y, 6, '#1a1a22', { glow: false, z1: 8 }); ringFx(e.x, e.y, e.r * 3, col, 0.3);
   Sfx.play('kill');
-  if (e.mini) { say(e, e.mini.say[2]); G.slowT = Math.max(G.slowT, 0.8); shake(14); buzz([30, 40, 90]); notice(e.mini.name + ' 倒下了', '#ffd76a'); burst(e.x, e.y, 36, e.mini.color, { s1: 420, l1: 1 }); if (G.mini === e) G.mini = null; }
+  if (e.mini) { say(e, e.mini.say[2]); flashScreen(e.mini.color, 0.3, 0.45); G.slowT = Math.max(G.slowT, 0.8); shake(14); buzz([30, 40, 90]); notice(e.mini.name + ' 倒下了', '#ffd76a'); burst(e.x, e.y, 36, e.mini.color, { s1: 420, l1: 1 }); if (G.mini === e) G.mini = null; }
   if (e.def.deathLava && !e.fled) G.zones.push({ from: 'e', kind: 'lava', x: e.x, y: e.y, r: e.def.deathLava, dur: 4.5, t: 0, tick: 0.5, acc: 0 });   // 餘燼屍倒下的地方留一灘熔岩
   if (!e.boss && !e.fled) { hitstop(e.elite ? 0.11 : 0.07); shake(e.elite ? 9 : 6); buzz(e.elite ? 26 : 16); if (e.hitT > 0) sparks(e.x, e.y, e.hitAng, 12, col, 720); }   // 擊殺的那一下再頓一次
   const gold = e.fled ? 0 : Math.round((e.def.gold || 2) * (e.elite ? 3 : 1) * (1 + bv('ma_wealth') / 100)); run.gold += gold;
   if (e.elite || e.boss) { const d = e.boss ? 0 : 3; if (d) { run.dark += d; notice('+' + d + ' 歐甘石', '#c08bff'); } }
   if (e.boss) {
-    Story.bossKill(e.kind); G.slowT = 1.6; shake(22); Sfx.play('explode'); hitstop(0.2); buzz([40, 60, 140]);
+    Story.bossKill(e.kind); G.slowT = 1.6; shake(22); flashScreen('#ffffff', 0.55, 0.6); Sfx.play('explode'); hitstop(0.2); buzz([40, 60, 140]);
     for (const o of G.enemies) if (o !== e && !o.dead) { o.dead = true; burst(o.x, o.y, 10, '#9fffd8'); }
     G.projs = G.projs.filter(p => p.from !== 'e'); G.teles = G.teles.filter(t => t.from === 'p'); G.zones = G.zones.filter(z => z.from === 'p');
   }
@@ -412,7 +414,8 @@ function updateTeles(dt) {
       t.done = true; if (t.cancel || (t.owner && t.owner.dead)) continue;
       if (t.from === 'e' && t.dmg && !t.visual) {
         if (playerInTele(t)) hurtPlayer(t.dmg, t.type === 'line' ? t.owner : t);
-        if (t.type === 'circle' || t.type === 'ring') { ringFx(t.x, t.y, t.r, t.color || '#ff5a4a', 0.3, true); if (t.boom) { Sfx.play('explode'); burst(t.x, t.y, 14, t.color || '#ff8a4a', { s1: 300 }); shake(5); } }
+        if (t.type === 'circle' || t.type === 'ring') { ringFx(t.x, t.y, t.r, t.color || '#ff5a4a', 0.3, true); if (t.boom) { if (!t.quiet || (G.booms || []).length < 6) Sfx.play('explode'); burst(t.x, t.y, 14, t.color || '#ff8a4a', { s1: 300 }); shake(5); boomFx(t.x, t.y, t.type === 'ring' ? t.r * 0.8 : t.r, t.color || '#ff8a4a'); } }
+        if (t.type === 'cone') G.slashes.push({ x: t.x, y: t.y, ang: t.ang, range: t.r, arc: t.half * 2, t: 0, dur: 0.22, color: t.color || '#ff5a4a', dir: 1 });   // 扇形打下去時的一道弧光
         if (t.beam) { G.slashes.push({ x: t.x, y: t.y, ang: t.ang, range: t.len, line: true, width: t.w, t: 0, dur: 0.3, color: t.color || '#c9a0ff', beam: true }); Sfx.play('beam'); }
       }
       if (t.onDone) t.onDone(t);
@@ -498,7 +501,7 @@ function startRun() {
   G.fade.a = 1; G.fade.dir = -1;
   enterRoom({ type: 'combat', reward: { type: 'boon', god: pick(MAIN_GODS) } });
 }
-function resetLists() { G.enemies = []; G.projs = []; G.teles = []; G.zones = []; G.parts = []; G.texts = []; G.slashes = []; G.hits = []; G.says = []; G.bolts = []; G.lobs = []; G.rings = []; G.timers = []; G.interact = null; }
+function resetLists() { G.enemies = []; G.projs = []; G.teles = []; G.zones = []; G.parts = []; G.texts = []; G.slashes = []; G.hits = []; G.says = []; G.booms = []; G.bolts = []; G.lobs = []; G.rings = []; G.timers = []; G.interact = null; }
 function enterRoom(d) {
   const run = G.run, P = G.P;
   if (d.nextBiome) { run.biome++; run.roomNo = 0; }
@@ -732,6 +735,8 @@ function update(rawDt) {
   for (const t of G.texts) { t.t += dt; t.z += 70 * dt; t.x += t.vx * dt; } G.texts = G.texts.filter(t => t.t < 0.8);
   for (const s of G.slashes) s.t += dt; G.slashes = G.slashes.filter(s => s.t < s.dur);
   for (const h of G.hits) h.t += dt; G.hits = G.hits.filter(h => h.t < h.dur);
+  if (G.booms) { for (const b of G.booms) b.t += dt; G.booms = G.booms.filter(b => b.t < 1.4); }
+  if (G.flash) G.flash.t += rawDt;
   if (G.says) { for (const s of G.says) s.t += dt; G.says = G.says.filter(s => s.t < s.dur); }
   for (const b of G.bolts) b.t += dt; G.bolts = G.bolts.filter(b => b.t < 0.22);
   for (const l of G.lobs) l.t += dt; G.lobs = G.lobs.filter(l => l.t < l.dur);

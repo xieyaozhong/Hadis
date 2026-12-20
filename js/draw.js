@@ -19,6 +19,7 @@ function ell(c, x, y, rx, ry) { c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, TAU
 function circ(c, x, y, r) { c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); }
 function poly(c, pts, stroke) { c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]); c.closePath(); stroke ? c.stroke() : c.fill(); }
 function rgba(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; }
+function mixHex(a, b, k) { const p = parseInt(a.slice(1), 16), q = parseInt(b.slice(1), 16), m = (s) => Math.round(((p >> s) & 255) * (1 - k) + ((q >> s) & 255) * k); return '#' + ((1 << 24) | (m(16) << 16) | (m(8) << 8) | m(0)).toString(16).slice(1); }
 function glow(c, x, y, r, color, a = 0.5) {
   const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, rgba(color, a)); g.addColorStop(1, rgba(color, 0));
   c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
@@ -204,13 +205,30 @@ function drawTorch(tc, pal, t) {
 }
 
 /* ===== 地面層 ===== */
-function drawTele(t) {
-  const c = ctx, k = clamp(t.t / t.delay, 0, 1), col = t.color || (t.from === 'p' ? '#ffe066' : '#ff4a3a'), a = t.visual ? 0.75 : 1;
-  c.fillStyle = rgba(col, 0.16 * a); c.strokeStyle = rgba(col, 0.75 * a); c.lineWidth = 3;
-  if (t.type === 'circle') { c.beginPath(); c.arc(t.x, t.y, t.r, 0, TAU); c.fill(); c.stroke(); c.fillStyle = rgba(col, 0.3 * a); c.beginPath(); c.arc(t.x, t.y, t.r * k, 0, TAU); c.fill(); }
-  else if (t.type === 'ring') { c.beginPath(); c.arc(t.x, t.y, t.r, 0, TAU); c.arc(t.x, t.y, t.r0, 0, TAU, true); c.fill(); c.beginPath(); c.arc(t.x, t.y, t.r, 0, TAU); c.stroke(); c.beginPath(); c.arc(t.x, t.y, t.r0, 0, TAU); c.stroke(); c.fillStyle = rgba(col, 0.28 * a); c.beginPath(); c.arc(t.x, t.y, lerp(t.r0, t.r, k), 0, TAU); c.arc(t.x, t.y, t.r0, 0, TAU, true); c.fill(); }
-  else if (t.type === 'cone') { c.beginPath(); c.moveTo(t.x, t.y); c.arc(t.x, t.y, t.r, t.ang - t.half, t.ang + t.half); c.closePath(); c.fill(); c.stroke(); c.fillStyle = rgba(col, 0.3 * a); c.beginPath(); c.moveTo(t.x, t.y); c.arc(t.x, t.y, t.r * k, t.ang - t.half, t.ang + t.half); c.closePath(); c.fill(); }
-  else if (t.type === 'line') { c.save(); c.translate(t.x, t.y); c.rotate(t.ang); c.fillRect(0, -t.w / 2, t.len, t.w); c.lineWidth = 2; c.strokeRect(0, -t.w / 2, t.len, t.w); c.fillStyle = rgba(col, 0.32 * a); c.fillRect(0, -t.w / 2 * k, t.len, t.w * k); c.restore(); }
+function drawTele(t) {                                     // 預警：底色＋轉動的虛線外框＋由內往外長的填色（前緣發亮），最後兩成時間閃爍
+  const c = ctx, k = clamp(t.t / t.delay, 0, 1), col = t.color || (t.from === 'p' ? '#ffe066' : '#ff4a3a'), a = t.visual ? 0.7 : 1, tt = G.t, late = k > 0.78 && !t.visual, bl = late ? (Math.sin(tt * 42) > 0 ? 1 : 0.5) : 1, hot = mixHex(col, '#ffffff', 0.55);
+  const dashed = (fn, w) => { c.setLineDash([14, 9]); c.lineDashOffset = -tt * 46; c.strokeStyle = rgba(col, 0.85 * a * bl); c.lineWidth = w; c.beginPath(); fn(); c.stroke(); c.setLineDash([]); };
+  if (t.type === 'circle') {
+    c.fillStyle = rgba(col, (late ? 0.2 : 0.1) * a); circ(c, t.x, t.y, t.r); dashed(() => c.arc(t.x, t.y, t.r, 0, TAU), 3);
+    const g = c.createRadialGradient(t.x, t.y, 0, t.x, t.y, Math.max(1, t.r * k)); g.addColorStop(0, rgba(col, 0.08 * a)); g.addColorStop(1, rgba(col, 0.42 * a)); c.fillStyle = g; circ(c, t.x, t.y, t.r * k);
+    c.strokeStyle = rgba(hot, 0.9 * a); c.lineWidth = 2.5; c.beginPath(); c.arc(t.x, t.y, t.r * k, 0, TAU); c.stroke();
+  } else if (t.type === 'ring') {
+    c.fillStyle = rgba(col, (late ? 0.2 : 0.1) * a); c.beginPath(); c.arc(t.x, t.y, t.r, 0, TAU); c.arc(t.x, t.y, t.r0, 0, TAU, true); c.fill();
+    dashed(() => c.arc(t.x, t.y, t.r, 0, TAU), 3); dashed(() => c.arc(t.x, t.y, Math.max(1, t.r0), 0, TAU), 2);
+    const rr = lerp(t.r0, t.r, k); c.fillStyle = rgba(col, 0.34 * a); c.beginPath(); c.arc(t.x, t.y, rr, 0, TAU); c.arc(t.x, t.y, t.r0, 0, TAU, true); c.fill();
+    c.strokeStyle = rgba(hot, 0.9 * a); c.lineWidth = 2.5; c.beginPath(); c.arc(t.x, t.y, rr, 0, TAU); c.stroke();
+  } else if (t.type === 'cone') {
+    const sec = r => { c.beginPath(); c.moveTo(t.x, t.y); c.arc(t.x, t.y, r, t.ang - t.half, t.ang + t.half); c.closePath(); };
+    c.fillStyle = rgba(col, (late ? 0.2 : 0.1) * a); sec(t.r); c.fill(); c.strokeStyle = rgba(col, 0.7 * a * bl); c.lineWidth = 2.5; c.stroke(); dashed(() => c.arc(t.x, t.y, t.r, t.ang - t.half, t.ang + t.half), 3);
+    c.fillStyle = rgba(col, 0.34 * a); sec(t.r * k); c.fill(); c.strokeStyle = rgba(hot, 0.9 * a); c.lineWidth = 2.5; c.beginPath(); c.arc(t.x, t.y, t.r * k, t.ang - t.half, t.ang + t.half); c.stroke();
+  } else if (t.type === 'line') {
+    c.save(); c.translate(t.x, t.y); c.rotate(t.ang); const hw = t.w / 2;
+    c.fillStyle = rgba(col, (late ? 0.18 : 0.1) * a); c.fillRect(0, -hw, t.len, t.w); c.strokeStyle = rgba(col, 0.75 * a * bl); c.lineWidth = 2; c.strokeRect(0, -hw, t.len, t.w);
+    if (t.visual) { c.strokeStyle = rgba(hot, 0.6 * a); c.lineWidth = 3; const step = 54, off = (tt * 260) % step; for (let x = off; x < t.len - 10; x += step) { c.beginPath(); c.moveTo(x - 10, -hw * 0.55); c.lineTo(x + 6, 0); c.lineTo(x - 10, hw * 0.55); c.stroke(); } }   // 衝撞路線：沿方向流動的箭頭
+    c.fillStyle = rgba(col, 0.36 * a); c.fillRect(0, -hw * k, t.len, t.w * k); c.fillStyle = rgba(hot, 0.85 * a); c.fillRect(0, -hw * k - 1, t.len, 2); c.fillRect(0, hw * k - 1, t.len, 2);
+    if (t.beam && late) { c.fillStyle = rgba('#ffffff', 0.5 * bl); c.fillRect(0, -1.5, t.len, 3); }
+    c.restore();
+  }
 }
 function drawGround(t) {
   const c = ctx, room = G.room, P = G.P;
@@ -242,6 +260,13 @@ function drawGround(t) {
   for (const e of G.enemies) if (e.lasers) {
     const L = e.lasers, warm = L.warm > 0;
     for (let k = 0; k < L.n; k++) { c.save(); c.translate(e.x, e.y); c.rotate(L.ang + k * TAU / L.n); if (warm) { c.fillStyle = rgba('#ff7a3a', 0.3 + 0.2 * Math.sin(t * 20)); c.fillRect(0, -3, L.len, 6); } else { c.globalCompositeOperation = 'lighter'; c.fillStyle = rgba('#ff3a0a', 0.5); c.fillRect(0, -L.w / 2 - 8, L.len, L.w + 16); c.fillStyle = '#fff0c8'; c.fillRect(0, -L.w / 4, L.len, L.w / 2); c.globalCompositeOperation = 'source-over'; } c.restore(); }
+  }
+  // 爆炸：地上留一圈焦痕、一閃白光、一道往外擴的衝擊波
+  for (const bm of G.booms || []) {
+    const k = bm.t / bm.dur, sk = Math.min(1, bm.t / 1.4);
+    c.fillStyle = rgba('#120808', 0.35 * (1 - sk)); circ(c, bm.x, bm.y, bm.r * 0.9);
+    if (k < 1) { c.globalCompositeOperation = 'lighter'; const f = Math.pow(1 - k, 3); glow(c, bm.x, bm.y, bm.r * 1.4, bm.color, 0.85 * f); c.fillStyle = rgba('#ffffff', 0.55 * f); circ(c, bm.x, bm.y, bm.r * (0.35 + k * 0.4)); c.globalCompositeOperation = 'source-over';
+      c.strokeStyle = rgba(mixHex(bm.color, '#ffffff', 0.4), 0.95 * (1 - k)); c.lineWidth = 12 * (1 - k) + 1.5; c.beginPath(); c.arc(bm.x, bm.y, bm.r * (0.55 + k * 0.75), 0, TAU); c.stroke(); }
   }
   // 特效環
   for (const r of G.rings) { const k = r.t / r.dur, rr = r.r * (0.35 + 0.65 * k); if (r.fill) { c.fillStyle = rgba(r.color, 0.3 * (1 - k)); circ(c, r.x, r.y, rr); } c.strokeStyle = rgba(r.color, 1 - k); c.lineWidth = 6 * (1 - k) + 1; c.beginPath(); c.arc(r.x, r.y, rr, 0, TAU); c.stroke(); }
@@ -296,8 +321,8 @@ function drawProj(p, t) {
   if (p.from === 'e') {
     if (p.kind === 'bolt') { c.strokeStyle = '#1a1410'; c.lineWidth = 5; c.beginPath(); c.moveTo(-18, 0); c.lineTo(8, 0); c.stroke(); c.strokeStyle = p.color; c.lineWidth = 2.5; c.stroke(); c.fillStyle = '#ff5a4a'; poly(c, [[6, -4.5], [16, 0], [6, 4.5]]); return; }
     if (p.kind === 'javelin') { c.globalCompositeOperation = 'lighter'; glow(c, 6, 0, 26, p.color, 0.55); const g = c.createLinearGradient(-70, 0, 0, 0); g.addColorStop(0, rgba(p.color, 0)); g.addColorStop(1, rgba(p.color, 0.6)); c.fillStyle = g; poly(c, [[-70, 0], [-6, -4], [-6, 4]]); c.globalCompositeOperation = 'source-over'; c.strokeStyle = '#1a1410'; c.lineWidth = 6; c.beginPath(); c.moveTo(-30, 0); c.lineTo(14, 0); c.stroke(); c.strokeStyle = '#d8c8a0'; c.lineWidth = 3; c.stroke(); c.fillStyle = '#1a1410'; poly(c, [[10, -6], [28, 0], [10, 6]]); c.fillStyle = p.color; poly(c, [[12, -4], [25, 0], [12, 4]]); return; }   // 凱思琳的毒標槍：長槍桿、發光的槍尖與拖尾
-    c.globalCompositeOperation = 'lighter'; glow(c, 0, 0, p.r * 2.8, p.color, 0.6); c.globalCompositeOperation = 'source-over';
-    c.fillStyle = '#18060a'; circ(c, 0, 0, p.r + 2); c.fillStyle = p.color; circ(c, 0, 0, p.r); c.fillStyle = '#fff'; circ(c, 1.5, -1.5, p.r * 0.4); return;
+    c.globalCompositeOperation = 'lighter'; glow(c, 0, 0, p.r * 2.8, p.color, 0.6); for (let i = 1; i <= 3; i++) { c.fillStyle = rgba(p.color, 0.42 / i); circ(c, -i * p.r * 1.15, 0, p.r * (1 - i * 0.2)); } c.globalCompositeOperation = 'source-over';   // 拖尾
+    c.fillStyle = '#18060a'; circ(c, 0, 0, p.r + 2); c.fillStyle = p.color; circ(c, 0, 0, p.r); c.fillStyle = rgba(mixHex(p.color, '#ffffff', 0.6), 1); circ(c, 0.5, -0.5, p.r * 0.62); c.fillStyle = '#fff'; circ(c, 1.5, -1.5, p.r * 0.32); return;
   }
   c.globalCompositeOperation = 'lighter';
   if (p.kind === 'arrow') { const g = c.createLinearGradient(-50, 0, 6, 0); g.addColorStop(0, rgba(p.color, 0)); g.addColorStop(1, rgba(p.color, 0.85)); c.fillStyle = g; poly(c, [[-50, 0], [2, -4.5], [2, 4.5]]); glow(c, 4, 0, 16, p.color, 0.6); c.globalCompositeOperation = 'source-over'; c.fillStyle = '#2a2420'; circ(c, 4, 0, 5.6); c.fillStyle = '#d8d2c6'; circ(c, 4, 0, 4.4); c.fillStyle = '#fff'; circ(c, 2.8, -1.4, 1.6); }
@@ -359,7 +384,10 @@ function drawEffects(t) {
   setGround(26); c.globalCompositeOperation = 'lighter';
   for (const s of G.slashes) {
     const k = s.t / s.dur, a = 1 - k;
-    if (s.line) { c.save(); c.translate(s.x, s.y); c.rotate(s.ang); const w = s.width * (s.beam ? 1 : 0.55) * (1 - k * 0.6); const g = c.createLinearGradient(0, 0, s.range, 0); g.addColorStop(0, rgba(s.color, 0.15 * a)); g.addColorStop(0.7, rgba(s.color, 0.85 * a)); g.addColorStop(1, rgba('#ffffff', a)); c.fillStyle = g; poly(c, [[10, -w / 2], [s.range * 0.85, -w / 2], [s.range, 0], [s.range * 0.85, w / 2], [10, w / 2]]); c.restore(); }
+    if (s.line) { c.save(); c.translate(s.x, s.y); c.rotate(s.ang); const w = s.width * (s.beam ? 1 : 0.55) * (1 - k * 0.6);
+      if (s.beam) { const fl = 0.85 + Math.sin(t * 60 + s.x) * 0.15; c.fillStyle = rgba(s.color, 0.28 * a); c.fillRect(0, -w * 0.85, s.range, w * 1.7); c.fillStyle = rgba(s.color, 0.85 * a * fl); c.fillRect(0, -w / 2, s.range, w); c.fillStyle = rgba('#ffffff', 0.95 * a); c.fillRect(0, -w * 0.16 * (1 - k), s.range, w * 0.32 * (1 - k)); }   // 光束：外暈、本體、白熱的核心
+      else { const g = c.createLinearGradient(0, 0, s.range, 0); g.addColorStop(0, rgba(s.color, 0.15 * a)); g.addColorStop(0.7, rgba(s.color, 0.85 * a)); g.addColorStop(1, rgba('#ffffff', a)); c.fillStyle = g; poly(c, [[10, -w / 2], [s.range * 0.85, -w / 2], [s.range, 0], [s.range * 0.85, w / 2], [10, w / 2]]); }
+      c.restore(); }
     else {
       const full = s.arc >= TAU - 0.01, sweep = full ? TAU : s.arc * Math.min(1, k * 2.4 + 0.35), a0 = full ? 0 : (s.dir > 0 ? s.ang - s.arc / 2 : s.ang + s.arc / 2 - sweep);
       const g = c.createRadialGradient(s.x, s.y, s.range * 0.5, s.x, s.y, s.range); g.addColorStop(0, rgba(s.color, 0)); g.addColorStop(0.75, rgba(s.color, 0.75 * a)); g.addColorStop(1, rgba('#ffffff', 0.95 * a));
@@ -516,6 +544,7 @@ function render() {
     setScreen();
     const g = c.createRadialGradient(G.vw / 2, G.vh / 2, Math.min(G.vw, G.vh) * 0.35, G.vw / 2, G.vh / 2, Math.max(G.vw, G.vh) * 0.75); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.62)');
     c.fillStyle = g; c.fillRect(0, 0, G.vw, G.vh);
+    if (G.flash && G.flash.t < G.flash.dur) { const f = 1 - G.flash.t / G.flash.dur; c.globalCompositeOperation = 'lighter'; c.fillStyle = rgba(G.flash.color, G.flash.a * f * f); c.fillRect(0, 0, G.vw, G.vh); c.globalCompositeOperation = 'source-over'; }
     const low = G.P.hp / G.P.maxHp < 0.3 && !G.P.dead ? 0.25 + 0.12 * Math.sin(t * 5) : 0, hf = Math.max(G.hurtFlash * 0.7, low);
     if (hf > 0.01) { const h = c.createRadialGradient(G.vw / 2, G.vh / 2, Math.min(G.vw, G.vh) * 0.3, G.vw / 2, G.vh / 2, Math.max(G.vw, G.vh) * 0.7); h.addColorStop(0, 'rgba(255,0,0,0)'); h.addColorStop(1, `rgba(255,20,20,${hf})`); c.fillStyle = h; c.fillRect(0, 0, G.vw, G.vh); }
     drawHUD(t);
