@@ -92,6 +92,13 @@ const Sfx = {
     const now = this.ctx.currentTime; if (this.last[n] && now - this.last[n] < 0.035) return; this.last[n] = now;
     switch (n) {
       case 'slash': this.noise(0.13, 0.22, 2600, 0.7, 'bandpass', 0, -1800); break;
+      case 'swA': this.noise(0.12, 0.22, 2400, 0.8, 'bandpass', 0, -1600); break;                                                  // 連段三種揮砍聲：一聲比一聲沉
+      case 'swB': this.noise(0.14, 0.24, 3000, 0.7, 'bandpass', 0, -2200); this.noise(0.06, 0.08, 5200, 1, 'highpass', 0.03); break;
+      case 'swC': this.noise(0.22, 0.32, 1500, 0.6, 'bandpass', 0, -1100); this.tone(110, 0.2, 'triangle', 0.18, -55); break;
+      case 'whoosh': this.noise(0.1, 0.12, 900, 0.8, 'bandpass', 0, 900); break;                                                     // 舉起來的那一下（往上掃的風聲）
+      case 'thrust': this.noise(0.08, 0.2, 3600, 1.1, 'bandpass', 0, -2400); this.tone(420, 0.05, 'triangle', 0.05, -200); break;
+      case 'jab': this.noise(0.06, 0.2, 1800, 1, 'bandpass', 0, -900); break;
+      case 'thud': this.noise(0.16, 0.26, 380, 0.7, 'lowpass', 0, -200); this.tone(62, 0.18, 'sine', 0.3, -24); break;           // 砸到地上的悶響
       case 'heavy': this.noise(0.2, 0.3, 1600, 0.6, 'bandpass', 0, -1200); this.tone(120, 0.18, 'triangle', 0.2, -60); break;
       case 'shoot': this.noise(0.09, 0.16, 3400, 1.2, 'bandpass', 0, -2000); this.tone(660, 0.08, 'triangle', 0.08, -300); break;
       case 'hit': { const v = 0.88 + Math.random() * 0.24; this.noise(0.045, 0.3, 2800 * v, 0.7, 'highpass'); this.noise(0.09, 0.26, 820 * v, 0.9); this.tone(150 * v, 0.1, 'triangle', 0.24, -80); this.tone(190 * v, 0.06, 'square', 0.08, -90); break; }   // 脆的一下＋悶的一下，每次音高略有不同

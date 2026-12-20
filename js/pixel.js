@@ -223,17 +223,59 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
     }
   }
   function drawCrom(c, e, t) { PB.crom(c, e, t, P2, shadow); }
+  /* 主角：每一招連段各有自己的動作。k＝這一下的進度（0→1），e＝緩動後的進度 */
+  const ease = q => q * q * (3 - 2 * q), out = q => 1 - (1 - q) * (1 - q), pulse = (q, a, b) => q < a || q > b ? 0 : Math.sin((q - a) / (b - a) * Math.PI);
+  const angLerp = (a0, a1, q) => a0 + Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)) * q;
+  function swordRot(mv, a, k, e, flip, dir) {               // 劍的角度（0＝劍尖朝上；a + π/2＝劍尖朝出手方向）
+    const f = a + Math.PI / 2;
+    if (mv === 'smash') return k < 0.36 ? angLerp(flip ? -0.6 : 0.6, flip ? 0.5 : -0.5, out(k / 0.36)) : angLerp(flip ? 0.5 : -0.5, f + (flip ? -0.5 : 0.5), ease(Math.min(1, (k - 0.36) / 0.22)));   // 先舉過頭，再一口氣劈下來
+    if (mv === 'spc') return f + k * TAU * (dir || 1);                                                         // 特技：轉一整圈
+    if (mv === 'back') return f + lerp(1.8, -1.9, out(k));                                                     // 反手：從另一邊掃回來
+    return f + lerp(-2.0, 1.4, out(k)) * (dir || 1);                                                          // 斜斬
+  }
   function drawPlayer(c, P, t) {
-    const [x, y] = P2(P.x, P.y), a = scrAng(P.aim), flip = Math.cos(a) < 0, k = P.swingT > 0 ? 1 - P.swingT : -1, e = k >= 0 ? k * k * (3 - 2 * k) : 0, W = P.weapon, sg = Math.sin(Math.max(0, k) * Math.PI);
+    const [x0, y0] = P2(P.x, P.y), a = scrAng(P.aim), flip = Math.cos(a) < 0, k = P.swingT > 0 ? 1 - P.swingT : -1, e = k >= 0 ? ease(k) : 0, W = P.weapon, sg = Math.sin(Math.max(0, k) * Math.PI), mv = k >= 0 ? P.move : '';
     const fs = Q.cael, spr = fs[(P.moving ? 2 : 0) + Math.floor(t * (P.moving ? 10 : 2.5)) % 2];
-    if (P.dead) { c.save(); c.translate(x, y - 4); c.rotate(flip ? -Math.PI / 2 : Math.PI / 2); c.drawImage(fs[0], -(fs[0].width >> 1), -fs[0].height + 6); c.restore(); return; }
-    shadow(c, x, y, 6);
+    if (P.dead) { c.save(); c.translate(x0, y0 - 4); c.rotate(flip ? -Math.PI / 2 : Math.PI / 2); c.drawImage(fs[0], -(fs[0].width >> 1), -fs[0].height + 6); c.restore(); return; }
+    shadow(c, x0, y0, 6);
+    // 身體：出手時往前壓、重招先跳起再落地
+    const fx = Math.cos(a), fy = Math.sin(a); let lean = k >= 0 ? sg * (mv === 'smash' || mv === 'palm' ? 3 : 2) : 0, hop = 0;
+    if (mv === 'smash') hop = k < 0.36 ? out(k / 0.36) * 6 : Math.max(0, 6 * (1 - (k - 0.36) / 0.12));
+    if (mv === 'upper') hop = pulse(k, 0.1, 0.7) * 3;
+    const x = Math.round(x0 + fx * lean), y = Math.round(y0 + fy * lean * 0.5 - hop);
     const al = P.inv > 0 && P.dashT <= 0 && Math.sin(t * 40) > 0 ? 0.45 : 1, r = [0, 0, spr.width, spr.height], hx = x + (flip ? -5 : 5), hy = y - 9, back = Math.sin(a) < -0.3;
+    const fist = (px, py, alpha) => { c.globalAlpha = alpha; c.fillStyle = OUT; c.fillRect(Math.round(px) - 2, Math.round(py) - 3, 5, 5); c.fillStyle = '#eef3fa'; c.fillRect(Math.round(px) - 1, Math.round(py) - 2, 3, 3); c.globalAlpha = 1; };
+    const fistAt = (hand, q) => {                            // 拳頭的位置：hand＝-1 左手、1 右手、0 雙手；q＝這一招的進度
+      const sx = -fy, sy = fx, cx = x, cy = y - 9, side = hand || 1;
+      let f = 4, sd = 4 * side, up = 0;
+      if (mv === 'jabL' || mv === 'jabR') { f += 14 * out(pulse(q, 0, 0.75)); sd = 2 * side; }
+      else if (mv === 'hook') { const th = lerp(1.4, -0.2, out(Math.min(1, q * 1.4))), R = 9 * pulse(q, 0, 0.95) + 4; f = Math.cos(th) * R + 2; sd = Math.sin(th) * R * side; }
+      else if (mv === 'upper') { f += 7 * pulse(q, 0, 0.9); up = 10 * out(pulse(q, 0.05, 0.9)); sd = side; }
+      else if (mv === 'palm' || mv === 'spc') { f += 16 * out(pulse(q, 0.25, 1)); sd = 3 * (hand ? side : 1); }
+      return [cx + fx * f + sx * sd, cy + fy * f * 0.6 + sy * sd * 0.6 - up];
+    };
     const wp = () => {
-      if (W === 'sword') weapon(c, 'weapon_knight_sword', hx, hy, k >= 0 ? a + Math.PI / 2 + lerp(-1.9, 1.3, e) * (P.swingDir || 1) : flip ? -0.6 : 0.6, 1);
-      else if (W === 'spear') weapon(c, 'weapon_spear', hx, hy, k >= 0 ? a + Math.PI / 2 : flip ? -0.35 : 0.35, 1, k >= 0 ? sg * 8 : 0);
-      else if (W === 'bow') { const b = T.weapon_bow; c.save(); c.translate(hx, hy - 2); c.rotate(a); c.drawImage(img, b[0], b[1], b[2], b[3], 2 - sg * 3, -13, b[2], b[3]); c.restore(); }
-      else { c.fillStyle = OUT; c.fillRect(hx - 2 + Math.round(Math.cos(a) * sg * 7), hy - 3 + Math.round(Math.sin(a) * sg * 7), 5, 5); c.fillStyle = '#eef3fa'; c.fillRect(hx - 1 + Math.round(Math.cos(a) * sg * 7), hy - 2 + Math.round(Math.sin(a) * sg * 7), 3, 3); }
+      if (W === 'sword') {
+        const dir = P.swingDir || 1, rot = k >= 0 ? swordRot(mv, a, k, e, flip, dir) : flip ? -0.6 : 0.6;
+        if (k >= 0 && k < 0.85) for (const lag of [0.16, 0.08]) { c.globalAlpha = 0.28 + (0.16 - lag) * 2; weapon(c, 'weapon_knight_sword', hx, hy, swordRot(mv, a, Math.max(0, k - lag), 0, flip, dir), 1); }   // 劍的殘影
+        c.globalAlpha = 1; weapon(c, 'weapon_knight_sword', hx, hy, rot, 1);
+      } else if (W === 'spear') {
+        let rot = k >= 0 ? a + Math.PI / 2 : flip ? -0.35 : 0.35, push = 0;
+        if (mv === 'jab') push = 11 * out(pulse(k, 0, 0.7)) - 2 * pulse(k, 0.7, 1);
+        else if (mv === 'twin') push = 10 * Math.max(pulse(k, 0, 0.42), pulse(k, 0.48, 0.95));                  // 兩下快刺
+        else if (mv === 'sweep') { rot = a + Math.PI / 2 + lerp(2.0, -2.0, out(k)) * -1 * (P.swingDir || 1); push = 3; if (k < 0.8) for (const lag of [0.16, 0.08]) { c.globalAlpha = 0.3; weapon(c, 'weapon_spear', hx, hy, a + Math.PI / 2 + lerp(2.0, -2.0, out(Math.max(0, k - lag))) * -1 * (P.swingDir || 1), 1, 3); } c.globalAlpha = 1; }
+        else if (k >= 0) push = sg * 8;
+        weapon(c, 'weapon_spear', hx, hy, rot, 1, push);
+      } else if (W === 'bow') { const b = T.weapon_bow; c.save(); c.translate(hx, hy - 2); c.rotate(a); c.drawImage(img, b[0], b[1], b[2], b[3], 2 - sg * 3, -13, b[2], b[3]); c.restore(); }
+      else {                                                 // 雙拳：出手的那隻往前，另一隻收在身前
+        const act = P.hand === undefined ? 1 : P.hand;
+        for (const hand of [-1, 1]) {
+          const moving = k >= 0 && (act === 0 || hand === act);
+          if (moving && k < 0.8) for (const lag of [0.14, 0.07]) { const [gx, gy] = fistAt(hand, Math.max(0, k - lag)); fist(gx, gy, 0.3); }
+          const [px, py] = moving ? fistAt(hand, k) : [x + fx * 3 - fy * 4 * hand, y - 9 + fy * 2 + fx * 4 * hand * 0.6];
+          fist(px, py, 1);
+        }
+      }
     };
     if (back) wp(); blit(c, spr, r, x, y, 1, flip, al, 1); if (!back) wp();
     if (P.huntT > 0) { c.fillStyle = 'rgba(255,179,71,0.35)'; c.fillRect(x - 9, y - 30, 18, 2); }

@@ -263,7 +263,7 @@ const GFX = { on: false, state: 'none', progress: 0, err: null, shadows: true };
     }
   }
   /* 主角：下半身跟著移動，上半身跟著出手 */
-  const WPN_ATK = { sword: ['1H_Melee_Attack_Slice_Diagonal', '1H_Melee_Attack_Slice_Horizontal', '1H_Melee_Attack_Chop'], spear: ['2H_Melee_Attack_Slice', '2H_Melee_Attack_Stab', '2H_Melee_Attack_Stab'], bow: ['Throw'], fists: ['Unarmed_Melee_Attack_Punch_A', 'Unarmed_Melee_Attack_Punch_B'] };
+  const WPN_ATK = { sword: ['1H_Melee_Attack_Slice_Diagonal', '1H_Melee_Attack_Slice_Horizontal', '1H_Melee_Attack_Jump_Chop'], spear: ['2H_Melee_Attack_Stab', '1H_Melee_Attack_Stab', '2H_Melee_Attack_Slice'], bow: ['Throw'], fists: ['Unarmed_Melee_Attack_Punch_A', 'Unarmed_Melee_Attack_Punch_B', 'Unarmed_Melee_Attack_Punch_A', 'Unarmed_Melee_Attack_Punch_B', 'Unarmed_Melee_Attack_Kick'] };   // 依連段順序：劍＝斜斬、橫掃、躍起下劈；槍＝直刺、快刺、橫掃；拳＝左、右、左、右、重踢
   const WPN_SPC = { sword: '2H_Melee_Attack_Spin', spear: 'Throw', bow: 'Throw', fists: 'Unarmed_Melee_Attack_Kick' };
   function playerAnim(a, P, dt) {
     const W = P.weapon, atk = P.swingT > (a.pSwing || 0) + 0.5, spc = atk && P.spcCd > (a.pSpc || 0) + 0.01, cast = a.pCast !== undefined && P.cast < a.pCast, dash = P.dashT > 0;

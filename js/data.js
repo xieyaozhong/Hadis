@@ -84,7 +84,7 @@ const BOON_BY_ID = {}; BOONS.forEach(b => BOON_BY_ID[b.id] = b);
 const WEAPONS = {
   sword: { name: '光之劍', tag: '努阿達的寶劍．均衡的三連斬', cost: 0, color: '#ffe9a8', icon: 'attack',
     info: '攻擊：三連斬，終結技擊退敵人。特技：環形新星斬。',
-    combo: [{ dmg: 20, arc: 2.0, range: 108, cd: 0.30, lunge: 150 }, { dmg: 20, arc: 2.0, range: 108, cd: 0.30, lunge: 150 }, { dmg: 34, arc: 2.6, range: 122, cd: 0.50, lunge: 260, kb: 320, final: true }],
+    combo: [{ mv: 'diag', dmg: 20, arc: 2.0, range: 108, cd: 0.30, lunge: 150 }, { mv: 'back', dmg: 21, arc: 2.3, range: 112, cd: 0.30, lunge: 130 }, { mv: 'smash', dmg: 36, arc: 2.6, range: 124, cd: 0.52, lunge: 270, kb: 320, final: true }],   // 斜斬 → 反手橫掃 → 躍起下劈
     special: { dmg: 46, radius: 165, cd: 1.1 } },
   bow: { name: '塔斯蘭投石索', tag: '擊穿邪眼的投石．遠距連射', cost: 1, color: '#9be86b', icon: 'sling',
     info: '攻擊：甩出高速飛石。特技：扇形齊射七石。',
@@ -92,11 +92,11 @@ const WEAPONS = {
     special: { dmg: 10, count: 7, spread: 0.9, cd: 1.2 } },
   spear: { name: '蓋伯格', tag: '庫胡林的倒鉤魔槍．長距突刺', cost: 3, color: '#9fd8ff', icon: 'lugh',
     info: '攻擊：直線長突刺，終結技大範圍橫掃。特技：投出貫穿敵人的魔槍。',
-    combo: [{ dmg: 24, line: true, range: 185, width: 52, cd: 0.36, lunge: 120 }, { dmg: 24, line: true, range: 185, width: 52, cd: 0.36, lunge: 120 }, { dmg: 36, arc: 2.4, range: 150, cd: 0.52, lunge: 160, kb: 260, final: true }],
+    combo: [{ mv: 'jab', dmg: 24, line: true, range: 185, width: 52, cd: 0.36, lunge: 120 }, { mv: 'twin', dmg: 14, line: true, range: 190, width: 48, cd: 0.40, lunge: 90 }, { mv: 'sweep', dmg: 36, arc: 2.6, range: 150, cd: 0.52, lunge: 160, kb: 260, final: true }],   // 直刺 → 二連刺（兩段各 14）→ 掄槍橫掃
     special: { dmg: 38, cd: 1.4, speed: 880 } },
   fists: { name: '銀臂', tag: '努阿達的白銀義手．極速連打', cost: 5, color: '#dfe8f5', icon: 'fist',
     info: '攻擊：五連速拳。特技：向前突進的升拳。',
-    combo: [{ dmg: 11, arc: 1.7, range: 82, cd: 0.15, lunge: 110 }, { dmg: 11, arc: 1.7, range: 82, cd: 0.15, lunge: 110 }, { dmg: 11, arc: 1.7, range: 82, cd: 0.15, lunge: 110 }, { dmg: 11, arc: 1.7, range: 82, cd: 0.15, lunge: 110 }, { dmg: 22, arc: 2.0, range: 92, cd: 0.34, lunge: 200, kb: 240, final: true }],
+    combo: [{ mv: 'jabL', dmg: 11, arc: 1.5, range: 84, cd: 0.15, lunge: 110 }, { mv: 'jabR', dmg: 11, arc: 1.5, range: 84, cd: 0.15, lunge: 110 }, { mv: 'hook', dmg: 12, arc: 2.1, range: 80, cd: 0.16, lunge: 90 }, { mv: 'upper', dmg: 13, arc: 1.6, range: 82, cd: 0.18, lunge: 100, kb: 60 }, { mv: 'palm', dmg: 24, arc: 2.0, range: 96, cd: 0.34, lunge: 200, kb: 260, final: true }],   // 左直拳 → 右直拳 → 勾拳 → 上勾拳 → 雙掌重擊
     special: { dmg: 44, arc: 2.4, range: 108, cd: 1.0, lunge: 560 } }
 };
 const WEAPON_ORDER = ['sword', 'bow', 'spear', 'fists'];

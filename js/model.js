@@ -207,20 +207,20 @@ function mdlPlayer(P, t) {
   const ps = { t, walk: P.animT * 13, wa: P.moving ? 1 : 0, bob: P.moving ? Math.abs(Math.sin(P.animT * 13)) * 1.6 : Math.sin(t * 2.3) * 0.7, lean: dash ? 0.55 : P.moving ? 0.16 : 0.04, twist: 0 };
   const tl = HERO.H * 0.31, sw = HERO.sw; let wd = null, wd2 = null;
   if (W === 'sword') {
-    let al = -0.35, ep = 0.75; if (k >= 0) { const e = k * k * (3 - 2 * k); al = P.swingDir > 0 ? lerp(1.8, -1.5, e) : lerp(-1.6, 1.7, e); ep = lerp(0.55, -0.05, Math.sin(k * Math.PI)); ps.twist = al * 0.32; ps.lean = 0.22; }
+    let al = -0.35, ep = 0.75; if (k >= 0) { const e = k * k * (3 - 2 * k); al = P.swingDir > 0 ? lerp(1.8, -1.5, e) : lerp(-1.6, 1.7, e); ep = lerp(0.55, -0.05, Math.sin(k * Math.PI)); if (P.move === 'smash') { al = 0; ep = k < 0.36 ? lerp(0.6, 1.45, k / 0.36) : lerp(1.45, -0.35, Math.min(1, (k - 0.36) / 0.22)); }   /* 下劈：先舉過頭再砍下 */ ps.twist = al * 0.32; ps.lean = 0.22; }
     else if (P.moving) { al = 0.5; ep = 0.9; }
     wd = [Math.cos(al) * Math.cos(ep), Math.sin(al) * Math.cos(ep), Math.sin(ep)];
     ps.R = k >= 0 ? [wd[0] * 15 + 2, sw * 0.55 + wd[1] * 14, tl - 4 + wd[2] * 12] : [6, sw + 3.5, tl * 0.42];
     ps.L = [7, -(sw + 1.5), tl * 0.52];
   } else if (W === 'spear') {
-    const th = k >= 0 ? Math.sin(k * Math.PI) * 15 : 0, sweep = k >= 0 && P.combo === 0;
+    const th = k >= 0 ? Math.sin(k * Math.PI) * 15 : 0, sweep = k >= 0 && P.move === 'sweep';
     if (sweep) { const e = k * k * (3 - 2 * k), al = lerp(1.6, -1.6, e); wd = [Math.cos(al), Math.sin(al), 0.08]; ps.twist = al * 0.35; ps.R = [wd[0] * 8, sw * 0.4 + wd[1] * 8, tl - 9]; ps.L = [wd[0] * 20, wd[1] * 20 - 2, tl - 8]; }
     else { wd = nrm(1, -0.08, k >= 0 ? 0.02 : 0.42); ps.R = [th - 4, sw * 0.7, tl - 9 + (k >= 0 ? 0 : -3)]; ps.L = [th + 13, -2, tl - 8 + (k >= 0 ? 0 : 4)]; ps.lean = k >= 0 ? 0.3 : ps.lean; ps.twist = -0.35; }
   } else if (W === 'bow') {
     ps.L = [14, -4, tl - 2]; ps.R = k >= 0 ? [4, sw * 0.6, tl + 9] : [5, sw + 3, tl * 0.5];
   } else {
-    const e = k >= 0 ? Math.sin(k * Math.PI) : 0, r = P.swingDir > 0;
-    ps.R = [8 + (r ? e * 16 : 0), 5, tl - 3 + (r ? e * 2 : 0)]; ps.L = [9 + (!r ? e * 16 : 0), -5, tl - 4 + (!r ? e * 2 : 0)]; ps.twist = (r ? -1 : 1) * e * 0.45; ps.lean = Math.max(ps.lean, 0.14 + e * 0.12);
+    const e = k >= 0 ? Math.sin(k * Math.PI) : 0, both = P.hand === 0, r = both || P.hand > 0, l = both || P.hand < 0, upc = P.move === 'upper' ? e * 9 : 0;
+    ps.R = [8 + (r ? e * 16 : 0), 5, tl - 3 + (r ? e * 2 + upc : 0)]; ps.L = [9 + (l ? e * 16 : 0), -5, tl - 4 + (l ? e * 2 : 0)]; ps.twist = (r ? -1 : 1) * e * 0.45; ps.lean = Math.max(ps.lean, 0.14 + e * 0.12);
   }
   if (dash) { ps.R = [-8, sw + 3, tl * 0.5]; ps.L = [-6, -(sw + 3), tl * 0.5]; if (wd) wd = nrm(-0.8, 0.2, 0.35); }
   const J = human(o, ps); J._hr = o.head;

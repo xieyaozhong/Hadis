@@ -381,13 +381,44 @@ function drawDoorIcon(d, pal, t) {
   drawIcon(c, rewardIcon(d.reward), mx, iy, s * 0.78, col);
   if (d.elite) { c.fillStyle = '#12060a'; circ(c, mx + s * 0.5, iy - s * 0.48, s * 0.27); drawIcon(c, 'skull', mx + s * 0.5, iy - s * 0.48, s * 0.36, '#ff5a4a'); }
 }
+/* 連段的刀光：回傳 true 表示已經畫好（在地面座標，原點是出手位置） */
+function crescent(c, s, k, a, r0, r1, lag, alpha) {
+  const full = s.arc >= TAU - 0.01, kk = Math.max(0, k - lag), sweep = full ? TAU : s.arc * Math.min(1, kk * 2.6 + 0.3), a0 = full ? 0 : (s.dir > 0 ? s.ang - s.arc / 2 : s.ang + s.arc / 2 - sweep);
+  const g = c.createRadialGradient(s.x, s.y, s.range * r0, s.x, s.y, s.range * r1); g.addColorStop(0, rgba(s.color, 0)); g.addColorStop(0.72, rgba(s.color, 0.8 * a * alpha)); g.addColorStop(1, rgba('#ffffff', a * alpha));
+  c.fillStyle = g; c.beginPath(); c.arc(s.x, s.y, s.range * r1, a0, a0 + sweep); c.arc(s.x, s.y, s.range * r0, a0 + sweep, a0, true); c.closePath(); c.fill();
+  return [a0, sweep];
+}
+const SLASH_FX = {
+  crescent(c, s, k, a) { const [a0, sw] = crescent(c, s, k, a, 0.55, 1, 0, 1); c.strokeStyle = rgba('#ffffff', a); c.lineWidth = 3; c.beginPath(); c.arc(s.x, s.y, s.range * 0.99, a0 + sw * 0.15, a0 + sw); c.stroke(); return true; },   // 細長的新月，外緣一條白線
+  double(c, s, k, a) { crescent(c, s, k, a, 0.62, 0.9, 0.12, 0.45); crescent(c, s, k, a, 0.42, 1.04, 0, 1); return true; },                                                                              // 厚的刀光＋落後一點的殘影
+  hook(c, s, k, a) { crescent(c, s, k, a, 0.5, 0.95, 0, 0.9); return true; },
+  smash(c, s, k, a) {                                                                      // 下劈：一道又長又亮的直線劈痕，兩側淡淡的扇形
+    crescent(c, s, k, a, 0.3, 0.95, 0, 0.35);
+    c.save(); c.translate(s.x, s.y); c.rotate(s.ang); const L = s.range * 1.12 * Math.min(1, 0.35 + k * 3), w = 30 * (1 - k * 0.7);
+    const g = c.createLinearGradient(0, 0, L, 0); g.addColorStop(0, rgba(s.color, 0.1 * a)); g.addColorStop(0.6, rgba(s.color, 0.9 * a)); g.addColorStop(1, rgba('#ffffff', a));
+    c.fillStyle = g; poly(c, [[14, -w * 0.3], [L * 0.7, -w], [L, 0], [L * 0.7, w], [14, w * 0.3]]); c.fillStyle = rgba('#ffffff', a); poly(c, [[20, -2], [L * 0.95, -1.5], [L * 1.02, 0], [L * 0.95, 1.5], [20, 2]]); c.restore(); return true;
+  },
+  punch(c, s, k, a) {                                                                      // 直拳：短而粗的一道風，拳頭到的地方爆一圈
+    c.save(); c.translate(s.x, s.y); c.rotate(s.ang); const L = s.range, w = 16 * (1 - k * 0.5), e = Math.min(1, k * 4);
+    const g = c.createLinearGradient(L * 0.2, 0, L, 0); g.addColorStop(0, rgba(s.color, 0)); g.addColorStop(1, rgba('#ffffff', 0.9 * a)); c.fillStyle = g; poly(c, [[L * 0.2, -w * 0.4], [L * 0.85, -w], [L, 0], [L * 0.85, w], [L * 0.2, w * 0.4]]);
+    c.strokeStyle = rgba(s.color, a); c.lineWidth = 3.5 * a + 1; c.beginPath(); c.ellipse(L * 0.92, 0, 6 + e * 22, 10 + e * 30, 0, 0, TAU); c.stroke(); c.restore(); return true;
+  },
+  upper(c, s, k, a) { SLASH_FX.punch(c, s, k, a); c.save(); c.translate(s.x + Math.cos(s.ang) * s.range * 0.8, s.y + Math.sin(s.ang) * s.range * 0.8); c.fillStyle = rgba('#ffffff', 0.8 * a); for (let i = -1; i <= 1; i++) { c.beginPath(); c.ellipse(i * 14, -k * 50, 2.5, 18 * a + 4, 0, 0, TAU); c.fill(); } c.restore(); return true; },   // 上勾拳：再往上竄三道光
+  palm(c, s, k, a) {                                                                       // 雙掌：一片往前推出去的扇形衝擊波
+    const sweep = s.arc, a0 = s.ang - sweep / 2, R = s.range * (0.5 + k * 0.75);
+    const g = c.createRadialGradient(s.x, s.y, R * 0.4, s.x, s.y, R); g.addColorStop(0, rgba(s.color, 0)); g.addColorStop(0.8, rgba(s.color, 0.7 * a)); g.addColorStop(1, rgba('#ffffff', a));
+    c.fillStyle = g; c.beginPath(); c.moveTo(s.x, s.y); c.arc(s.x, s.y, R, a0, a0 + sweep); c.closePath(); c.fill();
+    c.strokeStyle = rgba('#ffffff', a); c.lineWidth = 4 * a + 1; c.beginPath(); c.arc(s.x, s.y, R * 1.04, a0 + 0.1, a0 + sweep - 0.1); c.stroke(); return true;
+  }
+};
 function drawEffects(t) {
   const c = ctx;
   // 斬擊
   setGround(26); c.globalCompositeOperation = 'lighter';
   for (const s of G.slashes) {
     const k = s.t / s.dur, a = 1 - k;
-    if (s.line) { c.save(); c.translate(s.x, s.y); c.rotate(s.ang); const w = s.width * (s.beam ? 1 : 0.55) * (1 - k * 0.6);
+    if (s.style && SLASH_FX[s.style] && SLASH_FX[s.style](c, s, k, a, t)) continue;   // 各招自己的刀光
+    if (s.line) { c.save(); c.translate(s.x, s.y); c.rotate(s.ang); if (s.off) c.translate(0, s.off); const w = s.width * (s.beam ? 1 : 0.55) * (1 - k * 0.6);
       if (s.beam) { const fl = 0.85 + Math.sin(t * 60 + s.x) * 0.15; c.fillStyle = rgba(s.color, 0.28 * a); c.fillRect(0, -w * 0.85, s.range, w * 1.7); c.fillStyle = rgba(s.color, 0.85 * a * fl); c.fillRect(0, -w / 2, s.range, w); c.fillStyle = rgba('#ffffff', 0.95 * a); c.fillRect(0, -w * 0.16 * (1 - k), s.range, w * 0.32 * (1 - k)); }   // 光束：外暈、本體、白熱的核心
       else { const g = c.createLinearGradient(0, 0, s.range, 0); g.addColorStop(0, rgba(s.color, 0.15 * a)); g.addColorStop(0.7, rgba(s.color, 0.85 * a)); g.addColorStop(1, rgba('#ffffff', a)); c.fillStyle = g; poly(c, [[10, -w / 2], [s.range * 0.85, -w / 2], [s.range, 0], [s.range * 0.85, w / 2], [10, w / 2]]); }
       c.restore(); }
@@ -397,8 +428,15 @@ function drawEffects(t) {
       c.fillStyle = g; c.beginPath(); c.arc(s.x, s.y, s.range, a0, a0 + sweep); c.arc(s.x, s.y, s.range * 0.5, a0 + sweep, a0, true); c.closePath(); c.fill();
     }
   }
+  // 斬痕：命中瞬間劃過敵人身體的一道白光
+  setScreen(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
+  for (const s of G.cuts) {
+    const k = s.t / s.dur, a = 1 - k, x = sX(s.x, s.y), y = sY(s.x, s.y, s.z), L = s.len * G.Z * (0.55 + 0.6 * Math.min(1, k * 3)), an = s.ang === -Math.PI / 2 ? s.ang : scrAng(s.ang), dx = Math.cos(an) * L / 2, dy = Math.sin(an) * L / 2;
+    c.strokeStyle = rgba(s.color === '#ffffff' ? '#ffe6b0' : s.color, 0.55 * a); c.lineWidth = (s.big ? 13 : 8) * G.Z * a; c.beginPath(); c.moveTo(x - dx, y - dy); c.lineTo(x + dx, y + dy); c.stroke();
+    c.strokeStyle = rgba('#ffffff', a); c.lineWidth = (s.big ? 4.5 : 3) * G.Z * a; c.beginPath(); c.moveTo(x - dx * 1.08, y - dy * 1.08); c.lineTo(x + dx * 1.08, y + dy * 1.08); c.stroke();
+  }
   // 閃電
-  setScreen(); c.lineCap = 'round';
+  c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
   for (const b of G.bolts) {
     const a = 1 - b.t / 0.22, x1 = sX(b.x, b.y), y1 = sY(b.x, b.y, b.fx != null ? 30 : 0); let x0, y0;
     if (b.fx != null) { x0 = sX(b.fx, b.fy); y0 = sY(b.fx, b.fy, 30); } else { x0 = x1 + rand(-40, 40) * G.Z; y0 = y1 - 520 * G.Z; }
@@ -505,7 +543,7 @@ function drawHUD(t) {
   drawControls(t, u);
 }
 function drawControls(t, u) {
-  const c = ctx, P = G.P, calm = !G.enemies.length;
+  const c = ctx, P = G.P, calm = isCalm();
   for (const b of G.btns) {
     if (b.n !== 'pause' && !Input.touch) continue;
     let icon = b.n, col = '#ffe9b0', k = 1;
