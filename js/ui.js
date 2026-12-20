@@ -1,7 +1,7 @@
 'use strict';
 /* ===== HADIS 彼世歸途 — 介面（DOM 疊層） ===== */
 /* 有沒有買得起的禮可送（主選單「信物」上的小紅點） */
-function ksCanGift() { return KEEPSAKES.some(k => { const r = SAVE.gifts[k.who] || 0; return r < 3 && (SAVE.runes || 0) >= RUNE_COST[r] && Story.met(k.who); }); }
+function ksCanGift() { return KEEPSAKES.some(k => { const r = SAVE.gifts[k.who] || 0; return r < 3 && (SAVE.rune[k.rune] || 0) >= RUNE_COST[r] && Story.met(k.who); }); }
 const UI = {
   el: document.getElementById('ui'), open: false, on: {}, screen: '',
   show(name, html, handlers = {}) {
@@ -14,11 +14,11 @@ const UI = {
 
   /* ----- 主選單 ----- */
   menu() {
-    const s = SAVE, w = WEAPONS[s.weapon], wins = s.stats.wins, ks = s.keepsake && s.gifts[s.keepsake] ? KS_BY[s.keepsake] : null;
+    fixRunes(); const s = SAVE, w = WEAPONS[s.weapon], wins = s.stats.wins, ks = s.keepsake && s.gifts[s.keepsake] ? KS_BY[s.keepsake] : null;
     const heat = wins > 0 ? `<div class="heat"><span>禁制（蓋許）</span><button class="mini" data-act="heat" data-d="-1">−</button><b>${s.heat || 0}</b><button class="mini" data-act="heat" data-d="1">＋</button><small>立下越多禁制，敵人越強、歐甘石越多（上限 ${Math.min(10, wins)}）</small></div>` : '';
     this.show('menu', `
       <div class="logo"><div class="crest">${this.img('triskele', '#f2c14a', 'crest-ic')}</div><h1>HADIS</h1><h2>彼世歸途</h2><p class="tag">倒在戰場上的你，在妖精塚深處醒來。<br>穿過迷霧與佛摩爾的黑塔，殺回人間。</p></div><div class="knot"></div>
-      <div class="res"><span>${this.img('dark', '#c08bff')}<b>${s.dark}</b> 歐甘石</span><span>${this.img('key', '#cfe6ff')}<b>${s.keys}</b> 銀枝</span><span>${this.img('rune', '#8fe0c8')}<b>${s.runes || 0}</b> 盧恩</span></div>
+      <div class="res"><span>${this.img('dark', '#c08bff')}<b>${s.dark}</b> 歐甘石</span><span>${this.img('key', '#cfe6ff')}<b>${s.keys}</b> 銀枝</span><span>${this.img('rune', '#8fe0c8')}<b>${runeTotal(s.rune)}</b> 盧恩</span></div>
       <button class="btn primary" data-act="start">踏上歸途<small>${w.name}${ks ? '　·　' + ks.name : ''}</small></button>
       <div class="row"><button class="btn" data-act="weapons">${this.img('attack', '#ffe9b0')}神器庫</button><button class="btn" data-act="mirror">${this.img('cauldron', '#c08bff')}大釜</button>${Story.seen('intro') ? `<button class="btn" data-act="ks">${this.img('rune', '#8fe0c8')}信物${ksCanGift() ? '<em class="dot"></em>' : ''}</button>` : ''}</div>
       <div class="row">${Story.seen('intro') ? `<button class="btn" data-act="talk"><i class="av" style="background-image:url(${portraitURL('dagda', 's', 160)})"></i>達格達${Story.hubNext() ? '<em class="dot"></em>' : ''}</button>` : ''}<button class="btn" data-act="codex">${this.img('triskele', '#a8e8c0')}人物誌</button></div>
@@ -68,31 +68,33 @@ const UI = {
   },
   /* 盧恩信物：把符石送給見過的人，換一件開局佩戴的信物 */
   keepsakes() {
-    const s = SAVE, img = this.img.bind(this), runes = s.runes || 0;
+    fixRunes(); const s = SAVE, img = this.img.bind(this), bag = s.rune;
     const groups = KS_GROUPS.map(([g, title]) => {
       const list = KEEPSAKES.filter(k => k.g === g).map(k => {
         const cs = CAST[k.who];
         if (!Story.met(k.who)) return `<div class="item cx unk"><i class="av big"></i><div class="info"><b>？？？</b><span class="sub">尚未相遇</span></div></div>`;
-        const r = s.gifts[k.who] || 0, cur = r && s.keepsake === k.who, cost = r < 3 ? RUNE_COST[r] : 0;
+        const r = s.gifts[k.who] || 0, cur = r && s.keepsake === k.who, cost = r < 3 ? RUNE_COST[r] : 0, have = bag[k.rune] || 0, rn = RUNES[k.rune], ri = img('rune:' + k.rune, cs.color, 'ic rn');
         const pips = [0, 1, 2].map(i => `<i class="${i < r ? 'on' : ''}"></i>`).join('');
-        const gift = r < 3 ? `<button class="btn small ${runes >= cost ? '' : 'dis'}" data-act="gift" data-id="${k.who}">${img('rune', '#8fe0c8')}${cost} 贈送</button>` : '<span class="pill on">已滿</span>';
+        const gift = r < 3 ? `<button class="btn small ${have >= cost ? '' : 'dis'}" data-act="gift" data-id="${k.who}">${ri}${cost} 贈送</button>` : '<span class="pill on">已滿</span>';
         const wear = !r ? '' : cur ? '<span class="pill on">佩戴中</span>' : `<button class="btn small" data-act="wear" data-id="${k.who}">佩戴</button>`;
         const txt = r ? `<b class="ksn">${k.name}</b>　${k.desc(k.v[r - 1])}` : `送一塊符石，換得「${k.name}」：${k.desc(k.v[0])}`;
         const next = r && r < 3 ? `<small class="nx">再送 ${cost} 塊升級：${k.desc(k.v[r])}</small>` : '';
-        return `<div class="item ks ${cur ? 'cur' : ''}" style="--c:${cs.color}"><i class="av big" style="background-image:url(${portraitURL(k.who, 's', 160)})"></i><div class="info"><b>${cs.name}</b><span class="sub">${cs.title}</span><p>${txt}</p>${next}<div class="pips">${pips}</div></div><div class="act">${gift}${wear}</div></div>`;
+        return `<div class="item ks ${cur ? 'cur' : ''}" style="--c:${cs.color}"><i class="av big" style="background-image:url(${portraitURL(k.who, 's', 160)})"></i><div class="info"><b>${cs.name}</b><span class="sub">${cs.title}</span><span class="need">${ri}收「${rn.name}」符石（${rn.mean}）　持有 <b>${have}</b></span><p>${txt}</p>${next}<div class="pips">${pips}</div></div><div class="act">${gift}${wear}</div></div>`;
       }).join('');
       return `<h4>${title}</h4><div class="items">${list}</div>`;
     }).join('');
     const back = () => { const sc = this.el.firstChild.scrollTop; this.keepsakes(); this.el.firstChild.scrollTop = sc; };
-    this.show('list', `<h3>盧恩信物</h3><p class="para c">在符石上刻下名字，丟進達格達的釜火，石頭會自己找到那個人。收到禮的人會回你一件信物——出發前挑一件帶上。</p>
-      <div class="res"><span>${img('rune', '#8fe0c8')}<b>${runes}</b> 盧恩符石</span></div>${groups}<button class="btn" data-act="back">返回</button>`, {
+    const chips = KEEPSAKES.filter(k => bag[k.rune]).map(k => `<span style="--c:${CAST[k.who].color}">${img('rune:' + k.rune, CAST[k.who].color)}<b>${bag[k.rune]}</b> ${RUNES[k.rune].name}</span>`).join('');
+    this.show('list', `<h3>盧恩信物</h3><p class="para c">每塊符石只刻一個符號，每個符號只認一個人。把符石丟進達格達的釜火，它會自己找到主人；收到禮的人會回你一件信物——出發前挑一件帶上。</p>
+      <div class="res bag">${chips || '<span>手上還沒有符石</span>'}</div>${groups}<button class="btn" data-act="back">返回</button>`, {
       back: () => this.menu(),
       wear: d => { SAVE.keepsake = d.id; saveGame(); Sfx.play('select'); back(); },
       gift: d => {
-        const k = KS_BY[d.id], r = SAVE.gifts[d.id] || 0, cost = RUNE_COST[r]; if (r >= 3 || (SAVE.runes || 0) < cost) { Sfx.play('deny'); return; }
-        SAVE.runes -= cost; SAVE.gifts[d.id] = r + 1; if (!SAVE.keepsake || !SAVE.gifts[SAVE.keepsake]) SAVE.keepsake = d.id; saveGame(); Sfx.play('boon');
+        const k = KS_BY[d.id], r = SAVE.gifts[d.id] || 0, cost = RUNE_COST[r]; if (r >= 3 || (SAVE.rune[k.rune] || 0) < cost) { Sfx.play('deny'); return; }
+        SAVE.rune[k.rune] -= cost; if (!SAVE.rune[k.rune]) delete SAVE.rune[k.rune]; SAVE.gifts[d.id] = r + 1; if (!SAVE.keepsake || !SAVE.gifts[SAVE.keepsake]) SAVE.keepsake = d.id; saveGame(); Sfx.play('boon');
         const sc = this.el.firstChild.scrollTop, nm = CAST[k.who].name, v = k.voice || k.who; this.hide();
-        Story.play([['narr', 'n', r ? `你又在一塊符石上刻下${nm}的名字，丟進釜火。` : `你在符石上刻下${nm}的名字，丟進達格達的釜火。火苗竄起來，把石頭吞了下去。`], [v, v === 'narr' ? 'n' : 's', k.line[r]],
+        const rn = RUNES[k.rune], many = cost > 1 ? ` ${cost} 塊` : '';
+        Story.play([['narr', 'n', r ? `你把${many}刻著「${rn.mean}」的${rn.name}符石丟進釜火。石頭認得路，自己往${nm}那裡去了。` : `你把刻著「${rn.mean}」的${rn.name}符石丟進達格達的釜火。火苗竄起來，石頭朝著${nm}的方向飛走了——那是${nm}的符號。`], [v, v === 'narr' ? 'n' : 's', k.line[r]],
           ['narr', 'n', r ? `「${k.name}」升到第 ${r + 1} 級。` : `釜火裡浮出一件東西——你得到了信物「${k.name}」。`]], () => { this.keepsakes(); this.el.firstChild.scrollTop = sc; });
       }
     });
@@ -179,7 +181,7 @@ const UI = {
       <div class="logo ${win ? 'win' : 'lose'}"><div class="crest">${this.img(win ? 'triskele' : 'skull', win ? '#ffd76a' : '#ff5a4a', 'crest-ic')}</div><h2>${win ? '重返人間' : '魂歸彼世'}</h2>
       <p class="tag">${win ? '邪眼之王轟然倒下，迷霧散開，你聞到了人間青草的氣味。但彼世不會忘記你——下一次，立下禁制再來。' : '迷霧再次合攏。但你每倒下一次，達格達的大釜就多添一把柴。'}</p></div>
       <div class="sum"><div><span>抵達</span><b>${BIOMES[Math.min(2, run.biome)].name}　第 ${run.roomNo} 間</b></div><div><span>擊殺</span><b>${run.kills}</b></div><div><span>時間</span><b>${m}:${String(s).padStart(2, '0')}</b></div>
-      <div><span>帶回歐甘石</span><b class="dk">+${run.dark}${win ? '（含逃脫獎勵 100）' : ''}${run.seerBonus ? '（渡鴉的頭骨 +' + run.seerBonus + '）' : ''}</b></div><div><span>帶回銀枝</span><b class="ky">+${run.keys}</b></div>${run.runes ? `<div><span>帶回盧恩符石</span><b class="rn">+${run.runes}</b></div>` : ''}</div>
+      <div><span>帶回歐甘石</span><b class="dk">+${run.dark}${win ? '（含逃脫獎勵 100）' : ''}${run.seerBonus ? '（渡鴉的頭骨 +' + run.seerBonus + '）' : ''}</b></div><div><span>帶回銀枝</span><b class="ky">+${run.keys}</b></div>${runeTotal(run.runes) ? `<div><span>帶回盧恩符石</span><b class="rn">${Object.keys(run.runes).map(k => this.img('rune:' + k, runeColor(k), 'ic rn') + RUNES[k].name + ' ×' + run.runes[k]).join('　')}</b></div>` : ''}</div>
       ${win ? '<p class="para c">已可立下更高的<b>禁制（蓋許）</b>，可在主選單調整。</p>' : ''}
       <div class="say" style="--c:${CAST.dagda.color}"><i class="av big" style="background-image:url(${portraitURL('dagda', 's', 200)})"></i><div><b>達格達</b><p>「${dl}」</p></div></div>
       <button class="btn primary" data-act="ok">回到妖精塚</button>`, { ok: () => { const h = Story.hubNext(); if (h) { this.hide(); Story.play(h.lines, () => { Story.mark(h.id); this.menu(); }); } else this.menu(); } });

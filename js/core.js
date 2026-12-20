@@ -23,13 +23,13 @@ function scrAng(a) { if (TOPDOWN) return a; const c = Math.cos(a), s = Math.sin(
 /* ===== 存檔 ===== */
 const SAVE_KEY = window.HADIS_SAVE_KEY || 'hadis_save_v1';   // 首領測試頁用另一個存檔，不動正式進度
 const defaultSave = () => ({
-  dark: 0, keys: 0, runes: 0, gifts: {}, keepsake: null, mirror: {}, weapons: { sword: true }, weapon: 'sword', heat: 0,
+  dark: 0, keys: 0, runes: 0, rune: {}, gifts: {}, keepsake: null, mirror: {}, weapons: { sword: true }, weapon: 'sword', heat: 0,
   stats: { runs: 0, wins: 0, best: 0, kills: 0 }, sfx: true, music: true, haptic: true, style: 'pixel', story: {}, seenHelp: false
 });
 function loadSave() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY));
-    if (s) { const d = defaultSave(); return Object.assign(d, s, { stats: Object.assign(d.stats, s.stats || {}), weapons: Object.assign({ sword: true }, s.weapons || {}), mirror: s.mirror || {}, gifts: s.gifts || {} }); }
+    if (s) { const d = defaultSave(); return Object.assign(d, s, { stats: Object.assign(d.stats, s.stats || {}), weapons: Object.assign({ sword: true }, s.weapons || {}), mirror: s.mirror || {}, gifts: s.gifts || {}, rune: s.rune || {} }); }
   } catch (e) { /* ignore */ }
   return defaultSave();
 }

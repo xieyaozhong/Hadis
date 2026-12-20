@@ -35,6 +35,7 @@ function triskele(c, cx, cy, R, a0 = 0) { for (let k = 0; k < 3; k++) { const a 
 function drawIcon(c, type, x, y, s, col) {
   c.save(); c.translate(x, y); c.scale(s / 24, s / 24); c.fillStyle = col; c.strokeStyle = col; c.lineWidth = 2.4; c.lineCap = 'round'; c.lineJoin = 'round';
   const dk = 'rgba(0,0,0,0.5)';
+  let glyph = 'raidho'; if (type.slice(0, 5) === 'rune:') { glyph = type.slice(5); type = 'rune'; }   // rune:fehu＝刻著菲胡的符石
   switch (type) {
     case 'taranis': c.lineWidth = 2.6; c.beginPath(); c.arc(0, 0, 10, 0, TAU); c.stroke(); c.lineWidth = 1.8; c.beginPath(); for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + 0.26; c.moveTo(Math.cos(a) * 2.5, Math.sin(a) * 2.5); c.lineTo(Math.cos(a) * 9.5, Math.sin(a) * 9.5); } c.stroke(); circ(c, 0, 0, 3); break;
     case 'manannan': c.lineWidth = 2.6; c.beginPath(); for (const yy of [-3, 5]) { c.moveTo(-11, yy + 2); c.bezierCurveTo(-8, yy - 5, -4, yy - 5, -1, yy + 1); c.bezierCurveTo(2, yy + 6, 7, yy + 6, 11, yy - 1); } c.stroke(); c.lineWidth = 2; c.beginPath(); spiralPath(c, 4, -8, 4.2, 0.6, 1.1, Math.PI, -1); c.stroke(); break;
@@ -49,7 +50,8 @@ function drawIcon(c, type, x, y, s, col) {
     case 'pom': c.beginPath(); c.moveTo(0, 12); c.bezierCurveTo(-12, 6, -10, -6, 0, -6); c.bezierCurveTo(10, -6, 12, 6, 0, 12); c.fill(); c.fillStyle = dk; c.beginPath(); c.moveTo(-9.5, -2); c.quadraticCurveTo(0, -14, 9.5, -2); c.quadraticCurveTo(0, -6.5, -9.5, -2); c.fill(); c.fillStyle = col; c.fillRect(-1.1, -12.5, 2.2, 3.6); c.fillStyle = 'rgba(255,255,255,0.35)'; circ(c, -3.6, 2, 2); break;
     case 'hammer': c.rotate(-0.6); c.fillRect(-9, -11, 18, 9); c.fillRect(-1.7, -2, 3.4, 14); break;
     case 'gold': c.lineWidth = 4.4; c.beginPath(); c.arc(0, 0, 7.6, -1.0, Math.PI + 1.0); c.stroke(); circ(c, Math.cos(-1.0) * 7.6, Math.sin(-1.0) * 7.6, 3.3); circ(c, Math.cos(Math.PI + 1.0) * 7.6, Math.sin(Math.PI + 1.0) * 7.6, 3.3); break;
-    case 'rune': poly(c, [[-8, 12], [-10.5, 0], [-8, -10], [0, -12.5], [8.5, -9.5], [10.5, 1], [7.5, 12]]); c.strokeStyle = dk; c.lineWidth = 2.4; c.beginPath(); c.moveTo(-3, 8.5); c.lineTo(-3, -8); c.lineTo(3.5, -4.5); c.lineTo(-3, -0.5); c.lineTo(4.5, 8.5); c.stroke(); break;   // 刻著 ᚱ 的盧恩符石
+    case 'rune': { poly(c, [[-8, 12], [-10.5, 0], [-8, -10], [0, -12.5], [8.5, -9.5], [10.5, 1], [7.5, 12]]); c.strokeStyle = 'rgba(0,0,0,0.62)'; c.lineWidth = 2.5; c.beginPath();   // 盧恩符石：刻上對應的符文
+      for (const st of (RUNES[glyph] || RUNES.raidho).g) { st.forEach((p, i) => i ? c.lineTo(p[0] * 0.92, p[1] * 0.92) : c.moveTo(p[0] * 0.92, p[1] * 0.92)); } c.stroke(); break; }
     case 'dark': poly(c, [[-5.5, 12], [-6.5, -3], [-3.5, -11], [2.5, -12.5], [6.5, -5], [5.5, 12]]); c.strokeStyle = dk; c.lineWidth = 1.4; c.beginPath(); c.moveTo(0, -8.5); c.lineTo(0, 9.5); for (const q of [[-6, 1], [-3, 1], [0, -1], [3, 1], [6, -1]]) { c.moveTo(q[1] < 0 ? -3.4 : 0, q[0]); c.lineTo(q[1] < 0 ? 0 : 3.4, q[0] - 1); } c.stroke(); break;
     case 'cast': circ(c, 0, 0, 9.5); c.strokeStyle = dk; c.lineWidth = 1.7; c.beginPath(); spiralPath(c, 0, 0, 7, 0.8, 1.6, 0.4, 1); c.stroke(); break;
     case 'heart': c.beginPath(); c.moveTo(0, 10); c.bezierCurveTo(-15, 0, -9, -12, 0, -5); c.bezierCurveTo(9, -12, 15, 0, 0, 10); c.fill(); break;
@@ -454,7 +456,7 @@ function drawHUD(t) {
   drawIcon(c, 'dark', R - 4 * u, top + 30 * u, 18 * u, '#c08bff'); text(c, String(run.dark), R - 16 * u, top + 30 * u, 15 * u, '#e0c8ff', 'right');
   let ry = top + 52 * u;
   if (run.keys) { drawIcon(c, 'key', R - 4 * u, ry, 16 * u, '#9fd8ff'); text(c, String(run.keys), R - 16 * u, ry, 15 * u, '#cfeaff', 'right'); ry += 22 * u; }
-  if (run.runes) { drawIcon(c, 'rune', R - 4 * u, ry, 17 * u, '#8fe0c8'); text(c, String(run.runes), R - 16 * u, ry, 15 * u, '#c8fff0', 'right'); }
+  const rn = runeTotal(run.runes); if (rn) { drawIcon(c, 'rune', R - 4 * u, ry, 17 * u, '#8fe0c8'); text(c, String(rn), R - 16 * u, ry, 15 * u, '#c8fff0', 'right'); }
   // 地區
   const b = BIOMES[run.biome];
   text(c, `${b.name}${G.room && G.room.scene && G.room.type !== 'rest' ? '．' + G.room.scene.name : ''}　${run.roomNo} / ${ROOMS_PER_BIOME}${run.heat ? '　禁制 ' + run.heat : ''}`, vw / 2, vh - 14 * u - G.safeBottom, 12 * u, 'rgba(255,255,255,0.55)', 'center', 500);

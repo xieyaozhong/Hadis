@@ -50,7 +50,7 @@ function provokeNpc(e) {
 }
 function npcLoot(e) {
   const D = e.mini, out = D.loot() || {}; if (out.notice) notice(out.notice, D.color); Sfx.play('boon');
-  if (!window.BT) gainRune(1, 1.4);
+  if (!window.BT) gainRune(ownerRune(D.id === 'pucabeast' ? 'puca' : D.id), 1, 1.4);   // NPC 掉的是自己的符號
   G.room.npcFight = false;
   if (out.reward) { const room = G.room; room.pickup = { x: e.x, y: e.y, reward: out.reward, t: 0 }; ringFx(e.x, e.y, 90, rewardColor(out.reward), 0.6); }
 }
@@ -92,7 +92,20 @@ function addBoon(id, rarity) {
 /* 信物：佩戴中的那件回傳它目前等級的數值，其餘回傳 0 */
 function ksv(who) { const k = G.run && G.run.ks; return k && k.who === who ? k.v : 0; }
 function goldMul() { return 1 + bv('ma_wealth') / 100 + ksv('crom') / 100; }
-function gainRune(n, delay) { const run = G.run; run.runes = (run.runes || 0) + n; const show = () => { notice('+' + n + ' 盧恩符石', '#8fe0c8'); Sfx.play('dark'); }; if (delay) after(delay, show); else show(); }   // 數量立刻入帳，提示可以晚一點跳（換房間時提示會被清掉，但符石不會）
+function gainRune(id, n, delay) {                          // 數量立刻入帳，提示可以晚一點跳（換房間時提示會被清掉，但符石不會）
+  const run = G.run; if (typeof run.runes !== 'object') run.runes = {}; run.runes[id] = (run.runes[id] || 0) + n;
+  const show = () => { notice('+' + n + ' 盧恩符石．' + RUNES[id].name, runeColor(id)); Sfx.play('dark'); }; if (delay) after(delay, show); else show();
+}
+/* 隨機掉落的符石：優先掉「見過、還沒送滿、手上也還不夠送」的人的符號 */
+function wantedRune() {
+  const own = Object.assign({}, SAVE.rune), run = G.state === 'play' && G.run && G.run.runes;
+  for (const k in run || {}) own[k] = (own[k] || 0) + run[k];
+  const list = KEEPSAKES.filter(k => { let need = 0; for (let r = SAVE.gifts[k.who] || 0; r < 3; r++) need += RUNE_COST[r]; return Story.met(k.who) && need > (own[k.rune] || 0); });
+  return pick(list.length ? list : KEEPSAKES).rune;
+}
+function ownerRune(who) { return KS_BY[who] ? KS_BY[who].rune : wantedRune(); }
+/* 舊存檔裡沒分符號的符石：換成各人的符石 */
+function fixRunes() { if (!SAVE.rune) SAVE.rune = {}; const n = typeof SAVE.runes === 'number' ? SAVE.runes : 0; if (n > 0) { for (let i = 0; i < n; i++) { const r = wantedRune(); SAVE.rune[r] = (SAVE.rune[r] || 0) + 1; } } if (SAVE.runes) { SAVE.runes = 0; saveGame(); } }   // 數量立刻入帳，提示可以晚一點跳（換房間時提示會被清掉，但符石不會）
 function rollRarity(elite, god) {
   const luck = (SAVE.mirror.luck || 0) * 0.06 + (elite ? 0.3 : 0) + (god ? ksv(god) / 100 : 0), r = Math.random();
   if (r < 0.06 + luck * 0.45) return 2; if (r < 0.26 + luck || elite) return 1; return 0;
@@ -413,10 +426,10 @@ function killEnemy(e) {
   if (e.def.deathLava && !e.fled) G.zones.push({ from: 'e', kind: 'lava', x: e.x, y: e.y, r: e.def.deathLava, dur: 4.5, t: 0, tick: 0.5, acc: 0 });   // 餘燼屍倒下的地方留一灘熔岩
   if (!e.boss && !e.fled) { hitstop(e.elite ? 0.11 : 0.07); shake(e.elite ? 9 : 6); buzz(e.elite ? 26 : 16); if (e.hitT > 0) sparks(e.x, e.y, e.hitAng, 12, col, 720); }   // 擊殺的那一下再頓一次
   const gold = e.fled ? 0 : Math.round((e.def.gold || 2) * (e.elite ? 3 : 1) * goldMul()); run.gold += gold;
-  if (e.mini && !e.mini.loot && !window.BT) gainRune(1, 1.6);
+  if (e.mini && !e.mini.loot && !window.BT) gainRune(wantedRune(), 1, 1.6);
   if (e.elite || e.boss) { const d = e.boss ? 0 : 3; if (d) { run.dark += d; notice('+' + d + ' 歐甘石', '#c08bff'); } }
   if (e.boss) {
-    if (!window.BT) { const first = !Story.st().kills[e.kind]; gainRune(first ? 3 : 1, 2.2); }   // 首領：第一次打倒給 3 塊，之後 1 塊
+    if (!window.BT) { const first = !Story.st().kills[e.kind]; gainRune(ownerRune(e.kind), first ? 3 : 1, 2.2); }   // 首領掉自己的符號：第一次打倒給 3 塊，之後 1 塊
     Story.bossKill(e.kind); G.slowT = 1.6; shake(22); flashScreen('#ffffff', 0.55, 0.6); Sfx.play('explode'); hitstop(0.2); buzz([40, 60, 140]);
     for (const o of G.enemies) if (o !== e && !o.dead) { o.dead = true; burst(o.x, o.y, 10, '#9fffd8'); }
     G.projs = G.projs.filter(p => p.from !== 'e'); G.teles = G.teles.filter(t => t.from === 'p'); G.zones = G.zones.filter(z => z.from === 'p');
@@ -540,9 +553,9 @@ function startRun() {
   if (SAVE.style !== '3d' && !PX.ready && !PX.failed) { UI.show('load', '<h2>彼世歸途</h2><p class="tip">正在載入像素素材……</p>'); PX.wait(() => { UI.hide(); startRun(); }); return; }
   PX.clear();
   if (!PX.on && GFX.state === 'loading') { UI.show('load', '<h2>彼世歸途</h2><p class="tip">正在載入 3D 模型……</p>'); GFX.wait(() => { UI.hide(); startRun(); }); return; }   // 模型還沒到齊就先等
-  Sfx.init(); const heat = Math.min(SAVE.heat || 0, SAVE.stats.wins);
+  Sfx.init(); fixRunes(); const heat = Math.min(SAVE.heat || 0, SAVE.stats.wins);
   const kw = SAVE.keepsake, kr = (kw && SAVE.gifts[kw]) || 0, kd = kr ? KS_BY[kw] : null;
-  G.run = { weapon: SAVE.weapon, biome: 0, roomNo: 0, depth: 0, gold: 40 * (SAVE.mirror.gold || 0), dark: 0, keys: 0, runes: 0, kills: 0, hammers: 0, heat, time: 0, hpScale: 1, dmgScale: 1,
+  G.run = { weapon: SAVE.weapon, biome: 0, roomNo: 0, depth: 0, gold: 40 * (SAVE.mirror.gold || 0), dark: 0, keys: 0, runes: {}, kills: 0, hammers: 0, heat, time: 0, hpScale: 1, dmgScale: 1,
     ks: kd ? { who: kw, rank: kr, v: kd.v[kr - 1], first: true } : null };
   G.P = newPlayer(SAVE.weapon); SAVE.stats.runs++; saveGame();
   const lad = ksv('dagda'); if (lad) { G.P.maxHp += lad; G.P.hp += lad; }
@@ -662,7 +675,7 @@ function weightedReward(exclude) {
   for (let g = 0; g < 30; g++) {
     let tot = 0; for (const t of tbl) tot += t[1]; let r = rand(tot), type = 'boon';
     for (const t of tbl) { r -= t[1]; if (r < 0) { type = t[0]; break; } }
-    const rw = { type }; if (type === 'boon') rw.god = Math.random() < 0.13 ? 'epona' : pick(MAIN_GODS);
+    const rw = { type }; if (type === 'boon') rw.god = Math.random() < 0.13 ? 'epona' : pick(MAIN_GODS); if (type === 'rune') rw.rune = wantedRune();
     const key = type + (rw.god || ''); if (exclude.has(key)) continue; exclude.add(key); return rw;
   }
   return { type: 'gold' };
@@ -696,7 +709,7 @@ function giveReward(r, done) {
     case 'gold': gold(); break;
     case 'dark': { const n = Math.round(rand(12, 18) * (1 + 0.3 * run.biome) * (1 + 0.15 * run.heat) * em * wealth); run.dark += n; notice('+' + n + ' 歐甘石', '#c08bff'); Sfx.play('dark'); break; }
     case 'heart': P.maxHp += 25; healPlayer(25); notice('生命上限 +25', '#ff5a6e'); Sfx.play('heal'); break;
-    case 'rune': gainRune(r.elite ? 2 : 1); break;
+    case 'rune': gainRune(r.rune || wantedRune(), r.elite ? 2 : 1); break;
     case 'key': { const n = r.elite ? 2 : 1; run.keys += n; notice('+' + n + ' 銀枝', '#cfe6ff'); Sfx.play('coin'); break; }
     case 'bossloot': { const n = Math.round(40 * (run.biome + 1) * (1 + 0.15 * run.heat) * wealth); run.dark += n; run.keys += 1; healPlayer(P.maxHp * 0.4); notice('+' + n + ' 歐甘石　+1 銀枝', '#c08bff'); Sfx.play('heal'); break; }
   }
@@ -710,7 +723,7 @@ function makeShop() {
     { id: 'pom', name: '智慧榛果', desc: '提升一個現有祝福的等級。', icon: 'pom', color: '#e0a060', price: Math.round(80 * m) },
     { id: 'heart', name: '生命之心', desc: '生命上限 +25。', icon: 'heart', color: '#ff5a6e', price: Math.round(110 * m) },
     { id: 'defy', name: '重生之釜', desc: '獲得 1 次大釜重生。', icon: 'cauldron', color: '#ff8a5a', price: Math.round(150 * m) },
-    { id: 'rune', name: '盧恩符石', desc: '北方人刻字的石頭。帶回去，可以送給神明、首領或旅人。', icon: 'rune', color: '#8fe0c8', price: Math.round(130 * m) }
+    (rr => ({ id: 'rune', rune: rr, name: '盧恩符石．' + RUNES[rr].name, desc: `刻著「${RUNES[rr].mean}」的符石——${CAST[RUNE_OWNER[rr]].name}的符號。`, icon: 'rune:' + rr, color: runeColor(rr), price: Math.round(130 * m) }))(wantedRune())
   ];
   if (run.hammers < 2) pool.push({ id: 'hammer', name: '戈布紐之鎚', desc: '強化你的武器。', icon: 'hammer', color: '#ffb347', price: Math.round(160 * m) });
   return items.concat(shuffle(pool).slice(0, 3));
@@ -723,7 +736,7 @@ function buyItem(it, done) {
     case 'food': healPlayer(P.maxHp * 0.4); Sfx.play('heal'); break;
     case 'heart': P.maxHp += 25; healPlayer(25); break;
     case 'defy': P.defy++; notice('大釜重生 +1', '#ff8a5a'); break;
-    case 'rune': gainRune(1); break;
+    case 'rune': gainRune(it.rune || wantedRune(), 1); break;
     case 'boon': giveReward({ type: 'boon', god: pick(MAIN_GODS.concat('epona')) }, done); return true;
     case 'pom': giveReward({ type: 'pom' }, done); return true;
     case 'hammer': giveReward({ type: 'hammer' }, done); return true;
@@ -737,7 +750,7 @@ function useDoor(d) {
 function endRun(win) {
   const run = G.run; const bonus = win ? 100 : 0;
   run.dark += bonus; run.seerBonus = Math.round(run.dark * ksv('seer') / 100); run.dark += run.seerBonus;
-  SAVE.dark += run.dark; SAVE.keys += run.keys; SAVE.runes = (SAVE.runes || 0) + (run.runes || 0);
+  SAVE.dark += run.dark; SAVE.keys += run.keys; for (const k in run.runes || {}) SAVE.rune[k] = (SAVE.rune[k] || 0) + run.runes[k];
   if (!win) Story.st().deaths++;
   Story.hideBark();
   if (win) { SAVE.stats.wins++; SAVE.heat = Math.min(SAVE.stats.wins, Math.max(SAVE.heat, run.heat)); Sfx.play('win'); }

@@ -164,3 +164,7 @@ h4 { font-size: 15px; color: #a8e8c0; text-align: left; letter-spacing: 0.14em; 
 .item .info b.ksn { color: #8fe0c8; }
 .item .nx { display: block; font-size: 12px; color: #8fd8c0; opacity: 0.8; margin-top: 3px; line-height: 1.5; }
 .sum b.rn { color: #8fe0c8; }
+.item .need { display: block; font-size: 12px; color: #b9a892; margin-top: 3px; } .item .need b { color: #fff3da; font-size: 13px; }
+.ic.rn { width: 20px; height: 20px; vertical-align: -5px; margin-right: 3px; }
+.res.bag span { border-color: var(--c, rgba(255,255,255,0.12)); padding: 5px 11px; font-size: 13px; }
+.sum b.rn { font-size: 14px; line-height: 1.8; text-align: right; }

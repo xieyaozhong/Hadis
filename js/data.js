@@ -262,6 +262,35 @@ const KEEPSAKES = [
     line: ['我的渡鴉早就告訴我你會送石頭來。牠們還說，你會用剩下的歐甘石換更多東西。頭骨拿去。', '渡鴉在你的影子裡築了巢。別緊張，這是好事——大概。', '我看見你的命線還很長。長得連我的渡鴉都數不完。'] }
 ];
 const KS_BY = {}; for (const k of KEEPSAKES) KS_BY[k.who] = k;
+/* 二十個古弗薩克符文，各自只屬於一個人；g＝筆畫（x 約 ±5、y 約 ±9 的線段，繪製時刻在石頭上） */
+const RUNES = {
+  fehu: { name: '菲胡', mean: '財富', g: [[[-3, -9], [-3, 9]], [[-3, -3], [4, -8]], [[-3, 2], [4, -3]]] },
+  uruz: { name: '烏魯茲', mean: '野牛之力', g: [[[-4, 9], [-4, -9], [4, -4], [4, 9]]] },
+  thurisaz: { name: '瑟里薩茲', mean: '巨獸', g: [[[-3, -9], [-3, 9]], [[-3, -5], [3, 0], [-3, 5]]] },
+  ansuz: { name: '安蘇茲', mean: '歌與神諭', g: [[[-3, -9], [-3, 9]], [[-3, -9], [4, -4]], [[-3, -3], [4, 2]]] },
+  raidho: { name: '萊多', mean: '旅途', g: [[[-3, 9], [-3, -9], [3, -5], [-3, -1], [4, 9]]] },
+  kaunan: { name: '考南', mean: '火炬', g: [[[3, -8], [-3, -1], [3, 6]]] },
+  gebo: { name: '給勃', mean: '禮尚往來', g: [[[-5, -8], [5, 8]], [[5, -8], [-5, 8]]] },
+  wunjo: { name: '溫佑', mean: '歡宴', g: [[[-3, 9], [-3, -9], [3, -5], [-3, -1]]] },
+  hagalaz: { name: '哈格拉茲', mean: '冰雹與雷暴', g: [[[-4, -9], [-4, 9]], [[4, -9], [4, 9]], [[-4, -3], [4, 3]]] },
+  naudiz: { name: '瑙提茲', mean: '困厄', g: [[[0, -9], [0, 9]], [[-4, -3], [4, 3]]] },
+  isaz: { name: '伊薩', mean: '冰', g: [[[0, -9], [0, 9]]] },
+  jera: { name: '耶拉', mean: '收成', g: [[[0, -8], [-5, -3], [0, 2]], [[1, -2], [6, 3], [1, 8]]] },
+  eihwaz: { name: '艾瓦茲', mean: '紫杉與死亡', g: [[[0, -9], [0, 9]], [[0, -9], [4, -5]], [[0, 9], [-4, 5]]] },
+  perthro: { name: '佩斯洛', mean: '命運的籤', g: [[[-3, -9], [-3, 9]], [[-3, -9], [3, -4], [4, -9]], [[-3, 9], [3, 4], [4, 9]]] },
+  algiz: { name: '阿爾吉茲', mean: '守護', g: [[[0, -9], [0, 9]], [[0, -1], [-5, -8]], [[0, -1], [5, -8]]] },
+  sowilo: { name: '索維洛', mean: '太陽', g: [[[3, -9], [-3, -3], [3, 3], [-3, 9]]] },
+  tiwaz: { name: '提瓦茲', mean: '戰爭', g: [[[0, -9], [0, 9]], [[-5, -4], [0, -9], [5, -4]]] },
+  ehwaz: { name: '埃瓦茲', mean: '駿馬', g: [[[-4, 9], [-4, -9], [0, -3], [4, -9], [4, 9]]] },
+  laguz: { name: '拉古茲', mean: '湖海', g: [[[-2, 9], [-2, -9], [4, -4]]] },
+  dagaz: { name: '達格茲', mean: '白晝', g: [[[-5, -8], [-5, 8], [5, -8], [5, 8], [-5, -8]]] }
+};
+const KS_RUNE = { taranis: 'hagalaz', manannan: 'laguz', morrigan: 'tiwaz', lugh: 'sowilo', brigid: 'kaunan', cailleach: 'isaz', epona: 'ehwaz',
+  dullahan: 'eihwaz', queen: 'wunjo', crom: 'jera', dragon: 'thurisaz', beowulf: 'uruz', balor: 'naudiz', cethlenn: 'algiz',
+  dagda: 'dagaz', puca: 'fehu', bard: 'ansuz', smith: 'gebo', pilgrim: 'raidho', seer: 'perthro' };
+const RUNE_OWNER = {}; for (const k of KEEPSAKES) { k.rune = KS_RUNE[k.who]; RUNE_OWNER[k.rune] = k.who; }
+function runeColor(id) { const w = RUNE_OWNER[id]; return typeof CAST !== 'undefined' && CAST[w] ? CAST[w].color : '#8fe0c8'; }   // 符石的顏色跟著它的主人
+function runeTotal(o) { let n = 0; for (const k in o || {}) n += o[k]; return n; }
 
 const BOSS_SCENE = { queen: 1, dragon: 2, cethlenn: 2, balor: 2 };                 // 首領房的場景：女王在蘑菇圈、火龍在龍窟、塔頂兩位在觀星頂
 function roomPal(room) { return room && room.pal || BIOMES[room ? room.biome : 0].pal; }
@@ -308,9 +337,9 @@ const REWARD_INFO = {
   key: { name: '銀枝', color: '#cfe6ff', icon: 'key' }, shop: { name: '普卡的營火', color: '#ffd76a', icon: 'shop' }, boss: { name: '首領', color: '#ff4a4a', icon: 'skull' },
   bossloot: { name: '首領的遺寶', color: '#c08bff', icon: 'dark' }, rune: { name: '盧恩符石', color: '#8fe0c8', icon: 'rune' }, npc: { name: '邂逅', color: '#9fffd8', icon: 'hand' }
 };
-function rewardColor(r) { return r.type === 'boon' ? GODS[r.god].color : REWARD_INFO[r.type].color; }
-function rewardIcon(r) { return r.type === 'boon' ? r.god : REWARD_INFO[r.type].icon; }
-function rewardName(r) { return (r.type === 'boon' ? GODS[r.god].name + '的祝福' : REWARD_INFO[r.type].name) + (r.elite ? '（菁英）' : ''); }
+function rewardColor(r) { return r.type === 'boon' ? GODS[r.god].color : r.type === 'rune' && r.rune ? runeColor(r.rune) : REWARD_INFO[r.type].color; }
+function rewardIcon(r) { return r.type === 'boon' ? r.god : r.type === 'rune' && r.rune ? 'rune:' + r.rune : REWARD_INFO[r.type].icon; }
+function rewardName(r) { return (r.type === 'boon' ? GODS[r.god].name + '的祝福' : r.type === 'rune' && r.rune ? '盧恩符石．' + RUNES[r.rune].name : REWARD_INFO[r.type].name) + (r.elite ? '（菁英）' : ''); }
 
 const TIPS = [
   '衝刺期間完全無敵，穿過攻擊比逃離攻擊更安全。',
