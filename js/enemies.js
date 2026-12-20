@@ -91,6 +91,19 @@ const alive = k => G.enemies.filter(o => !o.dead && (!k || o.kind === k)).length
 /* 十二名小首領；與一般怪物不重複，也不召喚一般怪物 */
 const MINI_AI = {
   /* ===== 翻臉的流浪 NPC ===== */
+  *ranger(e) {                                              // 艾斯琳：三連射、箭雨、後空翻拉開距離再連射；二階段蓄力一支貫穿全場的箭
+    const D = e.D, C = e.mini.color, room = G.room; yield 0.8;
+    for (;;) {
+      yield* miniPhase(e); const ph = e.phase;
+      e.mode = 'keep'; e.anim = null; yield rand(0.4, 0.8) * (ph ? 0.65 : 1); const r = Math.random();
+      if (r < 0.35) for (let v = 0; v < 3; v++) { e.mode = 'still'; e.anim = 'windup'; yield v ? 0.22 : 0.42; e.anim = 'strike'; const a = e.facing = leadAng(e, 540, 0.7); fan(e, 1 + ph * 2, 0.12, 540, D, '#e8f0d0', a); Sfx.play('shoot'); yield 0.18; }
+      else if (r < 0.6) { e.mode = 'still'; e.anim = 'windup'; yield 0.35; e.anim = 'strike'; Sfx.play('shoot'); say(e, '抬頭看！'); for (let i = 0; i < 6 + ph * 4; i++) { const tx = clamp(G.P.x + (i ? rand(-210, 210) : 0), 60, room.W - 60), ty = clamp(G.P.y + (i ? rand(-210, 210) : 0), 60, room.H - 60); addTele({ type: 'circle', x: tx, y: ty, r: 60, delay: 0.75, dmg: D, color: C, boom: true, quiet: i > 0 }); yield 0.07; } yield 0.6; }
+      else if (r < 0.85 || !ph) {
+        e.mode = 'still'; e.anim = 'vanish'; burst(e.x, e.y, 12, '#8ad06a', { g: 80 }); const a = angTo(G.P, e); blinkTo(e, clamp(e.x + Math.cos(a) * 230, 70, room.W - 70), clamp(e.y + Math.sin(a) * 230, 70, room.H - 70)); burst(e.x, e.y, 12, '#8ad06a', { g: 80 }); Sfx.play('dash');
+        for (let i = 0; i < 3 + ph; i++) { e.anim = 'windup'; yield 0.16; e.anim = 'strike'; shoot(e, e.facing = leadAng(e, 600, 0.5), 600, D, { kind: 'bolt', color: '#e8f0d0' }); Sfx.play('shoot'); yield 0.1; }
+      } else { e.mode = 'still'; e.anim = 'windup'; const a0 = e.facing = angTo(e, G.P); say(e, '別動。'); addTele({ type: 'line', x: e.x, y: e.y, ang: a0, len: 1000, w: 40, delay: 0.9, dmg: D * 1.6, owner: e, beam: true, color: C }); yield 0.9; e.anim = 'strike'; shake(6); yield 0.4; }
+    }
+  },
   *bard(e) {                                                // 菲莉：音符螺旋、三道往外擴的音波、和弦齊射；二階段的「搖籃曲」只有貼著她才安全
     const D = e.D, C = e.mini.color; yield 0.8;
     for (;;) {
@@ -807,7 +820,7 @@ function updateEnemies(dt) {
   for (const e of G.enemies) {
     if (e.dead) continue;
     e.t += dt; e.flash -= dt; e.hpShow -= dt; e.poiseT -= dt; e.slamT -= dt; if (e.hitT > 0) e.hitT -= dt;
-    if (e.passive) { e.facing = angTo(e, P); e.alpha = 1; continue; }   // 和平的 NPC：不行動，只看著主角
+    if (e.passive) { e.facing = angTo(e, e.lookAt && !e.lookAt.dead ? e.lookAt : P); e.alpha = 1; continue; }   // 和平的 NPC：不行動，只看著主角
     if (e.state === 'spawn') { e.st -= dt; if (e.st <= 0) { e.state = 'active'; burst(e.x, e.y, 10, e.boss ? '#ff5a4a' : '#9fffd8'); } continue; }
     if (e.inv > 0 && e.inv < 5) e.inv -= dt;
     e.alpha = lerp(e.alpha, e.anim === 'vanish' ? 0 : 1, Math.min(1, dt * 9));

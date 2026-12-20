@@ -208,6 +208,10 @@ const NPCS = {
     greet: '我的渡鴉說你會來。要不要知道接下來的事？要錢的。', offer: { label: '請莫伊拉占卜（40 環幣：10 歐甘石＋1 銀枝）', cost: 40, fn: () => { G.run.dark += 10; G.run.keys += 1; Sfx.play('dark'); return '你會活下來。大概。'; } },
     hit: ['渡鴉都看見了。你確定？', '最後一次警告——牠們餓了。'], say: ['吃吧，孩子們。', '天黑了，渡鴉要回巢了。', '……我沒有……占卜到這個……'],
     loot: () => { const r = G.run, n = Math.round(30 * (1 + 0.3 * r.biome)); r.dark += n; r.keys += 2; Sfx.play('dark'); return { notice: '+' + n + ' 歐甘石　+2 銀枝', reward: { type: 'pom' } }; } },
+  ranger: { id: 'ranger', name: '艾斯琳', title: '仙丘的遊俠', color: '#b8f0a0', kind: 'elf', hp: 1, dmg: 10, speed: 210, r: 17, keep: 340,   // 不走邂逅門：在戰鬥房裡隨機出現（幫忙打、擋路、聊天）
+    greet: '嘿，凱爾。別緊張，我不是來打你的——今天不是。',
+    hit: ['喂！我是站在你這邊的！', '再碰我一下，我就把箭頭轉過來。'], say: ['好吧，讓你見識仙丘的箭。', '你比我想的還能打嘛。', '……我認輸。這次。'],
+    loot: () => ({ notice: '艾斯琳丟下一個箭袋就跑了', reward: { type: 'boon', god: pick(MAIN_GODS), elite: true } }) },
   puca: { id: 'pucabeast', name: '普卡．真身', title: '翻臉的妖精商人', color: '#ffd76a', kind: 'kelpie', hp: 1.15, dmg: 11, speed: 190, r: 24, keep: 260, merchant: true,
     hit: ['喂喂喂！打商人是要加價的！', '再一下……我就不做生意了，我做別的。'], say: ['嘿嘿嘿……做不成生意，就換個身體跟你算帳！', '黑馬、山羊、還是老鷹——你選一個怎麼死！', '……好啦好啦……錢袋給你……下次照價算……'],
     loot: () => { const r = G.run, n = Math.round(150 * (1 + 0.3 * r.biome)); r.gold += n; r.keys += 1; G.room.shop = null; return { notice: '普卡的錢袋：+' + n + ' 環幣　+1 銀枝', reward: { type: 'boon', god: pick(MAIN_GODS), elite: true } }; } }
@@ -258,6 +262,8 @@ const KEEPSAKES = [
     line: ['盧恩！好東西，刻在鎚頭上能讓鐵記住形狀。火鉗你拿去，夾住了就別鬆手。', '師父說，收了好禮要回好禮。這把火鉗我重新淬過一次火。', '你現在出手的樣子，有點像戈布紐了。……只有一點。'] },
   { who: 'pilgrim', g: 'npc', name: '旅人的燈芯', v: [15, 25, 35], desc: v => `走進首領房前回復 ${v}% 生命`,
     line: ['孩子，這塊石頭很沉，你背著它走了很遠吧。這截燈芯給你，在最黑的那扇門前點起來。', '我走了四十年，沒找到我要找的聖地。也許聖地就是一直在走的人。', '燈芯燒不完的。只要還有人在路上，它就會亮。'] },
+  { who: 'ranger', g: 'npc', name: '遊俠的箭羽', v: [8, 12, 16], desc: v => `攻擊命中時有 ${v}% 機率，艾斯琳從暗處補射一箭`,
+    line: ['給我的？北方的石頭……還挺漂亮的。這根箭羽拿去——打架的時候，我也許會在附近。', '你是不是……有點太常送我東西了？我可沒說不喜歡。', '好啦，我承認。你每次遇到危險，我都在附近。'] },
   { who: 'seer', g: 'npc', name: '渡鴉的頭骨', v: [15, 25, 35], desc: v => `帶回的歐甘石 +${v}%`,
     line: ['我的渡鴉早就告訴我你會送石頭來。牠們還說，你會用剩下的歐甘石換更多東西。頭骨拿去。', '渡鴉在你的影子裡築了巢。別緊張，這是好事——大概。', '我看見你的命線還很長。長得連我的渡鴉都數不完。'] }
 ];
@@ -283,11 +289,12 @@ const RUNES = {
   tiwaz: { name: '提瓦茲', mean: '戰爭', g: [[[0, -9], [0, 9]], [[-5, -4], [0, -9], [5, -4]]] },
   ehwaz: { name: '埃瓦茲', mean: '駿馬', g: [[[-4, 9], [-4, -9], [0, -3], [4, -9], [4, 9]]] },
   laguz: { name: '拉古茲', mean: '湖海', g: [[[-2, 9], [-2, -9], [4, -4]]] },
-  dagaz: { name: '達格茲', mean: '白晝', g: [[[-5, -8], [-5, 8], [5, -8], [5, 8], [-5, -8]]] }
+  dagaz: { name: '達格茲', mean: '白晝', g: [[[-5, -8], [-5, 8], [5, -8], [5, 8], [-5, -8]]] },
+  berkanan: { name: '貝卡納', mean: '樺樹', g: [[[-3, -9], [-3, 9]], [[-3, -9], [3, -4.5], [-3, 0], [3, 4.5], [-3, 9]]] }
 };
 const KS_RUNE = { taranis: 'hagalaz', manannan: 'laguz', morrigan: 'tiwaz', lugh: 'sowilo', brigid: 'kaunan', cailleach: 'isaz', epona: 'ehwaz',
   dullahan: 'eihwaz', queen: 'wunjo', crom: 'jera', dragon: 'thurisaz', beowulf: 'uruz', balor: 'naudiz', cethlenn: 'algiz',
-  dagda: 'dagaz', puca: 'fehu', bard: 'ansuz', smith: 'gebo', pilgrim: 'raidho', seer: 'perthro' };
+  dagda: 'dagaz', puca: 'fehu', bard: 'ansuz', smith: 'gebo', pilgrim: 'raidho', seer: 'perthro', ranger: 'berkanan' };
 const RUNE_OWNER = {}; for (const k of KEEPSAKES) { k.rune = KS_RUNE[k.who]; RUNE_OWNER[k.rune] = k.who; }
 function isNpc(e) { return !!(e.npc || (e.mini && e.mini.loot)); }   // 和平的或翻臉的 NPC（照一般人的大小畫）
 function runeColor(id) { const w = RUNE_OWNER[id]; return typeof CAST !== 'undefined' && CAST[w] ? CAST[w].color : '#8fe0c8'; }   // 符石的顏色跟著它的主人

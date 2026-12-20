@@ -428,6 +428,15 @@ function drawEffects(t) {
       c.fillStyle = g; c.beginPath(); c.arc(s.x, s.y, s.range, a0, a0 + sweep); c.arc(s.x, s.y, s.range * 0.5, a0 + sweep, a0, true); c.closePath(); c.fill();
     }
   }
+  // 艾斯琳的箭：一道帶綠光尾巴的箭飛向目標
+  setScreen(); c.lineCap = 'round';
+  for (const ar of G.arrows || []) {
+    if (ar.t < 0 || ar.t > ar.dur) continue; const k = ar.t / ar.dur, tx = ar.e.x, ty = ar.e.y, wx = lerp(ar.x0, tx, k), wy = lerp(ar.y0, ty, k), bx = lerp(ar.x0, tx, Math.max(0, k - 0.12)), by = lerp(ar.y0, ty, Math.max(0, k - 0.12));
+    const x1 = sX(wx, wy), y1 = sY(wx, wy, 22), x0 = sX(bx, by), y0 = sY(bx, by, 22), ang = Math.atan2(y1 - y0, x1 - x0), L = 16 * G.Z;
+    c.strokeStyle = rgba('#b8f0a0', 0.5); c.lineWidth = 4 * G.Z; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+    c.strokeStyle = '#e8dcc0'; c.lineWidth = 2 * G.Z; c.beginPath(); c.moveTo(x1 - Math.cos(ang) * L, y1 - Math.sin(ang) * L); c.lineTo(x1, y1); c.stroke();
+    c.fillStyle = '#ffffff'; c.beginPath(); c.arc(x1, y1, 2.5 * G.Z, 0, TAU); c.fill();
+  }
   // 斬痕：命中瞬間劃過敵人身體的一道白光
   setScreen(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
   for (const s of G.cuts) {

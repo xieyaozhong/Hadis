@@ -586,6 +586,24 @@ const PB = (function () {
         const [px, py] = armPose(g, pose, '#2a2236', 2); R(C.skin, px, py, 2, 1); if (pose !== 'idle' && pose !== 'move') R(ph ? '#ff6aff' : '#c9a8ff', px + 1, py - 1, 1, 1);
         g.meta.hand = [px - cx, -(gy - py)];
       } }) },
+    ranger: { top: 33, make: (pose, ph) => ({ H: 26, leg: 6, bw: 8, hw: 8, hh: 7, hair: 'long', hairLen: 9, noArm: true, belt: 0,   // 艾斯琳：銀白長髮、尖耳、葉冠、綠衣皮甲，手持長弓
+      c: { skin: '#fae6d8', skin2: '#e0c4b0', hair: '#f2ead2', top: ph ? '#4fa05a' : '#3f8a4a', top2: '#2a6234', bot: '#3a4a2a', shoe: '#5a3a22', cloak: '#2f6a3a', eye: '#2aa060' },
+      ex(g) {
+        const { R, bl, bw, bt, bodyH, hx, ht, hw, hh, cx, gy, f, ax, C } = g;
+        R('#6a4428', bl - 2, bt - 1, 2, 7); R('#c84a3a', bl - 2, bt - 3, 1, 2); R('#e8e0c0', bl - 1, bt - 3, 1, 2);   // 背上的箭袋
+        R('#7a5232', bl + 1, bt + 2, bw - 2, 3); for (let i = 0; i < bw; i++) R('#5a3a22', bl + i, bt + Math.floor(i * 0.6), 1, 1); R('#7a5232', bl, bt + bodyH - 4, bw, 1); R('#d8e8c8', bl + 3, bt + bodyH - 4, 1, 1);   // 皮胸甲、背帶、腰帶
+        R('#fffaf0', hx + 1, ht - 1, 3, 1); R('#d8cca8', hx - 2, ht + hh + 2, 1, 5);   // 髮上的光
+        R(C.skin, hx - 2, ht + 2, 2, 1); R(C.skin, hx - 3, ht + 1, 1, 1); R(C.skin2, hx - 1, ht + 3, 1, 1);   // 往後上翹的尖耳
+        R('#6ab84a', hx, ht, hw - 1, 1); R('#8ad06a', hx + 2, ht - 1, 1, 1); R('#8ad06a', hx + 5, ht - 1, 1, 1);   // 葉冠
+        R('#1b1420', hx + hw - 2, ht + (hh >> 1) - 2, 1, 1); R('#1b1420', hx + hw - 5, ht + (hh >> 1) - 2, 1, 1); R('#d0607a', hx + hw - 3, ht + hh - 2, 2, 1); R('#f4b0a8', hx + hw - 1, ht + 4, 1, 1);   // 睫毛、唇、腮紅
+        const pull = pose === 'wind' ? 1 : 0, bx = ax + 4, by = bt + 3, vib = pose === 'strike' ? (f & 1 ? 1 : -1) : 0;   // 弓：垂直拿在身前，拉弓時弓臂彎得更深、弦拉到臉旁
+        for (let j = -7; j <= 7; j++) R(Math.abs(j) < 2 ? '#3a2414' : Math.abs(j) > 5 ? '#c08a4a' : '#8a5a2a', bx - Math.round(j * j / (pull ? 9 : 14)), by + j, 1, 1);
+        const tipX = bx - Math.round(49 / (pull ? 9 : 14)), nock = pull ? bx - 7 : tipX + (vib > 0 ? 1 : 0);
+        for (let j = -7; j <= 7; j++) R('#ece4cc', Math.round(tipX + (nock - tipX) * (1 - Math.abs(j) / 7)), by + j, 1, 1);
+        if (pull) { R('#c8a878', bx - 7, by, 10, 1); R('#d8e0e8', bx + 3, by, 1, 1); R('#c84a3a', bx - 7, by - 1, 1, 1); R(C.skin, bx - 8, by, 1, 1); }
+        R(C.top2, ax, bt + 2, 3, 2); R(C.skin, bx - 1, by, 1, 1);
+        g.meta.hand = [bx - cx, -(gy - by)];
+      } }) },
     pucabeast: { top: 33, quad: true, hand: [12, -16], make: (pose, ph) => ({ L: 20, H: 9, leg: 9, neck: 5, hw: 7, hh: 6, up: 4, col: '#221c2a', dark: '#120e16', light: '#3e3450', eye: ph ? '#ff8a3a' : '#ffd76a', snout: '#2e2638', mane: '#3e3450', tail: '#221c2a', tailLen: 7, hoof: '#0a080c',   // 普卡真身：黑毛蓬亂的山羊馬
       ex(g) {
         const { R, bx, by, nx, ny, hx, hy, f, o } = g, HC = '#d8c8a0', HD = '#a8986a';

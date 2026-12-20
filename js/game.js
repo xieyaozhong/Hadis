@@ -7,7 +7,7 @@ const G = {
   cam: { x: 0, y: 0 }, shakeAmt: 0, shakeX: 0, shakeY: 0, kick: { x: 0, y: 0 }, hitstopT: 0, slowT: 0, hurtFlash: 0,
   fade: { a: 0, dir: 0, fn: null }, banner: null, notices: [], timers: [], btns: [],
   run: null, room: null, P: null,
-  enemies: [], projs: [], teles: [], zones: [], parts: [], texts: [], slashes: [], hits: [], cuts: [], bolts: [], lobs: [], rings: [],
+  enemies: [], projs: [], teles: [], zones: [], parts: [], texts: [], slashes: [], hits: [], cuts: [], arrows: [], bolts: [], lobs: [], rings: [],
   interact: null
 };
 const sX = (x, y) => (isoX(x, y) - G.cam.x) * G.Z + G.vw / 2 + G.shakeX;
@@ -35,7 +35,7 @@ function placeNpc(id, x, y, hidden) {                     // 放一個和平的 
     const P = G.P, run = G.run; if (o.used) return; if (run.gold < D.offer.cost) { say(e, '環幣不夠喔。'); Sfx.play('tele'); return; }
     run.gold -= D.offer.cost; if (D.offer.cost) notice('-' + D.offer.cost + ' 環幣', '#ffd76a'); o.used = true; o.label = '（已經談過了）'; const r = D.offer.fn(); if (typeof r === 'string') say(e, r); else if (r && r.reward) giveReward(r.reward, () => {}); void P;
   } });
-  after(0.8, () => { if (!e.dead && e.passive && D.greet) say(e, D.greet); });
+  if (id !== 'ranger') after(0.8, () => { if (!e.dead && e.passive && D.greet) say(e, D.greet); });   // 艾斯琳依事件自己開口
   return e;
 }
 function npcHit(e, slot, o) {                               // 被主角打：前兩下警告，第三下翻臉
@@ -58,6 +58,63 @@ function boomFx(x, y, r, color) { G.booms = G.booms || []; G.booms.push({ x, y, 
 function flashScreen(color, a = 0.35, dur = 0.35) { G.flash = { color, a, dur, t: 0 }; }
 function hitOff(e) { const k = e.hitT > 0 ? Math.min(1, e.hitT / 0.14) : 0; return k ? [Math.cos(e.hitAng) * 11 * k, Math.sin(e.hitAng) * 11 * k] : [0, 0]; }   // 受擊時模型往被打的方向縮一下（只影響畫面）
 /* 房裡沒有在打的敵人（還沒翻臉的 NPC 不算）：觸控時攻擊鍵這時兼當「互動」 */
+/* ===== 艾斯琳：在戰鬥房裡隨機出現。help＝開打時來幫忙射怪；block＝清場後擋在一扇門前；chat＝清場後過來聊天 ===== */
+function rangerArrow(x0, y0, e, dmg, delay) { G.arrows.push({ x0, y0, e, t: -(delay || 0), dur: Math.max(0.1, Math.hypot(e.x - x0, e.y - y0) / 1500), dmg }); }
+function updateArrows(dt) {
+  for (const a of G.arrows) { a.t += dt; if (a.t >= a.dur && !a.done) { a.done = true; const e = a.e; if (!e.dead && !e.passive) { const ang = Math.atan2(e.y - a.y0, e.x - a.x0); damageEnemy(e, a.dmg, { color: '#b8f0a0' }); impact(e, ang + Math.PI, false, '#d8ffc0'); cutMark(e, ang, 'ray', '#d8ffc0'); Sfx.play('hit'); } } }
+  G.arrows = G.arrows.filter(a => a.t < a.dur + 0.15);
+}
+function rangerRoll(d, room) {                              // 進房時擲一次：每輪最多出現兩次，第一次見面前機會高一點
+  const run = G.run; if (window.BT || d.type !== 'combat' || run.roomNo < 2 || (run.rangerN || 0) >= 2) return;
+  if (Math.random() > (Story.st().met.ranger ? 0.14 : 0.3)) return;
+  run.rangerN = (run.rangerN || 0) + 1; const r = Math.random(); room.rangerEv = r < 0.4 ? 'help' : r < 0.7 ? 'block' : 'chat';
+  if (room.rangerEv === 'help') after(1.1, rangerHelp);
+}
+function rangerSpot(nearX, nearY, min) {                    // 找一個離指定點不太近、不在障礙物上的位置
+  const room = G.room; for (let i = 0; i < 30; i++) { const p = randSpot(30); if (Math.hypot(p.x - nearX, p.y - nearY) > min) return p; } return { x: room.W * 0.2, y: room.H * 0.25 };
+}
+function rangerArrive(x, y, mode) {
+  const e = placeNpc('ranger', x, y); burst(x, y, 16, '#8ad06a', { g: 80, s1: 160 }); Sfx.play('dash'); G.ranger = { e, mode, cd: 0.8 }; return e;
+}
+function rangerLeave() {
+  const R = G.ranger; if (!R) return; const e = R.e; G.ranger = null; if (e.dead || !e.passive) return;
+  burst(e.x, e.y, 16, '#8ad06a', { g: 80, s1: 160 }); e.dead = true; G.room.objs = G.room.objs.filter(o => o.npc !== e); for (const d of G.room.doors) if (d.blocker === e) d.blocker = null;
+}
+function rangerHelp() {
+  if (G.room.cleared || G.state !== 'play') return; const p = rangerSpot(G.P.x, G.P.y, 260), e = rangerArrive(p.x, p.y, 'help');
+  notice('艾斯琳 來助陣了', '#b8f0a0'); after(0.4, () => { if (!e.dead && e.passive) say(e, pick(RANGER.help)); });
+}
+function rangerBlock() {
+  const room = G.room, ds = room.doors.filter(d => d.open); if (!ds.length || G.state !== 'play') return;
+  const d = ds.reduce((b, x) => Math.hypot(x.ix - G.P.x, x.iy - G.P.y) < Math.hypot(b.ix - G.P.x, b.iy - G.P.y) ? x : b);   // 擋在離你最近的那扇門前
+  const e = rangerArrive(d.ix, d.iy, 'block'); d.blocker = e; e.facing = angTo(e, G.P); after(0.4, () => { if (!e.dead && e.passive) say(e, RANGER.blockSay); });
+  room.objs.push({ kind: 'npctalk', npc: e, x: e.x, y: e.y + 30, r: 26, label: '請艾斯琳讓路', fn: o => {
+    o.used = true; const st = Story.st(), i = (st.rangerB = (st.rangerB || 0) + 1) - 1; saveGame();
+    Story.play(RANGER.block[i % RANGER.block.length], () => { if (e.dead || !e.passive) return; d.blocker = null; burst(e.x, e.y, 10, '#8ad06a', { g: 80 }); const a = Math.atan2(G.room.H / 2 - e.y, G.room.W / 2 - e.x); e.x += Math.cos(a) * 120; e.y += Math.sin(a) * 120; say(e, '請吧，英雄。'); });
+  } });
+}
+function rangerChat() {
+  if (G.state !== 'play') return; const P = G.P, room = G.room, a = rand(TAU), x = clamp(P.x + Math.cos(a) * 110, 70, room.W - 70), y = clamp(P.y + Math.sin(a) * 110, 70, room.H - 70), e = rangerArrive(x, y, 'chat');
+  after(0.5, () => { if (!e.dead && e.passive) say(e, NPCS.ranger.greet); });
+  room.objs.push({ kind: 'npctalk', npc: e, x: e.x, y: e.y + 30, r: 26, label: '和艾斯琳聊天', fn: o => {
+    o.used = true; const st = Story.st(), i = (st.rangerC = (st.rangerC || 0) + 1) - 1; saveGame();
+    Story.play(RANGER.chat[i % RANGER.chat.length], () => {
+      if (e.dead || !e.passive) return; const r = Math.random();
+      if (r < 0.5) { healPlayer(G.P.maxHp * 0.15); say(e, '拿去，仙丘的蘋果。別說是我給的。'); } else if (r < 0.8) { G.run.gold += 40; notice('+40 環幣', '#ffd76a'); say(e, '撿到的，給你。'); } else say(e, '跟你說話還不錯。下次見。');
+      after(2.2, rangerLeave);
+    });
+  } });
+}
+function updateRanger(dt) {
+  const R = G.ranger; if (!R) return; const e = R.e;
+  if (e.dead || !e.passive) { G.ranger = null; return; }
+  if (R.mode !== 'help') return;
+  const foes = G.enemies.filter(x => !x.dead && !x.passive && x.state === 'active');
+  if (R.shotT > 0) { R.shotT -= dt; if (R.shotT <= 0) { e.anim = 'strike'; if (R.tg && !R.tg.dead) rangerArrow(e.x, e.y, R.tg, Math.round(26 + 10 * G.run.biome)); Sfx.play('shoot'); after(0.16, () => { if (!e.dead && e.passive) { e.anim = null; e.lookAt = null; } }); } return; }
+  R.cd -= dt;
+  if (R.cd <= 0 && foes.length) { const tg = foes.reduce((b, x) => dist(e, x) < dist(e, b) ? x : b); e.lookAt = R.tg = tg; e.anim = 'windup'; R.shotT = 0.38; R.cd = rand(0.95, 1.45); }
+  if (G.room.cleared && !R.bye) { R.bye = true; after(0.7, () => { if (!e.dead && e.passive) say(e, pick(RANGER.helpEnd)); }); after(3.4, rangerLeave); }
+}
 function isCalm() { return !G.enemies.some(e => !e.dead && !e.passive); }
 function after(t, fn) { G.timers.push({ t, fn }); }
 function notice(text, color = '#ffe9b0') { G.notices.push({ text, color, t: 0 }); if (G.notices.length > 4) G.notices.shift(); }
@@ -410,6 +467,7 @@ function hitEnemy(e, base, slot, o = {}) {
   const P = G.P; let mult = 1 + (o.bonus || 0), flat = 0, crit = bv('lu_mark') / 100 + ksv('balor') / 100 + (o.crit || 0), kb = o.kb || 0, chill = o.chill || 0;
   if (e.boss || e.mini) mult += ksv('beowulf') / 100;
   if (slot === 'attack' || slot === 'special') mult += ksv('smith') / 100;
+  const fl = ksv('ranger'); if (fl && slot === 'attack' && !e.passive && Math.random() < fl / 100) { const a = rand(TAU); rangerArrow(e.x + Math.cos(a) * 520, e.y + Math.sin(a) * 520, e, Math.round(16 + 6 * G.run.biome), 0.05); }   // 遊俠的箭羽：暗處補射一箭
   const sb = slot ? P.slots[slot] : null, sv = sb ? boonVal(sb) : 0, god = sb ? sb.def.god : null;
   if (god === 'manannan') { mult += sv / 100; kb += 520; }
   else if (god === 'brigid') mult += sv / 100;
@@ -595,7 +653,7 @@ function startRun() {
   enterRoom({ type: 'combat', reward: { type: 'boon', god: kd && kd.g === 'god' ? kw : pick(MAIN_GODS) } });
   if (kd) after(1.2, () => notice('佩戴信物：' + kd.name, '#8fe0c8'));
 }
-function resetLists() { G.enemies = []; G.projs = []; G.teles = []; G.zones = []; G.parts = []; G.texts = []; G.slashes = []; G.hits = []; G.cuts = []; G.says = []; G.booms = []; G.bolts = []; G.lobs = []; G.rings = []; G.timers = []; G.interact = null; }
+function resetLists() { G.enemies = []; G.projs = []; G.teles = []; G.zones = []; G.parts = []; G.texts = []; G.slashes = []; G.hits = []; G.cuts = []; G.arrows = []; G.ranger = null; G.says = []; G.booms = []; G.bolts = []; G.lobs = []; G.rings = []; G.timers = []; G.interact = null; }
 function enterRoom(d) {
   const run = G.run, P = G.P;
   if (d.nextBiome) { run.biome++; run.roomNo = 0; }
@@ -613,6 +671,7 @@ function enterRoom(d) {
   else if (d.type === 'rest') notice('普卡的營火');
   else if (d.elite) notice('菁英房間', '#ff8a5a');
   if (d.type === 'rest') { openDoors(); placeNpc('puca', room.W * 0.64, room.H * 0.3, true); }
+  rangerRoll(d, room);
   if (d.type === 'npc') { const left = WANDERERS.filter(k => !(run.npcs || []).includes(k)), id = pick(left.length ? left : WANDERERS); (run.npcs = run.npcs || []).push(id); placeNpc(id, room.W / 2, room.H * 0.36); notice('邂逅　' + NPCS[id].name, NPCS[id].color); openDoors(); }
   SAVE.stats.best = Math.max(SAVE.stats.best, run.depth);
 }
@@ -692,6 +751,7 @@ function clearRoom() {
   const rg = 2 * (SAVE.mirror.regen || 0) + ksv('bard'); if (rg && P.hp < P.maxHp) healPlayer(rg);
   const hg = bv('ep_gold') * goldMul() / (1 + bv('ma_wealth') / 100); if (hg) { run.gold += Math.round(hg); notice('+' + Math.round(hg) + ' 環幣', '#ffd76a'); }
   P.blood = 0;
+  if (room.rangerEv === 'chat' && !room.rangerDone) { room.rangerDone = true; after(1.3, rangerChat); }
   if (room.type === 'boss' && run.biome === 2) {
     const w = SAVE.stats.wins, queen = bossDef().id === 'cethlenn', tr = w >= 2 && !queen && !Story.seen('trueEnd');   // 真結局只在打穿巴羅爾的邪眼時發生
     const lines = w === 0 ? (queen ? SCRIPT.endingQueen.concat(SCRIPT.ending.slice(2)) : SCRIPT.ending) : tr ? SCRIPT.trueEnding : [['narr', 'n', queen ? '王后再一次跪下。霧散開了一瞬——人間的風吹了進來。' : '巨人再一次倒下。霧散開了一瞬——人間的風吹了進來。']];
@@ -712,6 +772,7 @@ function weightedReward(exclude) {
   return { type: 'gold' };
 }
 function openDoors() {
+  if (G.room.rangerEv === 'block' && !G.room.rangerDone) { G.room.rangerDone = true; after(0.5, rangerBlock); }
   const run = G.run, room = G.room, n = run.roomNo + 1; let opts;
   if (room.type === 'boss') opts = [{ type: 'combat', reward: { type: 'boon', god: pick(MAIN_GODS) }, nextBiome: true }];
   else if (n === ROOMS_PER_BIOME - 1) opts = [{ type: 'rest', reward: { type: 'shop' } }];
@@ -793,14 +854,14 @@ function findInteract() {
   const test = (x, y, r, label, fn) => { const d = Math.hypot(P.x - x, P.y - y); if (d < r && d < bd) { bd = d; best = { x, y, label, fn }; } };
   if (room.pickup) test(room.pickup.x, room.pickup.y, 78, '領取　' + rewardName(room.pickup.reward), takePickup);
   const fighting = room.npcFight || G.enemies.some(e => !e.dead && !e.passive);   // 戰利品掉出來之前，門也先不開   // NPC 翻臉打起來的時候，門暫時打不開
-  for (const d of room.doors) if (d.open && !fighting) test(d.ix, d.iy, 92, d.nextBiome ? '前往下一層' : '進入　' + rewardName(d.reward), () => useDoor(d));
+  for (const d of room.doors) if (d.open && !fighting && !(d.blocker && !d.blocker.dead && d.blocker.passive)) test(d.ix, d.iy, 92, d.nextBiome ? '前往下一層' : '進入　' + rewardName(d.reward), () => useDoor(d));
   for (const o of room.objs) if (!o.used) test(o.x, o.y, o.r + 62, o.label, () => o.fn(o));
   G.interact = best;
 }
 function updateRoom(dt) {
   const room = G.room;
   if (!room.cleared) {
-    if (!G.enemies.length) {
+    if (isCalm()) {
       room.waveDelay -= dt;
       if (room.waveDelay <= 0) { if (room.waveIdx < room.waves.length) { spawnWave(room.waves[room.waveIdx++]); room.waveDelay = 0.7; } else clearRoom(); }
     }
@@ -839,6 +900,7 @@ function update(rawDt) {
   for (const t of G.texts) { t.t += dt; t.z += 70 * dt; t.x += t.vx * dt; } G.texts = G.texts.filter(t => t.t < 0.8);
   for (const s of G.slashes) s.t += dt; G.slashes = G.slashes.filter(s => s.t < s.dur);
   for (const s of G.cuts) s.t += dt; G.cuts = G.cuts.filter(s => s.t < s.dur);
+  updateArrows(dt); updateRanger(dt);
   for (const h of G.hits) h.t += dt; G.hits = G.hits.filter(h => h.t < h.dur);
   if (G.booms) { for (const b of G.booms) b.t += dt; G.booms = G.booms.filter(b => b.t < 1.4); }
   if (G.flash) G.flash.t += rawDt;

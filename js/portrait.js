@@ -326,6 +326,32 @@ const PORTRAITS = {
     if (ex === 'o') { ptS(c, [[160, 318], [200, 306], [240, 318], [228, 350], [200, 362], [172, 350]], '#3a0808', 3); c.save(); c.globalCompositeOperation = 'lighter'; glow(c, 200, 340, 60, '#ffa020', 0.9); c.restore(); }
     else { ptL(c, [[160, 322], [200, 330], [240, 322]], 3.4); c.fillStyle = '#f3ead8'; for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { const x = 200 + s * (12 + k * 12); ptG(c, [[x - 4, 324 + k * 0.5], [x + 4, 324 + k * 0.5], [x, 336]], '#f3ead8', 1.4); } }
   },
+  /* 艾斯琳：精靈遊俠。銀白長髮、尖耳、翠綠眼睛、葉冠，綠色兜帽披在肩上，背著長弓 */
+  ranger(c, ex) {
+    ptHalo(c, '#b8f0a0', { a: 0.9 });
+    c.fillStyle = 'rgba(200,255,190,0.55)'; for (const q of [[58, 150], [340, 120], [70, 300], [346, 290], [110, 90]]) { c.save(); c.translate(q[0], q[1]); c.rotate(q[0] * 0.03); c.beginPath(); c.ellipse(0, 0, 9, 4, 0, 0, TAU); c.fill(); c.restore(); }   // 飄落的葉子
+    const HAIR = '#f2ead2', HAIR2 = '#d8cca8';
+    ptHuman(c, { skin: '#fae6d8', cy: 210, w: 51, h: 74, jaw: 0.64, chin: 0.18, cloth: '#3f8a4a', sw: 106, nw: 18, lip: '#d0607a',
+      eye: { y: 208, dx: 24, iris: ex === 'a' ? '#4ad07a' : '#2aa060', tilt: 4, lash: true, ew: 17, eh: 9, glow: ex === 'o' ? '#b8f0a0' : null }, brow: { col: '#c8bc98', w: 20, th: 3.5 }, mouth: ex === 'a' ? 'frown' : 'smile', smile: ex === 's' ? 'grin' : 'smirk', browAng: ex === 'a' ? 0.3 : -0.15, noseW: 5,
+      back(c) {
+        c.save(); c.translate(300, 300); c.rotate(0.38); c.strokeStyle = PT.INK; c.lineWidth = 12; c.beginPath(); c.moveTo(0, -250); c.quadraticCurveTo(46, 0, 0, 250); c.stroke(); c.strokeStyle = '#8a5a2a'; c.lineWidth = 7; c.stroke(); c.strokeStyle = '#e8e0c8'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, -250); c.lineTo(0, 250); c.stroke(); c.restore();   // 背上的長弓
+        ptG(c, [[78, 330], [120, 300], [128, 470], [86, 480]], '#6a4428', 3); for (let i = 0; i < 4; i++) { ptL(c, [[92 + i * 8, 300], [88 + i * 8, 250]], 3, '#c8a878'); ptG(c, [[84 + i * 8, 252], [92 + i * 8, 240], [96 + i * 8, 256]], i % 2 ? '#e8e0c0' : '#c84a3a', 1.6); }   // 箭袋
+        const h = [[118, 170], [130, 100], [200, 76], [270, 100], [282, 170], [296, 300], [312, 430], [298, 540], [102, 540], [86, 430], [104, 300]]; ptS(c, h, HAIR, 3.4);
+        ptClip(c, h, () => { c.strokeStyle = HAIR2; c.lineWidth = 2.4; for (const q of [[110, 300, 98, 520], [290, 300, 302, 520], [126, 330, 120, 520], [276, 330, 282, 520]]) { c.beginPath(); c.moveTo(q[0], q[1]); c.quadraticCurveTo(q[0] - 8, (q[1] + q[3]) / 2, q[2], q[3]); c.stroke(); } });
+      },
+      clothIn(c) { ptS(c, [[150, 380], [250, 380], [262, 600], [138, 600]], '#7a5232', 0); c.strokeStyle = '#4a3220'; c.lineWidth = 3; c.beginPath(); for (let y = 400; y < 600; y += 26) { c.moveTo(170, y); c.lineTo(230, y + 10); } c.stroke(); ptL(c, [[110, 330], [300, 600]], 9, '#5a3a22'); },   // 皮胸甲、交叉的繫帶、箭袋背帶
+      cloak(c) { ptS(c, [[58, 360], [112, 316], [168, 330], [200, 372], [232, 330], [288, 316], [342, 360], [356, 430], [300, 400], [200, 412], [100, 400], [44, 430]], '#2f6a3a', 3.2); ptL(c, [[86, 396], [130, 350]], 2, '#4f9a5a'); ptBrooch(c, 200, 384, 11, '#d8e8c8'); },   // 放下來的綠兜帽
+      skinIn(c) { c.fillStyle = 'rgba(240,140,140,0.22)'; c.beginPath(); c.ellipse(164, 240, 15, 8, 0, 0, TAU); c.fill(); c.beginPath(); c.ellipse(236, 240, 15, 8, 0, 0, TAU); c.fill(); },
+      front(c) {
+        for (const sd of [-1, 1]) ptG(c, [[200 + sd * 48, 196], [200 + sd * 102, 150], [200 + sd * 52, 236]], '#fae6d8', 3);                                   // 尖耳
+        ptS(c, [[134, 238], [128, 166], [152, 118], [200, 100], [252, 116], [274, 164], [268, 238], [258, 180], [236, 146], [208, 164], [184, 140], [156, 176]], HAIR, 3.2);   // 側分瀏海
+        ptL(c, [[176, 116], [158, 160], [150, 220]], 2, '#ffffff'); ptL(c, [[236, 128], [256, 170]], 2, HAIR2);
+        c.strokeStyle = PT.INK; c.lineWidth = 6; c.beginPath(); c.moveTo(136, 150); c.quadraticCurveTo(200, 122, 264, 150); c.stroke(); c.strokeStyle = '#6ab84a'; c.lineWidth = 3; c.stroke();   // 葉冠
+        for (const q of [[150, 140, -0.6], [176, 128, -0.3], [224, 128, 0.3], [250, 140, 0.6]]) { c.save(); c.translate(q[0], q[1]); c.rotate(q[2]); ptS(c, [[0, 0], [-6, -12], [0, -20], [6, -12]], '#8ad06a', 2); c.restore(); }
+        ptS(c, [[200, 130], [192, 118], [200, 106], [208, 118]], '#e8f8d8', 2); ptGlow(c, 200, 118, 14, '#b8f0a0', 0.6);
+      }
+    }, ex);
+  },
   /* 普卡：變形妖精商人 */
   puca(c, ex) {
     ptHalo(c, '#ffd76a', { a: 0.2 });
