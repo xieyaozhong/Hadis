@@ -156,7 +156,7 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
   }
   function weapon(c, name, x, y, rot, s, push) { const r = T[name]; if (!r) return; c.save(); c.translate(x, y); c.rotate(rot); c.drawImage(img, r[0], r[1], r[2], r[3], -Math.round(r[2] * s / 2), -(r[3] - 4) * s - (push || 0), r[2] * s, r[3] * s); c.restore(); }
   const shadow = (c, x, y, rx) => { c.fillStyle = 'rgba(0,0,0,0.32)'; c.beginPath(); c.ellipse(x, y, rx, Math.max(1.5, rx * 0.42), 0, 0, TAU); c.fill(); };
-  const sizeOf = e => { const cfg = S[e.kind], s = cfg && cfg.s || 1; if (e.kind === 'crom') return 34; if (e.kind === 'ogham') return 30; if (cfg && cfg.q) return (Q[cfg.q][0].height - 4) * s; const r = cfg ? rectOf(cfg, false, 0, false) : [0, 0, 16, 16]; return r[3] * s; };
+  const sizeOf = e => { const cfg = S[e.kind], s = cfg && cfg.s || 1; if (PB.kinds[e.kind]) return PB.top(e) - (e.mounted ? 34 : 0); if (e.kind === 'crom') return 46; if (e.kind === 'ogham') return 30; if (cfg && cfg.q) return (Q[cfg.q][0].height - 4) * s; const r = cfg ? rectOf(cfg, false, 0, false) : [0, 0, 16, 16]; return r[3] * s; };
   PX.top = e => (sizeOf(e) + (e.mounted ? 34 : 0) + (S[e.kind] && S[e.kind].float || 0)) / K * (e.elite ? 1.25 : 1) + 4;
 
   /* 畫一個敵人（或死亡殘影）；回傳畫的內容供死亡時重播 */
@@ -165,7 +165,8 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
     let [x, y] = P2(e.x, e.y); const s = (cfg.s || 1) * (e.elite && !cfg.s ? 1 : 1), k = sp ? clamp(1 - e.st / (e.boss ? 1.5 : 0.75), 0.05, 1) : 1, fl = e.flash > 0 || ghost;
     const al = (ghost ? ghost.a : e.alpha) * (cfg.alpha || 1) * (sp ? Math.min(1, k * 2) : 1); if (wu) x += Math.round(Math.sin(t * 46));
     const lift = cfg.float ? cfg.float + Math.round(Math.sin(t * 2.4 + e.t) * 1.5) : 0, sq = ghost ? ghost.sq : 1;
-    if (!sp && !ghost) shadow(c, x, y, Math.max(4, e.r * K * 0.9));
+    if (!sp && !ghost) shadow(c, x, y, Math.max(4, e.r * K * (PB.kinds[e.kind] ? 1.25 : 0.9)));
+    if (PB.kinds[e.kind]) { PB.draw(c, e, t, x, y, flip, fl, al, k, ghost); return; }   // 首領：原尺寸逐格繪製（pxboss.js）
     if (e.kind === 'ogham') { c.globalAlpha = al; const by = y - 2 - Math.round(Math.sin(t * 2 + e.t) * 1.2); c.fillStyle = OUT; c.fillRect(x - 6, by - 25, 12, 26); c.fillStyle = fl ? '#fff' : '#76828a'; c.fillRect(x - 5, by - 24, 10, 24); c.fillStyle = fl ? '#fff' : '#9aa6ae'; c.fillRect(x - 5, by - 24, 3, 24); c.fillStyle = wu ? '#ff5a4a' : '#7df0c0'; for (let i = 0; i < 5; i++) c.fillRect(x - (i % 2 ? 3 : 1), by - 21 + i * 4, i % 3 === 1 ? 5 : 3, 1); c.fillRect(x - 1, by - 31 - (wu ? 1 : 0), 3, 3); c.globalAlpha = 1; return; }
     const isQ = !!cfg.q, fi = (e.moving || stk ? 2 : 0) + Math.floor((t + (e.t || 0)) * (stk ? 14 : e.moving ? 9 : 2.5)) % 2, src = isQ ? (fl ? QW : Q)[cfg.q][fi] : fl ? white : img;
     const r = isQ ? [0, 0, src.width, src.height] : rectOf(cfg, e.moving || stk, t + e.t, e.anim === 'hurt'), meta = isQ && Q[cfg.q].meta || { leg: 5, hand: [5, 5] }, dir = flip ? -1 : 1, wrot = cfg.aim ? a + Math.PI / 2 - dir * 0.2 : dir * (wu ? -1.3 : stk ? 1.7 : 0.5);
@@ -181,13 +182,7 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
       const z = s * 2, ex = x + dir * meta.eye[0] * s, ey = y - meta.eye[1] * s; c.fillStyle = INKC; c.fillRect(ex - z * 2.5 - 1, ey - z - 1, z * 5 + 2, z * 2 + 2); c.fillStyle = e.lasers ? '#fff8d8' : '#ffd0a0'; c.fillRect(ex - z * 2.5, ey - z, z * 5, z * 2); c.fillStyle = e.lasers ? '#ffffff' : '#ff3a0a'; c.fillRect(ex - z, ey - z, z * 2, z * 2); c.fillStyle = INKC; c.fillRect(ex - z / 2, ey - z / 2, z, z);
     }
   }
-  function drawCrom(c, e, t) {
-    const fl = e.flash > 0, list = e.segs.map((s, i) => ({ s, i })).sort((p, q) => p.s.y - q.s.y);
-    for (const { s, i } of list) { const [x, y] = P2(s.x, s.y), r = Math.max(4, Math.round(s.r * K)); shadow(c, x, y, r); c.fillStyle = OUT; c.beginPath(); c.arc(x, y - r, r + 1, 0, TAU); c.fill(); c.fillStyle = fl ? '#fff' : i % 2 ? '#c98a2a' : '#e0a83a'; c.beginPath(); c.arc(x, y - r, r, 0, TAU); c.fill(); c.fillStyle = fl ? '#fff' : '#7a3a1a'; c.fillRect(x - 1, y - r * 2 - 3, 2, 4); c.fillStyle = 'rgba(255,240,180,0.5)'; c.fillRect(x - r + 2, y - r - 2, 2, 2); }
-    const [x, y] = P2(e.x, e.y), R = Math.round(e.r * K) + 2, wu = e.anim === 'windup'; shadow(c, x, y, R); c.fillStyle = OUT; c.beginPath(); c.arc(x, y - R, R + 1, 0, TAU); c.fill(); c.fillStyle = fl ? '#fff' : '#f0bc4a'; c.beginPath(); c.arc(x, y - R, R, 0, TAU); c.fill();
-    c.fillStyle = fl ? '#fff' : '#7a3a1a'; c.fillRect(x - R - 1, y - R * 2 - 5, 3, 8); c.fillRect(x + R - 2, y - R * 2 - 5, 3, 8); c.fillRect(x - R + 3, y - 4 + (wu ? 2 : 0), R * 2 - 6, 3);
-    c.fillStyle = '#ff3a1a'; c.fillRect(x - 5, y - R - 3, 3, 3); c.fillRect(x + 3, y - R - 3, 3, 3);
-  }
+  function drawCrom(c, e, t) { PB.crom(c, e, t, P2, shadow); }
   function drawPlayer(c, P, t) {
     const [x, y] = P2(P.x, P.y), a = scrAng(P.aim), flip = Math.cos(a) < 0, k = P.swingT > 0 ? 1 - P.swingT : -1, e = k >= 0 ? k * k * (3 - 2 * k) : 0, W = P.weapon, sg = Math.sin(Math.max(0, k) * Math.PI);
     const fs = Q.cael, spr = fs[(P.moving ? 2 : 0) + Math.floor(t * (P.moving ? 10 : 2.5)) % 2];
