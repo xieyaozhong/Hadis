@@ -147,8 +147,10 @@ const BIOME_POOL = [
   ['darkman', 'banshee', 'elf', 'fomor', 'ogham', 'raider', 'hound', 'druid', 'bull', 'stag']
 ];
 const DRAGON = { id: 'dragon', name: '艾連．特雷亨', title: '爬出克魯阿罕洞窟的三首火龍', hp: 3000, r: 52, speed: 150 };
-/* 這一輪該區的首領：第二區沒見過火龍時必定是牠，之後與克羅姆各半 */
-function bossDef() { const run = G.run; if (run.biome !== 1) return BOSSES[run.biome]; if (run.dragon === undefined) run.dragon = !Story.seen('boss_dragon') || Math.random() < 0.5; return run.dragon ? DRAGON : BOSSES[1]; }
+const QUEEN = { id: 'queen', name: '烏娜', title: '仙丘的精靈女王', hp: 1500, r: 30, speed: 165 };
+const ALT_BOSS = [QUEEN, DRAGON];                          // 各區與原首領輪替的另一名首領（第三區沒有）
+/* 這一輪該區的首領：還沒見過輪替首領時必定是他，之後與原首領各半；同一輪內不會變 */
+function bossDef() { const run = G.run, alt = ALT_BOSS[run.biome]; if (!alt) return BOSSES[run.biome]; const pick = run.alt || (run.alt = {}); if (pick[run.biome] === undefined) pick[run.biome] = !Story.seen('boss_' + alt.id) || Math.random() < 0.5; return pick[run.biome] ? alt : BOSSES[run.biome]; }
 const BOSSES = [
   { id: 'dullahan', name: '杜拉漢', title: '提著自己頭顱的無頭騎士', hp: 1600, r: 34, speed: 165 },
   { id: 'crom', name: '克羅姆．克魯赫', title: '俯伏之原的黃金血偶像', hp: 3200, r: 38, speed: 190 },

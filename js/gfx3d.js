@@ -190,6 +190,19 @@ const GFX = { on: false, state: 'none', progress: 0, err: null, shadows: true };
     raider: { q: 'q_viking', h: 100, top: 108, wash: ['#3f8a80', 0.28], mat: { Skin: 0xa8c4b0 }, an: { idle: 'Idle', move: 'Run', wind: 'SwordSlash', windSp: 0.55, windOnce: true, strikeSp: 2.2, hurt: 'RecieveHit' }, R: 'Skeleton_Axe', Rt: [0, 0, 0, Math.PI / 2, 0, 0] },
     steed: { q: 'q_horse', h: 150, top: 150, mat: { Main: 0x1c1626, Main_Dark: 0x120e1a, Main_Light: 0x2a2238, Hair: 0x8cff9a, Hooves: 0x0a080e, Muzzle: 0x16121e, Eye_White: 0xb8ff7a, Eye_Black: 0xb8ff7a }, glow: { Hair: 0x2a7a36, Eye_White: 0x6ad040, Eye_Black: 0x6ad040 }, an: { idle: 'Idle', move: 'Gallop' } },
     fomor: { tpl: 'barbarian', s: 1.42, top: 136, tint: 0xc4ece2, emis: 0x04140f, show: ['Barbarian_Hat', '2H_Axe'], anim: { idle: '2H_Melee_Idle', move: 'Walking_A', wind: 'Taunt', charge: 'Running_B', death: 'Death_A' } },
+    queen: { q: 'q_witch', h: 172, top: 196, float: 16, mat: { Skin: 0xf8e2cc, Clothes: 0xeef3f8, Hat: 0xf4cf5a, Hair: 0xf2c64a, Belt: 0xf4cf5a, Gold: 0xf4cf5a }, emis: 0x24302c, an: { idle: 'Idle', move: 'Idle', wind: 'Victory', windSp: 1.4, strike: 'Shoot_OneHanded', strikeSp: 1.6, hurt: 'RecieveHit' }, R: 'Skeleton_Staff', Rt: [0, 0, 0, -Math.PI / 2, 0, 0],
+      build(a) {                                             // 精靈女王：背後兩對半透明的蝶翅
+        const mat = a.wingM = basic(0xa8f0d8, { transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false }); a.own.push(mat);
+        const fan = pts => { const v = []; for (let i = 1; i + 1 < pts.length; i++) v.push(0, 0, 0, pts[i][0], pts[i][1], 0, pts[i + 1][0], pts[i + 1][1], 0); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); a.own.push(g); return g; };
+        const up = fan([[0, 0], [8, 34], [28, 60], [56, 70], [74, 64], [76, 46], [64, 26], [40, 10], [18, 2]]), lo = fan([[0, 0], [28, 0], [50, -8], [58, -26], [50, -36], [44, -56], [36, -38], [22, -30], [8, -16]]);
+        for (const m of a.mats) if (m.name === 'Hat') m.visible = false;                                   // 尖帽換成鹿角金冠
+        const gold = lam(0xf4cf5a, { emissive: 0x4a3200 }), gem = basic(0x7af0c0), ring = new THREE.TorusGeometry(15, 2.4, 6, 16); a.own.push(gold, gem, ring); const cr = a.crown = new THREE.Group(); cr.position.set(0, 118, 1); a.grp.add(cr);
+        const add = (geo, mat, sx, sy, sz, x, y, z, rz) => { const m = new THREE.Mesh(geo, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.rotation.z = rz || 0; m.castShadow = true; cr.add(m); return m; };
+        add(ring, gold, 1, 1, 1, 0, 0, 0).rotation.x = Math.PI / 2; add(GEO.oct, gem, 4, 5, 3, 0, 3, 15);
+        for (const sd of [-1, 1]) { add(GEO.cyl, gold, 1.6, 26, 1.6, sd * 11, 13, 0, -sd * 0.35); add(GEO.cyl, gold, 1.3, 12, 1.3, sd * 19, 20, 0, -sd * 1.1); add(GEO.cyl, gold, 1.3, 11, 1.3, sd * 13, 28, 0, sd * 0.3); }
+        a.wings = [-1, 1].map(sd => { const g = new THREE.Group(); g.position.set(sd * 8, 104, -13); g.scale.setScalar(1.3); for (const geo of [up, lo]) { const m = new THREE.Mesh(geo, mat); m.scale.x = sd; m.frustumCulled = false; g.add(m); } a.grp.add(g); return g; });
+      },
+      tick(a, e) { const fl = Math.sin(G.t * 9) * 0.35; a.wings[0].rotation.y = 0.45 + fl; a.wings[1].rotation.y = -0.45 - fl; a.wingM.color.set(e.phase ? '#c9a0f4' : '#a8f0d8'); a.wingM.opacity = 0.72 * clamp(e.alpha, 0, 1); } },
     banshee: { q: 'q_witch', h: 112, top: 120, wash: ['#cfe8f4', 0.6], mat: { Hair: 0xffffff, Face: 0xff5a6e }, emis: 0x1c2e3c, glow: { Face: 0x8a1a2a }, op: 0.86, float: 12, an: { idle: 'Idle', move: 'Idle', wind: 'Victory', windSp: 1.5, hurt: 'RecieveHit' } },
     darkman: { tpl: 'rogue_hooded', s: 1.1, top: 104, tint: 0x4a4266, emis: 0x06040c, show: ['Knife', 'Knife_Offhand', 'Rogue_Cape'], anim: { idle: 'Idle', move: 'Running_A', atk: 'Dualwield_Melee_Attack_Slice', death: 'Death_A' }, build(a) {
       const m = basic(0xffffff); a.own.push(m); for (const sd of [1, -1]) a.mesh('head', GEO.sph, m, [sd * 0.17, 0.5, 0.36, 0, 0, 0, 0.055]);
@@ -266,7 +279,7 @@ const GFX = { on: false, state: 'none', progress: 0, err: null, shadows: true };
         o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material);
       });
       this.mixer = new THREE.AnimationMixer(this.root); this.acts = {}; for (const c of src.animations) this.acts[c.name] = this.mixer.clipAction(c);
-      this.cur = null; this.st = ''; this.em = new THREE.Color(K.emis || 0); this.yaw = null; this.dead = 0;
+      this.cur = null; this.st = ''; this.em = new THREE.Color(K.emis || 0); this.yaw = null; this.dead = 0; if (K.build) K.build(this);
       if (K.R && this.bones.FistR) { const w = part('weapons', K.R), t = K.Rt || [], k = src.h / K.h * U; w.position.set(t[0] || 0, t[1] || 0, t[2] || 0); w.rotation.set(t[3] || 0, t[4] || 0, t[5] || 0); w.scale.setScalar(k * (t[6] || 1)); w.traverse(q => { if (q.isMesh) q.castShadow = true; }); this.bones.FistR.add(w); }
       scene.add(this.grp);
     }
@@ -277,7 +290,7 @@ const GFX = { on: false, state: 'none', progress: 0, err: null, shadows: true };
     update(e, dt) {
       const A = this.K.an, st = e.anim === 'windup' ? 'wind' : e.anim === 'strike' ? 'strike' : e.anim === 'hurt' && e.stun > 0 ? 'hurt' : e.moving ? 'move' : 'idle';
       if (st !== this.st) { this.st = st; this.go(A[st] || (st === 'strike' && A.wind) || A.idle, st === 'wind' ? A.windSp || 1 : st === 'strike' ? A.strikeSp || 1.9 : st === 'move' ? A.moveSp || 1.3 : st === 'hurt' ? 1.4 : 1, st === 'hurt' || (st === 'wind' && A.windOnce), st === 'wind' || st === 'hurt'); }
-      this.mixer.update(dt);
+      this.mixer.update(dt); if (this.K.tick) this.K.tick(this, e, dt);
     }
     die() { this.go(this.K.an.death || 'Death', 1.3, true, true); }
   }

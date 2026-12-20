@@ -22,6 +22,7 @@ function spawnBoss() {
   const b = baseEnemy({ kind: d.id, def: { name: d.name, title: d.title, heavy: true, gold: 60 }, boss: true, x: room.W * 0.4, y: room.H * 0.4, r: d.r, hp: d.hp * hs, maxHp: d.hp * hs, speed: d.speed, st: 1.5, dmgMul: 1 + 0.1 * run.heat, phase: 0, head: Math.PI * 0.25 });
   if (d.id === 'crom') { b.segs = []; for (let i = 0; i < 13; i++) b.segs.push({ x: b.x - i * 6, y: b.y - i * 6, r: Math.max(16, 32 - i * 1.3), gap: 34 - i * 0.7 }); }
   if (d.id === 'balor') b.onZero = balorPhase2;
+  if (d.id === 'queen') { b.def.fly = true; b.keep = 235; }   // 精靈女王飄在半空，不會被立石擋住
   b.script = BOSS_AI[d.id](b);
   G.enemies.push(b); G.boss = b;
   banner(d.name, d.title, '#ff5a4a', 3); Sfx.play('roar'); shake(10);
@@ -188,6 +189,42 @@ const BOSS_AI = {
         if (ph) for (let i = 0; i < 26; i++) { shoot(b, i * 0.52, 250, 8 * m, { color: '#e0ffb0' }); if (i % 2) yield 0.06; }
       }
       b.anim = null; b.mode = 'chase'; yield 0.45;
+    }
+  },
+  /* 精靈女王烏娜：不近身，繞著主角飄。花瓣箭、沿地面竄來的荊棘、妖精環（先待在圈內、再衝出去）、蝶影瞬移後的螺旋彈幕；
+     七成與三成血時召來弓手與白鹿；半血後翅膀轉為暮色，招式更密，並多一招橫掃全場的仙靈騎行 */
+  *queen(b) {
+    const m = b.dmgMul, room = G.room, PINK = '#ffb8e6', MINT = '#9ff5d0', GOLD = '#ffe08a', DUSK = '#c9a8ff'; yield 1.4; let sum = 0, woke = false;
+    for (;;) {
+      const ph = b.hp < b.maxHp * 0.5 ? 1 : 0; b.phase = ph;
+      if (ph && !woke) { woke = true; b.mode = 'still'; b.anim = 'roar'; b.inv = 1.3; Sfx.play('roar'); shake(8); Story.bark('queen', SCRIPT.boss.queen.phase, 'a'); ringFx(b.x, b.y, 320, DUSK, 0.7, true); burst(b.x, b.y, 30, DUSK, { s1: 380 }); yield 1.3; }
+      if (sum < 2 && b.hp < b.maxHp * (sum ? 0.3 : 0.72)) { sum++; b.mode = 'still'; b.anim = 'roar'; summon(sum > 1 ? 'stag' : 'elf', b, 2, 230); if (sum === 1) Story.bark('queen', SCRIPT.boss.queen.mid, 'n'); yield 1; }
+      b.mode = 'keep'; b.anim = null; yield rand(0.7, 1.3) * (ph ? 0.65 : 1);
+      const opts = ph ? ['petals', 'thorns', 'ring', 'blink', 'rade'] : ['petals', 'thorns', 'ring', 'blink'];
+      let a = pick(opts); if (a === b.last) a = pick(opts); b.last = a;
+      if (a === 'petals') {                                           // 花瓣箭：預判走位的扇形連射
+        b.mode = 'still'; b.anim = 'windup'; yield 0.4;
+        for (let v = 0; v < 3 + ph; v++) { const a0 = leadAng(b, 330, 0.5), n = 2 + ph; b.facing = a0; b.anim = 'strike'; for (let k = -n; k <= n; k++) shoot(b, a0 + k * 0.17, 330 - Math.abs(k) * 14, 7 * m, { color: k % 2 ? PINK : MINT, r: 8 }); Sfx.play('shoot'); yield 0.2; b.anim = 'windup'; yield 0.26; }
+      } else if (a === 'thorns') {                                    // 荊棘：一路從她腳下竄向主角；暮色時分成三路
+        b.mode = 'still'; b.anim = 'windup'; const a0 = b.facing = angTo(b, G.P), arms = ph ? [-0.42, 0, 0.42] : [0];
+        for (let i = 1; i <= 8; i++) { for (const off of arms) { const tx = b.x + Math.cos(a0 + off) * i * 76, ty = b.y + Math.sin(a0 + off) * i * 76; if (tx < 40 || ty < 40 || tx > room.W - 40 || ty > room.H - 40) continue; addTele({ type: 'circle', x: tx, y: ty, r: 54, delay: 0.62, dmg: 10 * m, owner: b, color: '#7be08a', quiet: i > 1 || off !== 0, onDone() { burst(tx, ty, 5, '#8ef0a0', { s1: 220 }); } }); } yield 0.07; }
+        yield 0.6; b.anim = 'strike'; Sfx.play('explode'); shake(4); yield 0.35;
+      } else if (a === 'ring') {                                      // 妖精環：先炸外圈（待在圈內才安全），再炸圈心（要衝出去）
+        b.mode = 'still'; b.anim = 'windup'; const cx = G.P.x, cy = G.P.y;
+        addTele({ type: 'ring', x: cx, y: cy, r: 290, r0: 120, delay: 0.95, dmg: 11 * m, owner: b, color: GOLD, boom: true }); yield 0.95; b.anim = 'strike';
+        addTele({ type: 'circle', x: cx, y: cy, r: 135, delay: 0.62, dmg: 11 * m, owner: b, color: GOLD, boom: true }); yield 0.62;
+        if (ph) { b.anim = 'windup'; addTele({ type: 'ring', x: cx, y: cy, r: 330, r0: 150, delay: 0.6, dmg: 11 * m, owner: b, color: DUSK, boom: true }); yield 0.6; b.anim = 'strike'; }
+        yield 0.3;
+      } else if (a === 'blink') {                                     // 蝶影：消失後出現在另一側，灑出螺旋彈幕
+        b.mode = 'still'; b.anim = 'vanish'; b.inv = 9; yield 0.4;
+        const an = rand(TAU); blinkTo(b, G.P.x + Math.cos(an) * 300, G.P.y + Math.sin(an) * 300); b.inv = 0; b.facing = angTo(b, G.P); b.anim = 'windup'; yield 0.4;
+        const arms = 2 + ph, off = rand(TAU), sd = Math.random() < 0.5 ? 1 : -1; b.anim = 'strike';
+        for (let i = 0; i < 14; i++) { for (let k = 0; k < arms; k++) shoot(b, off + sd * i * 0.3 + k * TAU / arms, 240, 7 * m, { color: i % 2 ? PINK : DUSK, r: 8 }); if (i % 3 === 0) Sfx.play('shoot'); yield 0.07; }
+      } else {                                                        // 仙靈騎行：女王退到場中央，一道道光從場外橫掃過主角所在的位置
+        b.mode = 'still'; b.anim = 'vanish'; b.inv = 9; yield 0.4; blinkTo(b, room.W / 2, room.H / 2); b.inv = 0; b.anim = 'roar'; Sfx.play('roar');
+        for (let i = 0; i < 5; i++) { const P = G.P, an = rand(TAU), L = 1700; addTele({ type: 'line', x: P.x - Math.cos(an) * L / 2, y: P.y - Math.sin(an) * L / 2, ang: an, len: L, w: 66, delay: 0.8, dmg: 12 * m, owner: b, beam: true, color: DUSK, quiet: i > 0 }); yield 0.36; }
+        yield 0.8;
+      }
     }
   },
   /* 三首火龍艾連．特雷亨：甩尾、追著人掃的火息、火球齊射、飛起俯衝；半血後三顆頭都醒來，招式更密 */

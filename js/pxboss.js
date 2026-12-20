@@ -33,7 +33,7 @@ const PB = (function () {
   }
   function stack(W, H, build) {                             // build(part)：part(畫法, 選項, 位移x, 位移y) 依序疊上去
     const out = mk(W, H), x = out.getContext('2d'), meta = {};
-    build((fn, o, dx, dy) => { const q = pen(W, H, dx, dy); fn(q); x.drawImage(finish(q.c, o), 0, 0); }, meta);
+    build((fn, o, dx, dy) => { const q = pen(W, H, dx, dy); fn(q); x.globalAlpha = o && o.alpha || 1; x.drawImage(finish(q.c, o), 0, 0); x.globalAlpha = 1; }, meta);
     out.meta = meta; return out;
   }
   const mask = src => { const c = mk(src.width, src.height), x = c.getContext('2d'); x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); return c; };
@@ -212,6 +212,51 @@ const PB = (function () {
     });
   }
 
+  /* ---------- 精靈女王烏娜 ---------- */
+  const QS = '#f8e2cc', QH = '#f2c64a', QH2 = '#c08a22', QH3 = '#ffe89a', QG = '#eef3f8', QG2 = '#b4c6dc', QG3 = '#8fa6c4', QO = '#f4cf5a', QO2 = '#b8862a';
+  const QW = [{ a: '#f4fff0', b: '#a8f0d8', c: '#58c8c0', v: '#2f9a94', s: '#ffe08a', l: '#1f5a60' }, { a: '#fff0fa', b: '#e0a8f4', c: '#8a6ae0', v: '#5a3ab0', s: '#ffd0f0', l: '#2c1c5a' }];   // 翅膀：白晝（薄荷）與暮色（紫）
+  function fwing(q, rx, ry, sx, W, up) {                    // 一片蝶翅：由翅根往外三層色帶、翅脈、邊緣的白點與眼斑；sx 的正負＝往哪一側展開，大小＝展開多少
+    const sh = up ? [[0, 0], [-6, -24], [-20, -42], [-40, -50], [-52, -46], [-54, -34], [-46, -20], [-30, -8], [-14, -2]] : [[0, 0], [-20, 0], [-36, 6], [-42, 18], [-36, 26], [-32, 40], [-26, 28], [-16, 22], [-6, 12]];
+    const P = k => sh.map(v => [rx + v[0] * sx * k, ry + v[1] * k]), t = up ? sh[4] : sh[4], n = sh.length;
+    q.p(P(1), W.c).p(P(0.8), W.b).p(P(0.5), W.a);
+    for (let i = 1; i < n; i++) q.l(rx, ry, rx + sh[i][0] * sx * 0.95, ry + sh[i][1] * 0.95, W.v);
+    for (let i = 2; i < n - 2; i++) for (const k of [0.3, 0.7]) q.d(rx + (sh[i][0] + (sh[i + 1][0] - sh[i][0]) * k) * sx * 0.91, ry + (sh[i][1] + (sh[i + 1][1] - sh[i][1]) * k) * 0.91, '#ffffff');
+    const ex = rx + t[0] * sx * 0.68, ey = ry + t[1] * 0.68; q.e(ex, ey, 3, 3, W.s).e(ex, ey, 1.5, 1.5, W.c).d(ex, ey - 1, '#ffffff');
+  }
+  function queen(f, pose, ph) {                             // pose：idle、cast（舉杖施法）；ph：0 白晝、1 暮色
+    return stack(136, 124, (part, meta) => {
+      const cast = pose === 'cast', W = QW[ph], fs = [1, 0.84, 0.6, 0.84][f] * (cast ? 1.06 : 1), sw = [0, 1, 0, -1][f], WO = { flat: true, line: W.l, alpha: 0.9 }, twk = (q, x, y, big) => { q.d(x, y, '#ffffff'); if (big) q.d(x - 1, y, W.b).d(x + 1, y, W.b).d(x, y - 1, W.b).d(x, y + 1, W.b); };
+      part(q => { fwing(q, 0, -51, -0.72 * fs, W, true); fwing(q, 0, -47, -0.66 * fs, W, false); }, WO);                // 另一側的翅膀
+      part(q => { fwing(q, -3, -51, fs, W, true); fwing(q, -3, -47, 0.94 * fs, W, false); }, WO);                        // 靠近觀者的翅膀
+      part(q => { q.p([[-6, -43], [-13, -39], [-22 + sw, -27], [-27 + sw * 2, -13], [-20 + sw, -22], [-12, -33]], W.b).p([[5, -43], [12, -38], [19 - sw, -26], [22 - sw * 2, -15], [16 - sw, -24], [9, -34]], W.b); }, { flat: true, line: W.l, alpha: 0.75 });   // 腰間飄起的薄紗
+      part(q => { q.p([[-9, -66], [2, -68], [6, -54], [2, -36], [-2 + sw, -15], [-8 + sw, -8], [-17 + sw, -11], [-19 + sw, -22], [-17, -38], [-14, -56]], QH); q.l(-10, -60, -14 + sw, -14, QH2).l(-5, -58, -7 + sw, -12, QH3).l(-14, -52, -17 + sw, -20, QH3).l(-1, -50, -3 + sw, -18, QH2); });   // 垂到裙襬的金髮
+      part(q => {                                                                                                          // 銀紗長裙：外裙分開，露出中間繡金線的白色襯裙；下襬分成幾綹飄動
+        q.p([[-6, -43], [6, -43], [10, -30], [14, -17], [16, -9], [12, -4 + sw], [8, -10], [4, -3 - sw], [0, -10], [-4, -3 + sw], [-8, -10], [-12, -4 - sw], [-15, -13], [-11, -28]], QG2);
+        q.p([[-3, -43], [4, -43], [7, -22], [8, -10], [4, -3 - sw], [0, -10], [-4, -3 + sw], [-7, -11], [-6, -24]], '#ffffff');
+        q.l(-6, -40, -12, -12, QG3).l(7, -38, 13, -13, QG3).l(-9, -30, -14, -14, QG).l(9, -30, 12, -20, QG);
+        for (let y = -19; y <= -9; y += 2) for (let x = -5 + (y & 2 ? 1 : 0); x <= 6; x += 2) if ((x + y) % 4 === 0) q.d(x, y, '#dfeaf6');
+      });
+      part(q => {                                                                                                          // 襯裙的金線螺旋、裙襬金邊與露珠
+        q.l(0, -40, 1, -14, QO2).d(-2, -34, QO).d(3, -30, QO).d(-2, -26, QO).d(4, -22, QO).d(-3, -18, QO).d(4, -15, QO).d(-1, -36, QO).d(2, -34, QO);
+        for (let i = -13; i <= 14; i += 2) q.d(i, -12 + (Math.abs(i) > 9 ? 1 : 0), QO);
+        for (const d of [[-9, -24], [10, -26], [-11, -17], [12, -17], [6, -33], [-7, -35]]) q.d(d[0], d[1], (d[0] + f) % 2 ? '#ffffff' : '#bff7ff');
+      }, FLAT);
+      const bh = cast ? [-18, -64] : [-11, -41], be = cast ? [-12, -56] : [-9, -48], fh = cast ? [16, -67] : [13, -45], fe = cast ? [11, -59] : [9, -49];
+      part(q => { q.p([[be[0] - 2, be[1] - 1], [be[0] + 3, be[1]], [be[0] + 2, be[1] + 15 + sw], [be[0] - 1, be[1] + 10], [be[0] - 5, be[1] + 12]], QG); q.l(-6, -55, be[0], be[1], QS, 2).l(be[0], be[1], bh[0], bh[1], QS, 2).r(bh[0] - 1, bh[1] - 1, 2, 2, QS); });   // 後手與垂袖
+      part(q => { q.p([[-6, -57], [6, -57], [7, -50], [5, -43], [-5, -43], [-7, -50]], QG).p([[-3, -57], [4, -57], [1, -50]], QS).l(-4, -50, -5, -44, QG2).l(5, -50, 5, -44, QG2).r(-6, -44, 12, 2, QO).r(-1, -44, 3, 3, QO).d(0, -43, '#7af0c0').l(1, -41, 2, -33, QO).d(2, -32, QO2).r(-1, -59, 4, 3, QS).r(-3, -57, 7, 1, QO); });   // 上身、金頸環與腰帶
+      part(q => { q.e(1, -64, 6, 6.2, QS); });                                                                             // 臉
+      part(q => { q.p([[-6, -59], [-8, -64], [-7, -69], [-3, -72], [2, -73], [6, -71], [9, -67], [9, -63], [6, -68], [2, -70], [-1, -69], [-3, -66], [-4, -60]], QH); q.l(8, -64, 9 + sw * 0.5, -48, QH, 2).l(-5, -70, 1, -72, QH3).l(-6, -66, -6, -61, QH2).d(9, -47, QH2); });   // 前髮與垂在胸前的一綹
+      part(q => { q.p([[-5, -66], [-10, -70], [-6, -62]], QS); }, { flat: true });                                                         // 尖耳
+      part(q => { q.r(-6, -72, 14, 1, QO).l(-3, -72, -6, -81, QO).l(-5, -77, -10, -79, QO).l(-6, -80, -4, -84, QO).l(5, -73, 8, -82, QO).l(7, -78, 12, -80, QO).l(8, -81, 10, -85, QO).r(0, -74, 3, 3, '#7af0c0').d(1, -75, '#eafff4'); });   // 鹿角金冠與綠寶石
+      part(q => { q.r(0, -65, 1, 2, '#1a6e52').r(4, -65, 1, 2, '#1a6e52').d(0, -66, '#7a5a2a').d(4, -66, '#7a5a2a').d(-2, -62, '#f4a8a0').d(6, -62, '#f4a8a0').r(2, -60, 2, 1, '#d0607a'); }, FLAT);   // 睫毛、眼、頰、唇
+      part(q => { q.p([[fe[0] - 2, fe[1] - 1], [fe[0] + 3, fe[1]], [fe[0] + 4, fe[1] + 16 - sw], [fe[0] + 1, fe[1] + 11], [fe[0] - 3, fe[1] + 12]], QG); q.l(6, -55, fe[0], fe[1], QS, 2).l(fe[0], fe[1], fh[0], fh[1], QS, 2).r(fh[0] - 1, fh[1] - 1, 3, 3, QS); });   // 持杖的手與垂袖
+      part(q => { for (let i = 0; i < 7; i++) twk(q, -46 + i * 15 + (f * 3) % 5, -24 - ((f * 11 + i * 17) % 62), (i + f) % 3 === 0); }, FLAT);   // 光點
+      meta.hand = fh;
+    });
+  }
+  /* 月杖：白樺杖身，頂端一彎托著光珠的新月（左右對稱，轉到哪個方向都不必翻面）；握點在杖身下段 */
+  const STAFF = finish((() => { const q = pen(21, 100, 0, -45); q.r(-1, -34, 2, 46, '#e8e4d8').d(0, -20, '#8a8478').d(-1, -6, '#8a8478').d(0, 6, '#8a8478').e(0, 12, 1.6, 1.6, QO).p([[-7, -46], [-6, -37], [-3, -33], [3, -33], [6, -37], [7, -46], [4, -39], [1, -36], [-1, -36], [-4, -39]], QO).p([[-1, -32], [-6, -29], [-1, -27]], '#7be08a').p([[1, -32], [6, -29], [1, -27]], '#7be08a').e(0, -42, 3, 3, '#eafff4'); return q.c; })());
+
   /* ---------- 快取與繪製 ---------- */
   const cache = {}, get = (key, make) => { let v = cache[key]; if (!v) { v = cache[key] = make(); v.w = null; } return v; }, white = s => s.w || (s.w = mask(s));
   function blit(c, s, x, y, flip, al, clip, fl) {
@@ -221,7 +266,7 @@ const PB = (function () {
   }
   function wield(c, spr, x, y, rot, fl) { c.save(); c.translate(x, y); c.rotate(rot); c.drawImage(fl ? white(spr) : spr, -(spr.width >> 1), -(spr.height >> 1)); c.restore(); }
   const glow = (c, x, y, r, col) => { c.globalCompositeOperation = 'lighter'; c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.globalCompositeOperation = 'source-over'; };
-  const api = { kinds: { dullahan: 1, balor: 1, dragon: 1 }, top: e => e.kind === 'dragon' ? 100 : e.kind === 'balor' ? 96 : e.mounted ? 88 : 62 };
+  const api = { kinds: { dullahan: 1, balor: 1, dragon: 1, queen: 1 }, top: e => e.kind === 'dragon' ? 100 : e.kind === 'balor' ? 96 : e.kind === 'queen' ? 92 : e.mounted ? 88 : 62 };
   /* e：敵人（或死亡殘影的快照）；(x,y)＝腳底的畫布座標；k＝從地面升起的比例 */
   api.draw = function (c, e, t, x, y, flip, fl, al, k, ghost) {
     const wu = e.anim === 'windup', stk = e.anim === 'strike', mv = e.moving || (stk && e.mode === 'dir'), dir = flip ? -1 : 1, f4 = n => Math.floor((t + (e.t || 0)) * n) % 4, clip = ghost ? ghost.sq : k;
@@ -236,6 +281,19 @@ const PB = (function () {
       if (back && clip >= 1) wield(c, SWORD, x + dir * h[0], y + h[1], rot, fl);
       blit(c, s, x, y, flip, al, clip, fl);
       if (!back && clip >= 1) wield(c, SWORD, x + dir * h[0], y + h[1], rot, fl);
+      return;
+    }
+    if (e.kind === 'queen') {
+      const ph = e.phase ? 1 : 0, cast = wu || stk || e.anim === 'roar', f = f4(cast ? 10 : 6), pose = cast ? 'cast' : 'idle', s = get('q' + f + pose + ph, () => queen(f, pose, ph)), h = s.meta.hand;
+      const bob = ghost ? 0 : 5 + Math.round(Math.sin(t * 2.3 + (e.t || 0)) * 2), rot = dir * (wu ? -0.3 : stk ? 0.85 : cast ? -0.05 : 0.12), hx = x + dir * h[0], hy = y - bob + h[1], tx = hx + Math.sin(rot) * 42, ty = hy - Math.cos(rot) * 42, live = !ghost && clip >= 1;
+      if (live) glow(c, x, y - bob - 46, 26 + ph * 4, ph ? 'rgba(170,120,255,0.13)' : 'rgba(150,255,210,0.12)');
+      blit(c, s, x, y - bob, flip, al, clip, fl);
+      if (clip >= 1) { c.globalAlpha = al; wield(c, STAFF, hx, hy, rot, fl); c.globalAlpha = 1; }
+      if (live) {                                             // 杖頂的光與飄落的光點
+        glow(c, tx, ty, cast ? 8 + Math.sin(t * 18) * 1.5 : 4, ph ? 'rgba(220,170,255,0.4)' : 'rgba(190,255,220,0.4)');
+        for (let i = 0; i < 6; i++) { const u = (t * 0.5 + i * 0.37) % 1; c.globalAlpha = al * (1 - u); c.fillStyle = i % 2 ? '#ffffff' : ph ? '#e0b8ff' : '#bfffe0'; c.fillRect(Math.round(x + Math.sin(i * 2.4 + t) * 22 - dir * 6), Math.round(y - bob - 70 + u * 62), 1, 1); }
+        c.globalAlpha = 1;
+      }
       return;
     }
     if (e.kind === 'dragon') {
@@ -262,7 +320,9 @@ const PB = (function () {
     if (wu) glow(c, x, y - 24, 20, 'rgba(255,60,20,0.2)'); blit(c, hd, x, y + 2, Math.cos(scrAng(e.head || e.facing || 0)) < 0, 1, 1, fl);
   };
   /* 測試用：把首領的幾個姿勢排成一張圖 */
-  api.sheet = function (k) {
+  api.sheet = function (k, who) {
+    if (who === 'queen') { const l3 = [['idle', 0, 0, 0.12], ['idle', 2, 0, 0.12], ['cast', 0, 0, -0.3], ['cast', 1, 0, 0.85], ['idle', 0, 1, 0.12], ['cast', 0, 1, -0.3]], c3 = mk(l3.length * 140 * k, 132 * k), x3 = c3.getContext('2d'); x3.imageSmoothingEnabled = false; x3.fillStyle = '#2a3a34'; x3.fillRect(0, 0, c3.width, c3.height); x3.scale(k, k);
+      l3.forEach((v, i) => { const s = queen(v[1], v[0], v[2]), X = i * 140 + 70, Y = 124; blit(x3, s, X, Y, false, 1, 1, false); wield(x3, STAFF, X + s.meta.hand[0], Y + s.meta.hand[1], v[3], false); }); return c3; }
     if (k < 0) { const l2 = [dragon(0, 'idle', 0), dragon(2, 'walk', 1), dragon(0, 'breath', 1), dragon(0, 'fly', 1)], W2 = l2.length * 180 + 8, c2 = mk(W2 * -k, 132 * -k), x2 = c2.getContext('2d'); x2.imageSmoothingEnabled = false; x2.fillStyle = '#2a3a34'; x2.fillRect(0, 0, c2.width, c2.height); l2.forEach((s, i) => x2.drawImage(s, (4 + i * 180) * -k, 2 * -k, s.width * -k, s.height * -k)); return c2; }
     const list = [dullahanFoot(0, 'idle'), dullahanFoot(0, 'run'), dullahanFoot(0, 'wind'), dullahanRide(0, 'idle', false), dullahanRide(0, 'idle', true), dullahanRide(2, 'wind', true), balor(0, 'idle', 0), balor(0, 'walk', 1), balor(0, 'wind', 2), cromHead(0, false), cromHead(0, true), cromSeg(9, 0), cromSeg(7, 1)];
     const W = list.reduce((a, s) => a + s.width + 4, 8), c = mk(W * k, 118 * k), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.fillStyle = '#2a3a34'; x.fillRect(0, 0, c.width, c.height); let X = 4;

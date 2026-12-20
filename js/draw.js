@@ -247,7 +247,7 @@ function drawGround(t) {
   // 互動圈
   if (G.interact) { const it = G.interact; c.strokeStyle = rgba('#ffffff', 0.5 + 0.3 * Math.sin(t * 5)); c.lineWidth = 3; c.setLineDash([14, 10]); c.lineDashOffset = -t * 30; c.beginPath(); c.arc(it.x, it.y, 46, 0, TAU); c.stroke(); c.setLineDash([]); }
   // 首領腳下的氣場
-  for (const e of G.enemies) if (e.boss && e.state !== 'spawn') { const bc = e.kind === 'dullahan' ? '#b8ff7a' : e.kind === 'crom' ? '#ff8a2a' : '#ff5a1a'; c.globalCompositeOperation = 'lighter'; glow(c, e.x, e.y, e.r * 5.5, bc, (0.2 + 0.06 * Math.sin(t * 4)) * e.alpha); c.globalCompositeOperation = 'source-over'; }
+  for (const e of G.enemies) if (e.boss && e.state !== 'spawn') { const bc = e.kind === 'dullahan' ? '#b8ff7a' : e.kind === 'queen' ? (e.phase ? '#c9a8ff' : '#9ff5d0') : e.kind === 'crom' ? '#ff8a2a' : '#ff5a1a'; c.globalCompositeOperation = 'lighter'; glow(c, e.x, e.y, e.r * 5.5, bc, (0.2 + 0.06 * Math.sin(t * 4)) * e.alpha); c.globalCompositeOperation = 'source-over'; }
   // 投影：主光在左上，影子落向右下
   const blob = !(GFX.on && GFX.shadows) && !PX.on;   // 3D 模式有即時陰影，不畫假影子
   const shadow = (x, y, r, a = 1, len = 1.4) => { if (!blob) return; c.fillStyle = `rgba(0,0,0,${0.3 * a})`; ell(c, x + r * 0.5 * len, y + r * 0.04, r * len, r * 0.88); c.fillStyle = `rgba(0,0,0,${0.24 * a})`; circ(c, x, y, r * 0.72); };
