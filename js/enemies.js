@@ -191,6 +191,54 @@ const BOSS_AI = {
       b.anim = null; b.mode = 'chase'; yield 0.45;
     }
   },
+  /* 貝武夫：貼身纏鬥、不召喚幫手的老王。持劍時：步步進逼的三連斬、盾衝、躍起重劈；
+     血量過半時劍身折斷，改為空手——擒抱三連撲、捶地的三圈震波、擲石，移動與出手都更快 */
+  *beowulf(b) {
+    const m = b.dmgMul, room = G.room, STEEL = '#bcd6ff', GOLD = '#ffd76a'; yield 1.4; let broke = false;
+    function* rush(n, wind, speed, dmg, len) {                    // 直線衝撞：持劍時是盾衝，空手時是擒抱
+      for (let i = 0; i < n; i++) {
+        b.mode = 'still'; b.facing = angTo(b, G.P); b.anim = 'windup'; addTele({ type: 'line', x: b.x, y: b.y, ang: b.facing, len, w: 84, delay: wind, owner: b, visual: true });
+        yield wind; b.anim = 'strike'; b.mode = 'dir'; b.dx = Math.cos(b.facing); b.dy = Math.sin(b.facing); b.dspeed = speed; b.contact = dmg * m; b.wallStop = true;
+        yield len / speed; b.contact = 0; b.mode = 'still'; yield 0.16;
+      }
+    }
+    function* leap(ph) {                                          // 躍起（空中無敵、越過立石），落在主角剛才的位置；空手時落地再震出一圈
+      const P = G.P, tx = clamp(P.x, 80, room.W - 80), ty = clamp(P.y, 80, room.H - 80), dd = Math.hypot(tx - b.x, ty - b.y) || 1, dur = 0.6;
+      b.mode = 'still'; b.facing = Math.atan2(ty - b.y, tx - b.x); b.anim = 'windup';
+      addTele({ type: 'circle', x: tx, y: ty, r: 175, delay: 0.45 + dur, dmg: 17 * m, color: STEEL, boom: true }); yield 0.45;
+      b.jump = { t0: b.t, dur }; b.inv = dur; b.def.fly = true; b.anim = 'strike'; b.mode = 'dir'; b.dx = (tx - b.x) / dd; b.dy = (ty - b.y) / dd; b.dspeed = dd / dur; b.wallStop = false; b.contact = 0; yield dur;
+      b.mode = 'still'; b.def.fly = false; b.jump = null; shake(12);
+      if (ph) { addTele({ type: 'ring', x: b.x, y: b.y, r: 350, r0: 165, delay: 0.42, dmg: 13 * m, owner: b, color: GOLD, boom: true }); yield 0.42; }
+      yield 0.35;
+    }
+    for (;;) {
+      const ph = b.hp < b.maxHp * 0.5 ? 1 : 0;
+      if (ph && !broke) {                                         // 劍斷了：碎片四散，從此空手
+        broke = true; b.phase = 1; b.mode = 'still'; b.anim = 'roar'; b.inv = 1.4; b.speed *= 1.2; Sfx.play('roar'); Sfx.play('explode'); shake(14); Story.bark('beowulf', SCRIPT.boss.beowulf.phase, 'a');
+        for (let i = 0; i < 10; i++) shoot(b, i / 10 * TAU + 0.2, 300, 8 * m, { color: STEEL, r: 7 }); burst(b.x, b.y, 26, STEEL, { s1: 420 }); ringFx(b.x, b.y, 260, STEEL, 0.5, true); yield 1.4;
+      }
+      b.mode = 'chase'; b.anim = null; yield rand(0.45, 0.9) * (ph ? 0.65 : 1);
+      const d = dist(b, G.P), r = Math.random();
+      if (!ph) {
+        if (d < 230 && r < 0.5) {                                   // 三連斬：每一刀都往前踏一步，第三刀範圍最大
+          for (let i = 0; i < 3; i++) { const last = i === 2, dl = i ? 0.4 : 0.55; b.mode = 'still'; b.facing = angTo(b, G.P); b.anim = 'windup';
+            addTele({ type: 'cone', x: b.x, y: b.y, ang: b.facing, half: last ? 1.3 : 0.9, r: last ? 255 : 215, delay: dl, dmg: (last ? 16 : 12) * m, owner: b, color: STEEL });
+            yield dl; b.anim = 'strike'; b.kx += Math.cos(b.facing) * 380; b.ky += Math.sin(b.facing) * 380; Sfx.play('heavy'); if (last) shake(8); yield 0.27; }
+        } else if (r < 0.74) yield* rush(1, 0.6, 1250, 14, 480);      // 盾衝
+        else yield* leap(0);                                          // 躍起重劈
+      } else if (r < 0.42) yield* rush(3, 0.4, 1450, 15, 400);        // 擒抱三連撲
+      else if (r < 0.7) {                                             // 捶地：身邊一圈，再往外擴兩圈震波
+        b.mode = 'still'; b.anim = 'windup'; addTele({ type: 'circle', x: b.x, y: b.y, r: 185, delay: 0.6, dmg: 15 * m, owner: b, color: GOLD, boom: true }); yield 0.6; b.anim = 'strike'; shake(10);
+        addTele({ type: 'ring', x: b.x, y: b.y, r: 335, r0: 170, delay: 0.42, dmg: 13 * m, owner: b, color: GOLD, boom: true }); yield 0.42;
+        addTele({ type: 'ring', x: b.x, y: b.y, r: 490, r0: 320, delay: 0.42, dmg: 13 * m, owner: b, color: GOLD, boom: true }); yield 0.5;
+      } else if (r < 0.86) {                                          // 擲石：從地上扳起石塊丟過來
+        b.mode = 'still'; b.anim = 'windup'; yield 0.4;
+        for (let i = 0; i < 5; i++) { const P = G.P, tx = clamp(P.x + (i ? rand(-200, 200) : 0), 60, room.W - 60), ty = clamp(P.y + (i ? rand(-200, 200) : 0), 60, room.H - 60); b.anim = 'strike'; lob(b, tx, ty, 0.8, '#b8a890'); addTele({ type: 'circle', x: tx, y: ty, r: 88, delay: 0.8, dmg: 11 * m, color: '#d8c8a8', boom: true, quiet: i > 0 }); Sfx.play('shoot'); yield 0.2; }
+        yield 0.5;
+      } else yield* leap(1);
+      b.anim = null;
+    }
+  },
   /* 精靈女王烏娜：不近身，繞著主角飄。花瓣箭、沿地面竄來的荊棘、妖精環（先待在圈內、再衝出去）、蝶影瞬移後的螺旋彈幕；
      七成與三成血時召來弓手與白鹿；半血後翅膀轉為暮色，招式更密，並多一招橫掃全場的仙靈騎行 */
   *queen(b) {
@@ -351,7 +399,7 @@ function updateEnemies(dt) {
   const P = G.P, room = G.room;
   for (const e of G.enemies) {
     if (e.dead) continue;
-    e.t += dt; e.flash -= dt; e.hpShow -= dt; e.poiseT -= dt; e.slamT -= dt;
+    e.t += dt; e.flash -= dt; e.hpShow -= dt; e.poiseT -= dt; e.slamT -= dt; if (e.hitT > 0) e.hitT -= dt;
     if (e.state === 'spawn') { e.st -= dt; if (e.st <= 0) { e.state = 'active'; burst(e.x, e.y, 10, e.boss ? '#ff5a4a' : '#9fffd8'); } continue; }
     if (e.inv > 0 && e.inv < 5) e.inv -= dt;
     e.alpha = lerp(e.alpha, e.anim === 'vanish' ? 0 : 1, Math.min(1, dt * 9));

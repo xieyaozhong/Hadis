@@ -162,7 +162,7 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
   /* 畫一個敵人（或死亡殘影）；回傳畫的內容供死亡時重播 */
   function drawEnemy(c, e, t, ghost) {
     const cfg = S[e.kind] || S.sluagh, a = scrAng(e.facing), flip = Math.cos(a) < 0, sp = e.state === 'spawn', wu = e.anim === 'windup', stk = e.anim === 'strike';
-    let [x, y] = P2(e.x, e.y); const s = (cfg.s || 1) * (e.elite && !cfg.s ? 1 : 1), k = sp ? clamp(1 - e.st / (e.boss ? 1.5 : 0.75), 0.05, 1) : 1, fl = e.flash > 0 || ghost;
+    const ho = ghost ? [0, 0] : hitOff(e); let [x, y] = P2(e.x + ho[0], e.y + ho[1]); const s = (cfg.s || 1) * (e.elite && !cfg.s ? 1 : 1), k = sp ? clamp(1 - e.st / (e.boss ? 1.5 : 0.75), 0.05, 1) : 1, fl = e.flash > 0 || ghost;
     const al = (ghost ? ghost.a : e.alpha) * (cfg.alpha || 1) * (sp ? Math.min(1, k * 2) : 1); if (wu) x += Math.round(Math.sin(t * 46));
     const lift = cfg.float ? cfg.float + Math.round(Math.sin(t * 2.4 + e.t) * 1.5) : 0, sq = ghost ? ghost.sq : 1;
     if (!sp && !ghost) shadow(c, x, y, Math.max(4, e.r * K * (PB.kinds[e.kind] ? 1.25 : 0.9)));

@@ -21,7 +21,7 @@ const UI = {
       <div class="row"><button class="btn" data-act="weapons">${this.img('attack', '#ffe9b0')}神器庫</button><button class="btn" data-act="mirror">${this.img('cauldron', '#c08bff')}大釜</button></div>
       <div class="row">${Story.seen('intro') ? `<button class="btn" data-act="talk"><i class="av" style="background-image:url(${portraitURL('dagda', 's', 160)})"></i>達格達${Story.hubNext() ? '<em class="dot"></em>' : ''}</button>` : ''}<button class="btn" data-act="codex">${this.img('triskele', '#a8e8c0')}人物誌</button></div>
       <div class="row"><button class="btn ghost" data-act="help">操作說明</button><button class="btn ghost" data-act="sfx">音效：${s.sfx ? '開' : '關'}</button><button class="btn ghost" data-act="music">音樂：${s.music ? '開' : '關'}</button></div>
-      <div class="row"><button class="btn ghost" data-act="pixel">畫風：${s.style === '3d' ? '3D 模型' : '像素'}</button></div>
+      <div class="row"><button class="btn ghost" data-act="pixel">畫風：${s.style === '3d' ? '3D 模型' : '像素'}</button><button class="btn ghost" data-act="haptic">震動：${s.haptic !== false ? '開' : '關'}</button></div>
       ${heat}
       <p class="stats">出征 ${s.stats.runs} 次　·　逃脫 ${wins} 次　·　最深抵達第 ${s.stats.best} 間　·　擊殺 ${s.stats.kills}</p>
       <p class="tip">${pick(TIPS)}</p>`, {
@@ -33,6 +33,7 @@ const UI = {
       talk: () => { Sfx.init(); this.hide(); Story.talkDagda(() => this.menu()); },
       codex: () => this.codex(),
       pixel: () => { SAVE.style = SAVE.style === '3d' ? 'pixel' : '3d'; saveGame(); applyStyle(); this.menu(); },
+      haptic: () => { SAVE.haptic = SAVE.haptic === false; saveGame(); buzz(20); this.menu(); },
       weapons: () => this.weapons(), mirror: () => this.mirror(), help: () => this.help(false),
       sfx: () => { SAVE.sfx = !SAVE.sfx; saveGame(); Sfx.init(); this.menu(); },
       music: () => { SAVE.music = !SAVE.music; saveGame(); Sfx.init(); Music.setOn(SAVE.music); this.menu(); },

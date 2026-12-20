@@ -247,7 +247,7 @@ function drawGround(t) {
   // 互動圈
   if (G.interact) { const it = G.interact; c.strokeStyle = rgba('#ffffff', 0.5 + 0.3 * Math.sin(t * 5)); c.lineWidth = 3; c.setLineDash([14, 10]); c.lineDashOffset = -t * 30; c.beginPath(); c.arc(it.x, it.y, 46, 0, TAU); c.stroke(); c.setLineDash([]); }
   // 首領腳下的氣場
-  for (const e of G.enemies) if (e.boss && e.state !== 'spawn') { const bc = e.kind === 'dullahan' ? '#b8ff7a' : e.kind === 'queen' ? (e.phase ? '#c9a8ff' : '#9ff5d0') : e.kind === 'crom' ? '#ff8a2a' : '#ff5a1a'; c.globalCompositeOperation = 'lighter'; glow(c, e.x, e.y, e.r * 5.5, bc, (0.2 + 0.06 * Math.sin(t * 4)) * e.alpha); c.globalCompositeOperation = 'source-over'; }
+  for (const e of G.enemies) if (e.boss && e.state !== 'spawn') { const bc = e.kind === 'dullahan' ? '#b8ff7a' : e.kind === 'queen' ? (e.phase ? '#c9a8ff' : '#9ff5d0') : e.kind === 'beowulf' ? '#9cc4ff' : e.kind === 'crom' ? '#ff8a2a' : '#ff5a1a'; c.globalCompositeOperation = 'lighter'; glow(c, e.x, e.y, e.r * 5.5, bc, (0.2 + 0.06 * Math.sin(t * 4)) * e.alpha); c.globalCompositeOperation = 'source-over'; }
   // 投影：主光在左上，影子落向右下
   const blob = !(GFX.on && GFX.shadows) && !PX.on;   // 3D 模式有即時陰影，不畫假影子
   const shadow = (x, y, r, a = 1, len = 1.4) => { if (!blob) return; c.fillStyle = `rgba(0,0,0,${0.3 * a})`; ell(c, x + r * 0.5 * len, y + r * 0.04, r * len, r * 0.88); c.fillStyle = `rgba(0,0,0,${0.24 * a})`; circ(c, x, y, r * 0.72); };
@@ -276,7 +276,7 @@ function drawEnemy(e, t) {
   const c = ctx, sc = (e.elite ? 1.28 : 1) * (e.kind === 'dullahan' ? 1.3 : e.boss ? 1.12 : MODEL_SCALE); setLocal(e.x, e.y);
   if (e.elite) { c.strokeStyle = rgba('#ffd76a', 0.75); c.lineWidth = 2.5; c.beginPath(); c.ellipse(0, 0, e.r * 1.6, e.r * 0.8, 0, 0, TAU); c.stroke(); c.lineWidth = 1.2; c.beginPath(); c.ellipse(0, 0, e.r * 1.85, e.r * 0.92, 0, 0, TAU); c.stroke(); }
   const fn = MDL[e.kind];
-  if (fn) { setLocal(e.x, e.y, 0, sc); c.globalAlpha = e.alpha * (e.kind === 'sluagh' ? 0.9 : 1); m3begin(e.facing, e.flash > 0); fn(e, e.t); m3draw(c); c.globalAlpha = 1; setLocal(e.x, e.y); }
+  if (fn) { const ho = hitOff(e); setLocal(e.x + ho[0], e.y + ho[1], 0, sc); c.globalAlpha = e.alpha * (e.kind === 'sluagh' ? 0.9 : 1); m3begin(e.facing, e.flash > 0); fn(e, e.t); m3draw(c); c.globalAlpha = 1; setLocal(e.x, e.y); }
   enemyStatus(e, (MDL_TOP[e.kind] || 80) * sc * 0.9);
 }
 /* 頭頂的狀態圖示與血條（2D、3D 模式共用） */
@@ -373,6 +373,16 @@ function drawEffects(t) {
     c.strokeStyle = rgba('#ffe066', 0.45 * a); c.lineWidth = (b.big ? 18 : 10) * G.Z; c.stroke(); c.strokeStyle = rgba('#ffffff', a); c.lineWidth = (b.big ? 5 : 3) * G.Z; c.stroke();
     glow(c, x1, y1, (b.big ? 110 : 60) * G.Z, '#ffe066', 0.5 * a);
   }
+  // 命中火花：打擊點上一道沿攻擊方向的長光、一道垂直的短光與斜向的小十字；頓幀時會停在最亮的那一格
+  c.globalCompositeOperation = 'lighter';
+  for (const h of G.hits) {
+    const k = h.t / h.dur, a = 1 - k, x = sX(h.x, h.y), y = sY(h.x, h.y, 34), R = (h.big ? 60 : 38) * G.Z * (0.75 + k * 0.6), w = R * (0.1 * a + 0.02);
+    c.save(); c.translate(x, y); c.rotate(scrAng(h.ang) + h.rot);
+    c.fillStyle = rgba(h.color, 0.9 * a); poly(c, [[-R * 1.5, 0], [0, -w], [R * 1.5, 0], [0, w]]);
+    c.fillStyle = rgba('#ffffff', a); poly(c, [[0, -R * 0.8], [w * 0.8, 0], [0, R * 0.8], [-w * 0.8, 0]]);
+    c.rotate(Math.PI / 4); c.fillStyle = rgba(h.color, 0.55 * a); poly(c, [[-R * 0.55, 0], [0, -w * 0.6], [R * 0.55, 0], [0, w * 0.6]]); poly(c, [[0, -R * 0.55], [w * 0.6, 0], [0, R * 0.55], [-w * 0.6, 0]]);
+    c.restore(); glow(c, x, y, R * 0.75, h.color, 0.5 * a);
+  }
   // 粒子
   for (const p of G.parts) {
     const k = p.t / p.life, x = sX(p.x, p.y), y = sY(p.x, p.y, p.z), s = p.size * (1 - k * 0.6) * G.Z;
@@ -382,7 +392,7 @@ function drawEffects(t) {
   // 傷害數字
   c.textAlign = 'center'; c.textBaseline = 'middle';
   for (const tx of G.texts) {
-    const k = tx.t / 0.8, x = sX(tx.x, tx.y), y = sY(tx.x, tx.y, tx.z), sz = (tx.big ? 26 : 19) * clamp(G.Z, 0.75, 1.1) * (k < 0.12 ? 0.6 + k * 4 : 1);
+    const k = tx.t / 0.8, x = sX(tx.x, tx.y), y = sY(tx.x, tx.y, tx.z), sz = (tx.big ? 29 : 19) * clamp(G.Z, 0.75, 1.1) * (k < 0.14 ? 1.5 - k / 0.14 * 0.5 : 1);   // 數字先放大再彈回
     c.font = `900 ${sz}px ${FONT}`; c.globalAlpha = k > 0.6 ? 1 - (k - 0.6) / 0.4 : 1; c.lineWidth = 4; c.strokeStyle = 'rgba(0,0,0,0.85)'; c.strokeText(tx.text, x, y); c.fillStyle = tx.color; c.fillText(tx.text, x, y);
   }
   c.globalAlpha = 1;

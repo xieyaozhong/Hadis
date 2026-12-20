@@ -148,9 +148,14 @@ const BIOME_POOL = [
 ];
 const DRAGON = { id: 'dragon', name: '艾連．特雷亨', title: '爬出克魯阿罕洞窟的三首火龍', hp: 3000, r: 52, speed: 150 };
 const QUEEN = { id: 'queen', name: '烏娜', title: '仙丘的精靈女王', hp: 1500, r: 30, speed: 165 };
-const ALT_BOSS = [QUEEN, DRAGON];                          // 各區與原首領輪替的另一名首領（第三區沒有）
-/* 這一輪該區的首領：還沒見過輪替首領時必定是他，之後與原首領各半；同一輪內不會變 */
-function bossDef() { const run = G.run, alt = ALT_BOSS[run.biome]; if (!alt) return BOSSES[run.biome]; const pick = run.alt || (run.alt = {}); if (pick[run.biome] === undefined) pick[run.biome] = !Story.seen('boss_' + alt.id) || Math.random() < 0.5; return pick[run.biome] ? alt : BOSSES[run.biome]; }
+const BEOWULF = { id: 'beowulf', name: '貝武夫', title: '耶阿特的屠龍王', hp: 3100, r: 34, speed: 185 };
+const ALT_BOSS = [[QUEEN], [BEOWULF, DRAGON]];             // 各區與原首領輪替的其他首領（新加入的排前面；第三區沒有）
+/* 這一輪該區的首領：還沒見過的輪替首領必定先出現（有好幾名時，新加入的先），都見過之後平均輪替；同一輪內不會變 */
+function bossDef() {
+  const run = G.run, bi = run.biome, all = [BOSSES[bi]].concat(ALT_BOSS[bi] || []), chosen = run.alt || (run.alt = {});
+  if (chosen[bi] === undefined) { const fresh = all.slice(1).find(d => !Story.seen('boss_' + d.id)); chosen[bi] = (fresh || all[Math.floor(Math.random() * all.length)]).id; }
+  return all.find(d => d.id === chosen[bi]) || all[0];
+}
 const BOSSES = [
   { id: 'dullahan', name: '杜拉漢', title: '提著自己頭顱的無頭騎士', hp: 1600, r: 34, speed: 165 },
   { id: 'crom', name: '克羅姆．克魯赫', title: '俯伏之原的黃金血偶像', hp: 3200, r: 38, speed: 190 },

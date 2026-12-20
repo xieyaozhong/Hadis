@@ -4,10 +4,10 @@ const PLAYER_SPEED = 335, DASH_DIST = 235, DASH_TIME = 0.17;
 
 const G = {
   state: 'menu', paused: false, t: 0, dt: 0, vw: 1, vh: 1, dpr: 1, Z: 1, RS: 1,
-  cam: { x: 0, y: 0 }, shakeAmt: 0, shakeX: 0, shakeY: 0, hitstopT: 0, slowT: 0, hurtFlash: 0,
+  cam: { x: 0, y: 0 }, shakeAmt: 0, shakeX: 0, shakeY: 0, kick: { x: 0, y: 0 }, hitstopT: 0, slowT: 0, hurtFlash: 0,
   fade: { a: 0, dir: 0, fn: null }, banner: null, notices: [], timers: [], btns: [],
   run: null, room: null, P: null,
-  enemies: [], projs: [], teles: [], zones: [], parts: [], texts: [], slashes: [], bolts: [], lobs: [], rings: [],
+  enemies: [], projs: [], teles: [], zones: [], parts: [], texts: [], slashes: [], hits: [], bolts: [], lobs: [], rings: [],
   interact: null
 };
 const sX = (x, y) => (isoX(x, y) - G.cam.x) * G.Z + G.vw / 2 + G.shakeX;
@@ -18,6 +18,16 @@ const mouseAim = () => !Input.touch && Input.mouseUsed;
 /* ===== 小工具／特效 ===== */
 function shake(n) { G.shakeAmt = Math.max(G.shakeAmt, n); }
 function hitstop(t) { G.hitstopT = Math.max(G.hitstopT, t); }
+/* ===== 打擊感：鏡頭頓挫、手機震動、命中火花、受擊位移 ===== */
+function kick(ang, n) { const a = scrAng(ang), k = G.kick; k.x += Math.cos(a) * n; k.y += Math.sin(a) * n; const m = Math.hypot(k.x, k.y); if (m > 16) { k.x *= 16 / m; k.y *= 16 / m; } }   // 鏡頭往打擊方向頓一下再彈回
+function buzz(p) { if (SAVE.haptic === false || !Input.touch || !navigator.vibrate) return; try { navigator.vibrate(p); } catch (e) { } }                                                // 手機震動（瀏覽器支援時）
+function sparks(x, y, ang, n, color, sp = 500) { if (G.parts.length > 420) n = Math.ceil(n / 2); for (let i = 0; i < n; i++) { const a = ang + rand(-0.6, 0.6), s = rand(sp * 0.35, sp); G.parts.push({ x, y, z: 30, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: rand(-20, 170), g: 380, life: rand(0.12, 0.3), t: 0, size: rand(1.5, 3.5), color, glow: true }); } }
+function impact(e, ang, big, color) {                       // 打擊點：敵人朝向攻擊者那一側
+  const x = e.x - Math.cos(ang) * e.r * 0.5, y = e.y - Math.sin(ang) * e.r * 0.5; e.hitT = 0.14; e.hitAng = ang;
+  G.hits.push({ x, y, ang, t: 0, dur: big ? 0.22 : 0.15, big, color, rot: rand(-0.45, 0.45) }); if (G.hits.length > 24) G.hits.shift(); sparks(x, y, ang, big ? 10 : 5, color, big ? 660 : 480);
+}
+function jumpK(e) { return e.jump ? Math.sin(Math.PI * clamp((e.t - e.jump.t0) / e.jump.dur, 0, 1)) : 0; }   // 躍起時離地的高度比例（0～1）
+function hitOff(e) { const k = e.hitT > 0 ? Math.min(1, e.hitT / 0.14) : 0; return k ? [Math.cos(e.hitAng) * 11 * k, Math.sin(e.hitAng) * 11 * k] : [0, 0]; }   // 受擊時模型往被打的方向縮一下（只影響畫面）
 function after(t, fn) { G.timers.push({ t, fn }); }
 function notice(text, color = '#ffe9b0') { G.notices.push({ text, color, t: 0 }); if (G.notices.length > 4) G.notices.shift(); }
 function banner(title, sub = '', color = '#ffd76a', dur = 2.8) { G.banner = { title, sub, color, t: 0, dur }; }
@@ -124,7 +134,7 @@ function swing(ang, range, arc, dmg, slot, o = {}) {
   const sg = slot && slotGod(slot);
   G.slashes.push({ x: P.x, y: P.y, ang, range, arc, t: 0, dur: o.final ? 0.3 : 0.2, color: sg ? GODS[sg].color : WEAPONS[P.weapon].color, dir: P.swingDir });
   Sfx.play(o.final ? 'heavy' : 'slash');
-  if (hits) { hitstop(o.final ? 0.07 : 0.03); shake(o.final ? 7 : 3); }
+  if (hits) { hitstop(o.stop !== undefined ? o.stop : o.final ? 0.1 : 0.05); shake(o.final ? 8 : 3.5); kick(ang, o.final ? 10 : 4.5); buzz(o.final ? 22 : 10); }
   return hits;
 }
 function thrust(ang, range, width, dmg, slot, o = {}) {
@@ -133,7 +143,7 @@ function thrust(ang, range, width, dmg, slot, o = {}) {
   if (slotGod(slot) === 'brigid') deflect(p => inLine(P.x, P.y, ang, range, width + 30, { x: p.x, y: p.y, r: p.r }));
   const sg = slotGod(slot);
   G.slashes.push({ x: P.x, y: P.y, ang, range, line: true, width, t: 0, dur: 0.18, color: sg ? GODS[sg].color : WEAPONS[P.weapon].color });
-  Sfx.play('slash'); if (hits) { hitstop(0.03); shake(3); }
+  Sfx.play('slash'); if (hits) { hitstop(o.stop !== undefined ? o.stop : o.final ? 0.1 : 0.05); shake(o.final ? 8 : 3.5); kick(ang, o.final ? 10 : 5); buzz(o.final ? 22 : 10); }
   return hits;
 }
 function fireP(a, speed, dmg, slot, o = {}) {
@@ -149,7 +159,7 @@ function doAttack() {
   if (m.heavy) dmg *= 1.35;
   const hunt = P.huntT > 0 ? bv('lu_dash') / 100 : 0; if (hunt) P.huntT = 0;
   P.swingDir = -P.swingDir;
-  const o = { ang: P.aim, kb: st.kb || 90, bonus: hunt, final: st.final };
+  const o = { ang: P.aim, kb: st.kb || 140, bonus: hunt, final: st.final, stop: st.final ? Math.min(0.1, st.cd * 0.25) : Math.min(0.05, st.cd * 0.16) };   // 頓幀長度跟著出手速度走：快拳短、重擊長
   let hits = 0;
   if (P.weapon === 'bow') {
     const n = m.triple ? 3 : 1, sg = slotGod('attack');
@@ -287,9 +297,9 @@ function hurtPlayer(dmg, src, quiet) {
   const P = G.P; if (P.inv > 0 || P.dead || G.state !== 'play') return false;
   if (!quiet && Math.random() < bv('ep_dodge') / 100) { floatText(P.x, P.y, '閃避', '#ffb347'); P.inv = 0.3; return false; }
   dmg = Math.max(1, Math.round(dmg * (1 - bv('br_guard') / 100)));
-  P.hp -= dmg; P.inv = 0.5; G.hurtFlash = 1; shake(11); hitstop(0.06); Sfx.play('hurt');
+  P.hp -= dmg; P.inv = 0.5; G.hurtFlash = 1; shake(11); hitstop(0.09); Sfx.play('hurt'); buzz(45);
   floatText(P.x, P.y, '-' + dmg, '#ff5a5a', true); burst(P.x, P.y, 10, '#ff4a4a');
-  if (src) { const a = angTo(src, P); P.px += Math.cos(a) * 240; P.py += Math.sin(a) * 240; }
+  if (src) { const a = angTo(src, P); P.px += Math.cos(a) * 240; P.py += Math.sin(a) * 240; kick(a, 12); sparks(P.x, P.y, a, 8, '#ff7a6a', 520); }
   const st = bv('ta_static');
   if (st) { let n = 0; for (const e of G.enemies) if (n < 4 && !e.dead && e.state !== 'spawn' && dist(e, P) < 280) { lightning(e, st); n++; } }
   if (P.hp <= 0) {
@@ -323,7 +333,7 @@ function hitEnemy(e, base, slot, o = {}) {
   if (back && slot && !e.boss && Math.abs(angDiff(e.facing, angTo(e, P))) > 2.2) mult += 0.12 * back;
   let dmg = (base + flat) * mult, isCrit = false;
   if (crit > 0 && Math.random() < crit) { dmg *= 2.5 + bv('lu_crit') / 100; isCrit = true; }
-  damageEnemy(e, dmg, { crit: isCrit, ang: o.ang !== undefined ? o.ang : angTo(P, e), kb, color: o.color || (god ? GODS[god].color : null), stagger: true, slam: kb > 300 });
+  damageEnemy(e, dmg, { crit: isCrit, ang: o.ang !== undefined ? o.ang : angTo(P, e), kb, color: o.color || (god ? GODS[god].color : null), stagger: true, slam: kb > 300, final: o.final, hit: !o.soft });
   if (e.dead) return true;
   if (god === 'taranis') lightning(e, sv); else if (god === 'morrigan') applyDoom(e, sv);
   if (chill) addChill(e, chill);
@@ -336,9 +346,10 @@ function damageEnemy(e, dmg, o = {}) {
     e.armor -= dmg;
     if (e.armor <= 0) { e.hp += e.armor; e.armor = 0; floatText(e.x, e.y, '破甲', '#ffd76a', true); burst(e.x, e.y, 16, '#ffd76a'); stagger(e, 0.9, true); Sfx.play('explode'); }
   } else e.hp -= dmg;
-  e.flash = 0.12; e.hpShow = 3;
+  e.flash = 0.13; e.hpShow = 3;
+  if (o.hit) { impact(e, o.ang, o.crit || o.final, o.crit ? '#ffe066' : (o.color || '#fff4d6')); if (o.crit) { hitstop(0.09); shake(7); kick(o.ang, 8); } }
   floatText(e.x, e.y, o.crit ? dmg + '!' : dmg, o.crit ? '#ffe066' : (o.color || '#ffffff'), o.crit);
-  Sfx.play(o.crit ? 'crit' : 'hit'); burst(e.x, e.y, o.crit ? 7 : 3, o.color || '#ffd9a0', { s1: 180 });
+  Sfx.play(o.crit ? 'crit' : o.final ? 'hitHeavy' : 'hit'); burst(e.x, e.y, o.crit ? 7 : 3, o.color || '#ffd9a0', { s1: 180 });
   const heavy = e.boss || e.def.heavy || e.elite || e.armor > 0;
   if (o.kb && !e.boss && !(e.armor > 0)) { const k = o.kb * (heavy ? 0.35 : 1); e.kx += Math.cos(o.ang) * k; e.ky += Math.sin(o.ang) * k; if (o.slam) e.slamT = 0.6; }
   if (o.stagger && !heavy) stagger(e, 0.22);
@@ -351,10 +362,11 @@ function killEnemy(e) {
   burst(e.x, e.y, e.boss ? 70 : 16, col, { s1: e.boss ? 480 : 240, l1: e.boss ? 1.4 : 0.7, g: e.boss ? 200 : 300 });
   burst(e.x, e.y, 6, '#1a1a22', { glow: false, z1: 8 }); ringFx(e.x, e.y, e.r * 3, col, 0.3);
   Sfx.play('kill');
+  if (!e.boss && !e.fled) { hitstop(e.elite ? 0.11 : 0.07); shake(e.elite ? 9 : 6); buzz(e.elite ? 26 : 16); if (e.hitT > 0) sparks(e.x, e.y, e.hitAng, 12, col, 720); }   // 擊殺的那一下再頓一次
   const gold = e.fled ? 0 : Math.round((e.def.gold || 2) * (e.elite ? 3 : 1) * (1 + bv('ma_wealth') / 100)); run.gold += gold;
   if (e.elite || e.boss) { const d = e.boss ? 0 : 3; if (d) { run.dark += d; notice('+' + d + ' 歐甘石', '#c08bff'); } }
   if (e.boss) {
-    Story.bossKill(e.kind); G.slowT = 1.6; shake(22); Sfx.play('explode'); hitstop(0.2);
+    Story.bossKill(e.kind); G.slowT = 1.6; shake(22); Sfx.play('explode'); hitstop(0.2); buzz([40, 60, 140]);
     for (const o of G.enemies) if (o !== e && !o.dead) { o.dead = true; burst(o.x, o.y, 10, '#9fffd8'); }
     G.projs = G.projs.filter(p => p.from !== 'e'); G.teles = G.teles.filter(t => t.from === 'p'); G.zones = G.zones.filter(z => z.from === 'p');
   }
@@ -426,7 +438,7 @@ function updateProjs(dt) {
     if (wall) { p.life = Math.min(p.life, 0); p.wall = true; }
     if (p.from === 'p') {
       if (p.kind === 'rift') {
-        p.acc += dt; if (p.acc >= p.tick) { p.acc = 0; for (const e of G.enemies) if (!e.dead && hitCircles(e).some(c => dist(c, p) < p.r + c.r)) hitEnemy(e, p.dmg, null, { color: p.color, ang: rand(TAU) }); }
+        p.acc += dt; if (p.acc >= p.tick) { p.acc = 0; for (const e of G.enemies) if (!e.dead && hitCircles(e).some(c => dist(c, p) < p.r + c.r)) hitEnemy(e, p.dmg, null, { color: p.color, ang: rand(TAU), soft: true }); }
         continue;
       }
       if (p.deflect) deflect(q => dist(q, p) < 46);
@@ -435,7 +447,7 @@ function updateProjs(dt) {
         if (!hitCircles(e).some(c => dist(c, p) < p.r + c.r)) continue;
         p.hit.add(e);
         if (p.nova) { p.life = 0; break; }
-        if (p.slot || p.kind !== 'orb') hitEnemy(e, p.dmg, p.slot, { ang: Math.atan2(p.vy, p.vx), crit: p.crit, kb: 70, bonus: p.bonus, color: p.color });
+        if (p.slot || p.kind !== 'orb') { if (hitEnemy(e, p.dmg, p.slot, { ang: Math.atan2(p.vy, p.vx), crit: p.crit, kb: 90, bonus: p.bonus, color: p.color })) { hitstop(0.03); kick(Math.atan2(p.vy, p.vx), 3); buzz(8); } }
         else damageEnemy(e, p.dmg, { color: p.color, ang: Math.atan2(p.vy, p.vx), kb: 80 });
         if (p.pierce-- <= 0) { p.life = 0; break; }
       }
@@ -483,7 +495,7 @@ function startRun() {
   G.fade.a = 1; G.fade.dir = -1;
   enterRoom({ type: 'combat', reward: { type: 'boon', god: pick(MAIN_GODS) } });
 }
-function resetLists() { G.enemies = []; G.projs = []; G.teles = []; G.zones = []; G.parts = []; G.texts = []; G.slashes = []; G.bolts = []; G.lobs = []; G.rings = []; G.timers = []; G.interact = null; }
+function resetLists() { G.enemies = []; G.projs = []; G.teles = []; G.zones = []; G.parts = []; G.texts = []; G.slashes = []; G.hits = []; G.bolts = []; G.lobs = []; G.rings = []; G.timers = []; G.interact = null; }
 function enterRoom(d) {
   const run = G.run, P = G.P;
   if (d.nextBiome) { run.biome++; run.roomNo = 0; }
@@ -564,7 +576,7 @@ function spawnWave(list) {
   Sfx.play('spawn');
 }
 function clearRoom() {
-  const room = G.room, P = G.P, run = G.run; room.cleared = true; Sfx.play('clear');
+  const room = G.room, P = G.P, run = G.run; room.cleared = true; Sfx.play('clear'); if (run.kills) G.slowT = Math.max(G.slowT, 0.4);   // 清場的最後一擊：短暫慢動作
   G.projs = G.projs.filter(p => p.from !== 'e');
   const rg = 2 * (SAVE.mirror.regen || 0); if (rg && P.hp < P.maxHp) healPlayer(rg);
   const hg = bv('ep_gold'); if (hg) { run.gold += Math.round(hg); notice('+' + Math.round(hg) + ' 環幣', '#ffd76a'); }
@@ -690,7 +702,8 @@ function update(rawDt) {
   for (const n of G.notices) n.t += rawDt; G.notices = G.notices.filter(n => n.t < 2.6);
   G.hurtFlash = Math.max(0, G.hurtFlash - rawDt * 2.5);
   G.shakeAmt = Math.max(0, G.shakeAmt - rawDt * 40);
-  G.shakeX = rand(-1, 1) * G.shakeAmt; G.shakeY = rand(-1, 1) * G.shakeAmt;
+  const kd = Math.exp(-rawDt * 15); G.kick.x *= kd; G.kick.y *= kd;
+  G.shakeX = rand(-1, 1) * G.shakeAmt + G.kick.x; G.shakeY = rand(-1, 1) * G.shakeAmt + G.kick.y;
   if (G.state !== 'play' || G.paused) { G.dt = 0; return; }
   if (Input.take('pause') && !G.P.dead && G.fade.dir !== 1) { UI.pause(); return; }
   if (G.hitstopT > 0) { G.hitstopT -= rawDt; G.dt = 0; return; }
@@ -708,6 +721,7 @@ function update(rawDt) {
   G.parts = G.parts.filter(p => p.t < p.life);
   for (const t of G.texts) { t.t += dt; t.z += 70 * dt; t.x += t.vx * dt; } G.texts = G.texts.filter(t => t.t < 0.8);
   for (const s of G.slashes) s.t += dt; G.slashes = G.slashes.filter(s => s.t < s.dur);
+  for (const h of G.hits) h.t += dt; G.hits = G.hits.filter(h => h.t < h.dur);
   for (const b of G.bolts) b.t += dt; G.bolts = G.bolts.filter(b => b.t < 0.22);
   for (const l of G.lobs) l.t += dt; G.lobs = G.lobs.filter(l => l.t < l.dur);
   for (const r of G.rings) r.t += dt; G.rings = G.rings.filter(r => r.t < r.dur);

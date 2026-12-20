@@ -24,7 +24,7 @@ function scrAng(a) { if (TOPDOWN) return a; const c = Math.cos(a), s = Math.sin(
 const SAVE_KEY = 'hadis_save_v1';
 const defaultSave = () => ({
   dark: 0, keys: 0, mirror: {}, weapons: { sword: true }, weapon: 'sword', heat: 0,
-  stats: { runs: 0, wins: 0, best: 0, kills: 0 }, sfx: true, music: true, style: 'pixel', story: {}, seenHelp: false
+  stats: { runs: 0, wins: 0, best: 0, kills: 0 }, sfx: true, music: true, haptic: true, style: 'pixel', story: {}, seenHelp: false
 });
 function loadSave() {
   try {
@@ -94,9 +94,10 @@ const Sfx = {
       case 'slash': this.noise(0.13, 0.22, 2600, 0.7, 'bandpass', 0, -1800); break;
       case 'heavy': this.noise(0.2, 0.3, 1600, 0.6, 'bandpass', 0, -1200); this.tone(120, 0.18, 'triangle', 0.2, -60); break;
       case 'shoot': this.noise(0.09, 0.16, 3400, 1.2, 'bandpass', 0, -2000); this.tone(660, 0.08, 'triangle', 0.08, -300); break;
-      case 'hit': this.noise(0.07, 0.25, 900, 0.9); this.tone(190, 0.07, 'square', 0.1, -90); break;
+      case 'hit': { const v = 0.88 + Math.random() * 0.24; this.noise(0.045, 0.3, 2800 * v, 0.7, 'highpass'); this.noise(0.09, 0.26, 820 * v, 0.9); this.tone(150 * v, 0.1, 'triangle', 0.24, -80); this.tone(190 * v, 0.06, 'square', 0.08, -90); break; }   // 脆的一下＋悶的一下，每次音高略有不同
+      case 'hitHeavy': this.noise(0.06, 0.34, 3000, 0.7, 'highpass'); this.noise(0.17, 0.32, 520, 0.7, 'lowpass', 0, -300); this.tone(84, 0.2, 'sine', 0.34, -40); this.tone(170, 0.09, 'square', 0.1, -90); break;
       case 'crit': this.noise(0.1, 0.3, 1800, 1); this.tone(880, 0.12, 'square', 0.1, 500); break;
-      case 'kill': this.noise(0.22, 0.25, 500, 0.6, 'lowpass', 0, -350); this.tone(140, 0.22, 'sawtooth', 0.1, -90); break;
+      case 'kill': this.noise(0.05, 0.28, 3200, 0.8, 'highpass'); this.noise(0.22, 0.25, 500, 0.6, 'lowpass', 0, -350); this.tone(140, 0.22, 'sawtooth', 0.1, -90); this.tone(96, 0.16, 'sine', 0.26, -50); break;
       case 'dash': this.noise(0.16, 0.2, 700, 0.5, 'bandpass', 0, 2600); break;
       case 'hurt': this.tone(160, 0.25, 'sawtooth', 0.25, -90); this.noise(0.18, 0.3, 400, 0.6, 'lowpass'); break;
       case 'thunder': this.noise(0.28, 0.32, 5000, 0.4, 'highpass', 0, -4400); this.tone(90, 0.3, 'sawtooth', 0.14, -50); break;

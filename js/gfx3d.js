@@ -207,6 +207,9 @@ const GFX = { on: false, state: 'none', progress: 0, err: null, shadows: true };
     darkman: { tpl: 'rogue_hooded', s: 1.1, top: 104, tint: 0x4a4266, emis: 0x06040c, show: ['Knife', 'Knife_Offhand', 'Rogue_Cape'], anim: { idle: 'Idle', move: 'Running_A', atk: 'Dualwield_Melee_Attack_Slice', death: 'Death_A' }, build(a) {
       const m = basic(0xffffff); a.own.push(m); for (const sd of [1, -1]) a.mesh('head', GEO.sph, m, [sd * 0.17, 0.5, 0.36, 0, 0, 0, 0.055]);
     } },
+    beowulf: { tpl: 'barbarian', s: 1.75, top: 172, emis: 0x0a0c14, show: ['Barbarian_Hat', 'Barbarian_Cape', 'Barbarian_Round_Shield'], R: 'Skeleton_Blade', Rt: [0, 0, 0, 0, 0, 0, 1.35], anim: { idle: 'Idle_Combat', move: 'Running_A', atk: '1H_Melee_Attack_Chop', charge: 'Running_B', roar: 'Taunt', death: 'Death_B', boss: true },
+      build(a) { const h = a.bones.handslotr; a.blade = h && h.children[h.children.length - 1]; a.shield = a.parts['Barbarian_Round_Shield']; },
+      tick(a, e) { const armed = !e.phase; if (a.blade) a.blade.visible = armed; if (a.shield) a.shield.visible = armed; } },   // 劍斷之後空手，盾也丟了
     dullahan: { tpl: 'knight', s: 1.8, top: 150, tint: 0xa894d8, emis: 0x120a24, hide: ['Knight_Head'], show: ['2H_Sword', 'Knight_Cape'], anim: { idle: '2H_Melee_Idle', move: 'Running_B', atk: '2H_Melee_Attack_Chop', charge: 'Running_B', death: 'Death_B', boss: true }, build(a) {
       // 左手提著自己的頭盔，盔裡是幽綠的鬼火
       const h = a.parts['Knight_Helmet'], fire = basic(0xb8ff7a); a.own.push(fire);
@@ -377,8 +380,8 @@ const GFX = { on: false, state: 'none', progress: 0, err: null, shadows: true };
     for (const a of actors.values()) a.seen = false;
     for (const e of G.enemies) {
       const a = actorFor(e), sp = e.state === 'spawn'; a.seen = true;
-      if (a instanceof Actor) { enemyAnim(a, e, dt); if (e.mounted) a.play('L', 'Sit_Chair_Idle', { fade: 0.2 }); a.tick(dt); } else a.update(e, dt);
-      const fl = a.K.float ? a.K.float + Math.sin(t * 2.4 + e.t) * 4 : 0; a.place(e.x, e.y, fl, e.facing, sp || e.anim === 'windup');
+      if (a instanceof Actor) { enemyAnim(a, e, dt); if (e.mounted) a.play('L', 'Sit_Chair_Idle', { fade: 0.2 }); a.tick(dt); if (a.K.tick) a.K.tick(a, e, dt); } else a.update(e, dt);
+      const fl = (a.K.float ? a.K.float + Math.sin(t * 2.4 + e.t) * 4 : 0) + jumpK(e) * 130; const ho = hitOff(e); a.place(e.x + ho[0], e.y + ho[1], fl, e.facing, sp || e.anim === 'windup');
       if (e.steedT !== undefined) {                                   // 杜拉漢的戰馬：先從地裡升起，再載著主人
         if (!a.steed) { a.steed = new Beast('steed'); a.steed.rise = 0; }
         const h = a.steed, run = e.mounted && (e.moving || e.mode === 'dir'); h.rise = Math.min(1, h.rise + dt / 1.1);

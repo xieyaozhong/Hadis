@@ -250,6 +250,35 @@ const PORTRAITS = {
       }
     }, ex);
   },
+  beowulf(c, ex) {
+    ptHalo(c, '#9cc4ff', { a: 3.1 });
+    const IRON = '#8894a8', GOLDC = '#f4cf5a', BRZ = '#c9973a', WHT = '#e4e8ec';
+    ptHuman(c, { skin: '#d8a47c', cy: 204, w: 64, h: 80, jaw: 0.9, chin: 0.46, cloth: '#7f8ea3', sw: 138, sy: 318, nw: 32,
+      eye: { y: 206, dx: 28, ew: 14, eh: 6.5, iris: '#5a8ac8', lid: 0.22 }, brow: { col: '#dfe3e8', w: 27, th: 8, y: -15 }, mouth: 'frown', smile: 'grin', browAng: 0.35, noseW: 9, noseY: 238, mouthY: 258, mouthW: 17,
+      back(c) { ptS(c, [[110, 170], [128, 110], [200, 92], [272, 110], [290, 170], [304, 280], [280, 336], [120, 336], [96, 280]], '#b8c0ca', 3.4); },   // 披在肩後的白髮
+      clothIn(c) { c.strokeStyle = 'rgba(36,46,66,0.6)'; c.lineWidth = 2; for (let y = 336, k = 0; y < 570; y += 11, k++) for (let x = 30 + (k & 1) * 9; x < 380; x += 18) { c.beginPath(); c.arc(x, y, 7, 0.12 * Math.PI, 0.88 * Math.PI); c.stroke(); } },   // 鎖子甲
+      cloak(c) {                                              // 熊皮披風：毛邊、金頸環與胸針
+        const fur = [[24, 392], [92, 328], [150, 318], [200, 354], [250, 318], [308, 328], [376, 392], [386, 476], [322, 432], [200, 410], [78, 432], [14, 476]]; ptS(c, fur, '#4a3524', 3.4);
+        ptClip(c, fur, () => { c.strokeStyle = '#6e5236'; c.lineWidth = 3; for (let i = 0; i < 26; i++) { const x = 20 + i * 14.5, y = 350 + Math.abs(200 - x) * 0.22 + (i % 3) * 12; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (x < 200 ? -5 : 5), y + 22); c.stroke(); } c.fillStyle = 'rgba(12,6,16,0.22)'; c.fillRect(250, 300, 150, 200); });
+        ptTorc(c, 306, 32, GOLDC); ptBrooch(c, 286, 372, 13, GOLDC);
+      },
+      skinIn(c) { c.strokeStyle = 'rgba(140,60,44,0.75)'; c.lineWidth = 3; c.beginPath(); c.moveTo(150, 186); c.lineTo(160, 222); c.lineTo(156, 250); c.stroke(); c.strokeStyle = 'rgba(90,50,30,0.4)'; c.lineWidth = 1.8; for (const q of [[168, 228, 182, 232], [232, 228, 218, 232], [226, 222, 240, 218]]) { c.beginPath(); c.moveTo(q[0], q[1]); c.lineTo(q[2], q[3]); c.stroke(); } },   // 臉上的舊疤與皺紋
+      front(c) {
+        const beard = [[136, 232], [142, 274], [132, 334], [154, 410], [180, 370], [200, 436], [220, 370], [246, 410], [268, 334], [258, 274], [264, 232], [244, 256], [222, 244], [200, 252], [178, 244], [156, 256]];
+        ptS(c, beard, WHT, 3.4); ptClip(c, beard, () => { c.fillStyle = 'rgba(12,6,16,0.2)'; c.fillRect(214, 226, 80, 230); c.strokeStyle = 'rgba(90,100,116,0.7)'; c.lineWidth = 2.2; for (const x of [152, 170, 188, 212, 230, 248]) { c.beginPath(); c.moveTo(x, 270); c.quadraticCurveTo(x + (x < 200 ? -6 : 6), 326, x + (x < 200 ? 4 : -4), 398); c.stroke(); } });
+        ptS(c, [[152, 248], [174, 236], [198, 244], [200, 254], [202, 244], [226, 236], [248, 248], [226, 262], [200, 258], [174, 262]], '#f4f6f8', 3);
+        ptMouth(c, 270, 14, ex === 'a' ? 'frown' : ex === 'o' ? 'open' : ex === 's' ? 'smile' : 'neutral');
+        for (const x of [160, 240]) { c.fillStyle = GOLDC; c.strokeStyle = PT.INK; c.lineWidth = 2.4; c.beginPath(); c.roundRect(x - 9, 392, 18, 11, 3); c.fill(); c.stroke(); }
+        ptS(c, [[126, 184], [130, 132], [158, 98], [200, 88], [242, 98], [270, 132], [274, 184], [250, 176], [200, 170], [150, 176]], IRON, 3.4);                                   // 鐵盔
+        ptClip(c, [[126, 184], [130, 132], [158, 98], [200, 88], [242, 98], [270, 132], [274, 184], [250, 176], [200, 170], [150, 176]], () => { c.fillStyle = 'rgba(12,6,16,0.22)'; c.fillRect(236, 80, 60, 120); c.fillStyle = 'rgba(255,255,255,0.22)'; c.beginPath(); c.ellipse(164, 124, 18, 26, -0.4, 0, TAU); c.fill(); });
+        for (const sd of [-1, 1]) ptG(c, [[200 + sd * 74, 180], [200 + sd * 56, 178], [200 + sd * 52, 236], [200 + sd * 68, 250]], IRON, 3);                                        // 護頰
+        ptG(c, [[193, 168], [207, 168], [205, 226], [195, 226]], IRON, 3); ptG(c, [[194, 170], [206, 170], [204, 92], [196, 92]], GOLDC, 2.6);                                      // 護鼻與盔脊
+        c.strokeStyle = PT.INK; c.lineWidth = 9; c.beginPath(); c.moveTo(128, 182); c.quadraticCurveTo(200, 160, 272, 182); c.stroke(); c.strokeStyle = GOLDC; c.lineWidth = 5; c.stroke();   // 金眉脊
+        ptS(c, [[162, 84], [174, 64], [200, 56], [228, 62], [242, 76], [230, 90], [200, 92], [174, 92]], BRZ, 3); ptG(c, [[238, 68], [262, 78], [240, 88]], BRZ, 3); ptG(c, [[250, 80], [258, 70], [254, 82]], '#ffffff', 1.6); ptC(c, 234, 72, 2.6, PT.INK);   // 盔頂的野豬
+        for (let i = 0; i < 6; i++) ptG(c, [[170 + i * 10, 66 - Math.sin(i / 5 * Math.PI) * 8], [176 + i * 10, 46 - Math.sin(i / 5 * Math.PI) * 10], [182 + i * 10, 66 - Math.sin((i + 0.6) / 5 * Math.PI) * 8]], GOLDC, 2.2);
+      }
+    }, ex);
+  },
   dullahan(c, ex) {
     ptHalo(c, '#b8ff7a', { a: 1, y: 215 });
     const body = ptM([[200, 232], [150, 214], [84, 250], [50, 340], [40, 580], [200, 580]]); ptS(c, body, '#2e2338', 3.4); ptClip(c, body, () => { c.fillStyle = 'rgba(8,4,12,0.35)'; c.fillRect(236, 200, 200, 380); c.fillStyle = '#6a2a3a'; ptPoly(c, [[200, 250], [150, 560], [250, 560]]); c.fill(); c.strokeStyle = '#c9a24a'; c.lineWidth = 3; for (const y of [300, 350, 400, 450]) { c.beginPath(); c.moveTo(184, y); c.lineTo(216, y); c.stroke(); } });
