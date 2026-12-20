@@ -14,14 +14,19 @@ const CAST = {
   cailleach: { name: '凱莉亞赫', title: '寒冬老嫗', color: '#b8ecff', bio: '藍面獨眼的冬之老嫗。山是她堆的，湖是她忘了蓋井蓋淹出來的。', line: '我把山堆起來的時候，你們的祖先還沒學會生火！' },
   epona: { name: '艾波娜', title: '馬之女神', color: '#9be86b', bio: '馬匹與旅人的守護女神。受不了任何用走的人。', line: '嘿！你跑得太慢了！' },
   puca: { name: '普卡', title: '變形的妖精商人', color: '#ffd76a', bio: '有時候是馬，有時候是山羊，今天是做生意的。不二價。', line: '環幣拿來，東西拿去，不二價！' },
+  bard: { name: '菲莉', title: '四處流浪的吟遊詩人', color: '#7fd8e8', bio: '揹著魯特琴在彼世各處唱歌的年輕詩人。她說亡者最愛聽的不是輓歌，是酒館裡的舞曲。', line: '旅人，要聽一首歌嗎？不收錢——今天心情好。' },
+  smith: { name: '格倫', title: '戈布紐的學徒鐵匠', color: '#ffb347', bio: '匠神戈布紐的學徒，師父失蹤後扛著那把大鎚自己出來找活幹。脾氣跟爐火一樣，一點就著。', line: '這把鎚子是我師父的。給點環幣，我替你的武器加點東西。' },
+  pilgrim: { name: '基蘭', title: '提著燈的老朝聖者', color: '#ffe8a0', bio: '在彼世走了四十年、仍在找聖地的老人。燈裡的火從來沒熄過，沒人知道燒的是什麼。', line: '孩子，你走了很遠的路。來，讓這盞燈替你照一照。' },
+  seer: { name: '莫伊拉', title: '養渡鴉的占卜女巫', color: '#c9a8ff', bio: '帶著兩隻渡鴉的女巫，靠替人看未來過活。她說的事大多會成真——只是不一定照你想的方式。', line: '我的渡鴉說你會來。要不要知道接下來的事？要錢的。' },
   queen: { name: '烏娜', title: '仙丘的精靈女王', color: '#ffc8ec', bio: '仙丘之民的女王。金髮垂到地面，銀紗上的鑽石其實都是露水。凡人吃了她宴席上的東西，就再也回不了家。', line: '留下來跳支舞吧。只要一個晚上——你們的一百年。' },
   beowulf: { name: '貝武夫', title: '耶阿特的屠龍王', color: '#9cc4ff', bio: '海另一邊來的英雄王。年輕時空手扯下怪物葛倫戴爾的手臂，年老時與火龍同歸於盡。霧把載著他的船帶到了彼世。', line: '我在等一頭龍。牠欠我一條命。' },
   dullahan: { name: '杜拉漢', title: '無頭的報死騎士', color: '#b8ff7a', bio: '把自己的頭提在手上的黑騎士。他喊出誰的名字，誰就得死。', line: '還差一個音節。讓我把它說完，你就可以休息了。' },
   crom: { name: '克羅姆．克魯赫', title: '俯伏之原的血偶像', color: '#ff8a2a', bio: '曾經接受頭生子獻祭的黃金偶像。在人間被推倒了，在彼世還倒著活。', line: '頭生子……把頭生子……獻上來……' },
+  dragon: { name: '艾連．特雷亨', title: '克魯阿罕的三首火龍', color: '#ff6a2a', bio: '從克魯阿罕洞窟爬出來的火龍，三顆頭各有脾氣，卻共用一個永遠吃不飽的胃。傳說牠一口氣燒光過整個愛爾蘭的麥田。', line: '（三顆頭同時噴出一口煙。牠們好像在笑。）' },
   cethlenn: { name: '凱思琳', title: '曲齒的預言王后', color: '#8fe6d6', bio: '巴羅爾的妻子，佛摩爾人的王后與預言者。她早就看見這座塔倒下的那一天，卻還是守在塔頂；她的標槍曾經射穿過達格達。', line: '我看過你死在這裡。很多次。' },
   balor: { name: '巴羅爾', title: '佛摩爾的邪眼之王', color: '#ff5a1a', bio: '獨眼一睜，大地成灰。眼瞼重得要四個人才抬得動。', line: '看著我的眼睛。' }
 };
-const CODEX_ORDER = ['cael', 'dagda', 'taranis', 'manannan', 'morrigan', 'lugh', 'brigid', 'cailleach', 'epona', 'puca', 'queen', 'dullahan', 'crom', 'beowulf', 'cethlenn', 'balor'];
+const CODEX_ORDER = ['cael', 'dagda', 'taranis', 'manannan', 'morrigan', 'lugh', 'brigid', 'cailleach', 'epona', 'puca', 'bard', 'smith', 'pilgrim', 'seer', 'queen', 'dullahan', 'crom', 'dragon', 'beowulf', 'cethlenn', 'balor'];
 
 /* 劇本：每句為 [角色, 表情, 台詞] */
 const SCRIPT = {
@@ -127,6 +132,7 @@ const SCRIPT = {
   /* 大釜旁與達格達的對話：依進度逐段解鎖，每段只播一次 */
   hub: [
     { id: 'h1', if: s => s.deaths >= 1, lines: [['dagda', 's', '回來啦。別擺那張臉，我年輕時也死過幾次。'], ['cael', 'n', '……你們神也會死？'], ['dagda', 'n', '會痛、會餓、會被自己的兒子氣死。喝粥，然後再上去。']] },
+    { id: 'hr', if: () => (SAVE.runes || 0) > 0 || Object.keys(SAVE.gifts || {}).length > 0, lines: [['dagda', 'n', '你撿到盧恩符石了？北方人的東西——那個叫貝武夫的老國王，腰上也掛了一袋。'], ['cael', 'n', '上面的刻痕……是字嗎？'], ['dagda', 's', '是名字的骨頭。在石頭上刻下誰的名字，丟進我的釜火，它就會自己找到那個人。神也好，怪物也好，彼世的居民都愛收禮。'], ['dagda', 'n', '收了禮，他們多半會回你一件隨身的小東西。出門前挑一件帶上——在「信物」那裡。'], ['cael', 'n', '連巴羅爾也收？'], ['dagda', 's', '尤其是巴羅爾。沒人送過他東西。']] },
     { id: 'h2', if: s => s.deaths >= 2, lines: [['dagda', 'n', '你撿回來的歐甘石，丟進釜裡。每一塊都刻著某個亡者沒說完的話。'], ['cael', 'n', '這樣……不會冒犯他們嗎？'], ['dagda', 's', '他們比你更想看到那座塔倒下。']] },
     { id: 'h3', if: s => s.met.morrigan, lines: [['cael', 'n', '那位烏鴉女王……她看我的眼神，像在看一件洗不乾淨的衣服。'], ['dagda', 's', '哈！她在渡口洗誰的血衣，誰就要死。你那件她洗了三天——'], ['dagda', 'n', '——然後擰乾，收起來了。我活這麼久，沒見過她這樣。']] },
     { id: 'h4', if: s => s.kills.dullahan >= 1, lines: [['dagda', 's', '你把那無頭鬼打下馬了？好！'], ['cael', 'n', '可是他倒下前還在笑。他說我的名字，他「還記得」。'], ['dagda', 'a', '他是記名字的。只要巴羅爾的塔還在，他就能從霧裡再騎出來。要讓他永遠閉嘴，得去塔頂。']] },
@@ -203,5 +209,5 @@ const Story = {
   },
   bossKill(id) { const s = this.st(); s.kills[id] = (s.kills[id] || 0) + 1; saveGame(); const b = SCRIPT.boss[id]; if (b && b.dead) setTimeout(() => this.bark(b.deadWho || id, b.dead, b.deadWho ? 'n' : 'a'), 500); },
   lowHp() { if (G.t - this.lastLow < 25) return; this.lastLow = G.t; this.bark('cael', pick(SCRIPT.lowHp), 'a'); },
-  met(id) { return id === 'cael' || (id === 'dagda' ? this.seen('intro') : id === 'puca' ? this.seen('puca') : CAST[id] && GODS[id] ? !!this.st().met[id] : this.seen('boss_' + id)); }
+  met(id) { return id === 'cael' || (id === 'dagda' ? this.seen('intro') : id === 'puca' ? this.seen('puca') : (GODS[id] || NPCS[id]) ? !!this.st().met[id] : this.seen('boss_' + id)); }
 };

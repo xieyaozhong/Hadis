@@ -158,3 +158,9 @@ h4 { font-size: 15px; color: #a8e8c0; text-align: left; letter-spacing: 0.14em; 
 .say { display: flex; gap: 12px; align-items: center; background: rgba(0, 0, 0, 0.42); border: 1px solid rgba(255, 176, 102, 0.4); border-radius: 14px; padding: 10px 14px; }
 .say b { font-size: 13px; color: var(--c); letter-spacing: 0.1em; } .say p { font-size: 15px; line-height: 1.6; color: #f1e6d4; margin-top: 2px; }
 @media (max-width: 720px) { .av.god-av { width: 74px; height: 74px; } }
+/* 盧恩信物 */
+.item.ks .act { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.item.ks .pips i.on { background: #8fe0c8; box-shadow: 0 0 6px #8fe0c8; }
+.item .info b.ksn { color: #8fe0c8; }
+.item .nx { display: block; font-size: 12px; color: #8fd8c0; opacity: 0.8; margin-top: 3px; line-height: 1.5; }
+.sum b.rn { color: #8fe0c8; }

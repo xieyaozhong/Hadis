@@ -49,6 +49,7 @@ function drawIcon(c, type, x, y, s, col) {
     case 'pom': c.beginPath(); c.moveTo(0, 12); c.bezierCurveTo(-12, 6, -10, -6, 0, -6); c.bezierCurveTo(10, -6, 12, 6, 0, 12); c.fill(); c.fillStyle = dk; c.beginPath(); c.moveTo(-9.5, -2); c.quadraticCurveTo(0, -14, 9.5, -2); c.quadraticCurveTo(0, -6.5, -9.5, -2); c.fill(); c.fillStyle = col; c.fillRect(-1.1, -12.5, 2.2, 3.6); c.fillStyle = 'rgba(255,255,255,0.35)'; circ(c, -3.6, 2, 2); break;
     case 'hammer': c.rotate(-0.6); c.fillRect(-9, -11, 18, 9); c.fillRect(-1.7, -2, 3.4, 14); break;
     case 'gold': c.lineWidth = 4.4; c.beginPath(); c.arc(0, 0, 7.6, -1.0, Math.PI + 1.0); c.stroke(); circ(c, Math.cos(-1.0) * 7.6, Math.sin(-1.0) * 7.6, 3.3); circ(c, Math.cos(Math.PI + 1.0) * 7.6, Math.sin(Math.PI + 1.0) * 7.6, 3.3); break;
+    case 'rune': poly(c, [[-8, 12], [-10.5, 0], [-8, -10], [0, -12.5], [8.5, -9.5], [10.5, 1], [7.5, 12]]); c.strokeStyle = dk; c.lineWidth = 2.4; c.beginPath(); c.moveTo(-3, 8.5); c.lineTo(-3, -8); c.lineTo(3.5, -4.5); c.lineTo(-3, -0.5); c.lineTo(4.5, 8.5); c.stroke(); break;   // 刻著 ᚱ 的盧恩符石
     case 'dark': poly(c, [[-5.5, 12], [-6.5, -3], [-3.5, -11], [2.5, -12.5], [6.5, -5], [5.5, 12]]); c.strokeStyle = dk; c.lineWidth = 1.4; c.beginPath(); c.moveTo(0, -8.5); c.lineTo(0, 9.5); for (const q of [[-6, 1], [-3, 1], [0, -1], [3, 1], [6, -1]]) { c.moveTo(q[1] < 0 ? -3.4 : 0, q[0]); c.lineTo(q[1] < 0 ? 0 : 3.4, q[0] - 1); } c.stroke(); break;
     case 'cast': circ(c, 0, 0, 9.5); c.strokeStyle = dk; c.lineWidth = 1.7; c.beginPath(); spiralPath(c, 0, 0, 7, 0.8, 1.6, 0.4, 1); c.stroke(); break;
     case 'heart': c.beginPath(); c.moveTo(0, 10); c.bezierCurveTo(-15, 0, -9, -12, 0, -5); c.bezierCurveTo(9, -12, 15, 0, 0, 10); c.fill(); break;
@@ -451,7 +452,9 @@ function drawHUD(t) {
   const R = vw - 62 * u - G.safeRight;
   drawIcon(c, 'gold', R - 4 * u, top + 8 * u, 18 * u, '#ffd76a'); text(c, String(run.gold), R - 16 * u, top + 8 * u, 15 * u, '#ffe9b0', 'right');
   drawIcon(c, 'dark', R - 4 * u, top + 30 * u, 18 * u, '#c08bff'); text(c, String(run.dark), R - 16 * u, top + 30 * u, 15 * u, '#e0c8ff', 'right');
-  if (run.keys) { drawIcon(c, 'key', R - 4 * u, top + 52 * u, 16 * u, '#9fd8ff'); text(c, String(run.keys), R - 16 * u, top + 52 * u, 15 * u, '#cfeaff', 'right'); }
+  let ry = top + 52 * u;
+  if (run.keys) { drawIcon(c, 'key', R - 4 * u, ry, 16 * u, '#9fd8ff'); text(c, String(run.keys), R - 16 * u, ry, 15 * u, '#cfeaff', 'right'); ry += 22 * u; }
+  if (run.runes) { drawIcon(c, 'rune', R - 4 * u, ry, 17 * u, '#8fe0c8'); text(c, String(run.runes), R - 16 * u, ry, 15 * u, '#c8fff0', 'right'); }
   // 地區
   const b = BIOMES[run.biome];
   text(c, `${b.name}${G.room && G.room.scene && G.room.type !== 'rest' ? '．' + G.room.scene.name : ''}　${run.roomNo} / ${ROOMS_PER_BIOME}${run.heat ? '　禁制 ' + run.heat : ''}`, vw / 2, vh - 14 * u - G.safeBottom, 12 * u, 'rgba(255,255,255,0.55)', 'center', 500);
