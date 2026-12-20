@@ -247,7 +247,7 @@ function drawGround(t) {
   // 互動圈
   if (G.interact) { const it = G.interact; c.strokeStyle = rgba('#ffffff', 0.5 + 0.3 * Math.sin(t * 5)); c.lineWidth = 3; c.setLineDash([14, 10]); c.lineDashOffset = -t * 30; c.beginPath(); c.arc(it.x, it.y, 46, 0, TAU); c.stroke(); c.setLineDash([]); }
   // 首領腳下的氣場
-  for (const e of G.enemies) if (e.boss && e.state !== 'spawn') { const bc = e.kind === 'dullahan' ? '#b8ff7a' : e.kind === 'queen' ? (e.phase ? '#c9a8ff' : '#9ff5d0') : e.kind === 'beowulf' ? '#9cc4ff' : e.kind === 'crom' ? '#ff8a2a' : '#ff5a1a'; c.globalCompositeOperation = 'lighter'; glow(c, e.x, e.y, e.r * 5.5, bc, (0.2 + 0.06 * Math.sin(t * 4)) * e.alpha); c.globalCompositeOperation = 'source-over'; }
+  for (const e of G.enemies) if (e.boss && e.state !== 'spawn') { const bc = e.kind === 'dullahan' ? '#b8ff7a' : e.kind === 'queen' ? (e.phase ? '#c9a8ff' : '#9ff5d0') : e.kind === 'beowulf' ? '#9cc4ff' : e.kind === 'cethlenn' ? (e.phase ? '#c9a8ff' : '#8fe6d6') : e.kind === 'crom' ? '#ff8a2a' : '#ff5a1a'; c.globalCompositeOperation = 'lighter'; glow(c, e.x, e.y, e.r * 5.5, bc, (0.2 + 0.06 * Math.sin(t * 4)) * e.alpha); c.globalCompositeOperation = 'source-over'; }
   // 投影：主光在左上，影子落向右下
   const blob = !(GFX.on && GFX.shadows) && !PX.on;   // 3D 模式有即時陰影，不畫假影子
   const shadow = (x, y, r, a = 1, len = 1.4) => { if (!blob) return; c.fillStyle = `rgba(0,0,0,${0.3 * a})`; ell(c, x + r * 0.5 * len, y + r * 0.04, r * len, r * 0.88); c.fillStyle = `rgba(0,0,0,${0.24 * a})`; circ(c, x, y, r * 0.72); };
@@ -294,6 +294,7 @@ function drawProj(p, t) {
   c.rotate(a);
   if (p.from === 'e') {
     if (p.kind === 'bolt') { c.strokeStyle = '#1a1410'; c.lineWidth = 5; c.beginPath(); c.moveTo(-18, 0); c.lineTo(8, 0); c.stroke(); c.strokeStyle = p.color; c.lineWidth = 2.5; c.stroke(); c.fillStyle = '#ff5a4a'; poly(c, [[6, -4.5], [16, 0], [6, 4.5]]); return; }
+    if (p.kind === 'javelin') { c.globalCompositeOperation = 'lighter'; glow(c, 6, 0, 26, p.color, 0.55); const g = c.createLinearGradient(-70, 0, 0, 0); g.addColorStop(0, rgba(p.color, 0)); g.addColorStop(1, rgba(p.color, 0.6)); c.fillStyle = g; poly(c, [[-70, 0], [-6, -4], [-6, 4]]); c.globalCompositeOperation = 'source-over'; c.strokeStyle = '#1a1410'; c.lineWidth = 6; c.beginPath(); c.moveTo(-30, 0); c.lineTo(14, 0); c.stroke(); c.strokeStyle = '#d8c8a0'; c.lineWidth = 3; c.stroke(); c.fillStyle = '#1a1410'; poly(c, [[10, -6], [28, 0], [10, 6]]); c.fillStyle = p.color; poly(c, [[12, -4], [25, 0], [12, 4]]); return; }   // 凱思琳的毒標槍：長槍桿、發光的槍尖與拖尾
     c.globalCompositeOperation = 'lighter'; glow(c, 0, 0, p.r * 2.8, p.color, 0.6); c.globalCompositeOperation = 'source-over';
     c.fillStyle = '#18060a'; circ(c, 0, 0, p.r + 2); c.fillStyle = p.color; circ(c, 0, 0, p.r); c.fillStyle = '#fff'; circ(c, 1.5, -1.5, p.r * 0.4); return;
   }

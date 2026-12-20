@@ -149,11 +149,15 @@ const BIOME_POOL = [
 const DRAGON = { id: 'dragon', name: '艾連．特雷亨', title: '爬出克魯阿罕洞窟的三首火龍', hp: 3000, r: 52, speed: 150 };
 const QUEEN = { id: 'queen', name: '烏娜', title: '仙丘的精靈女王', hp: 1500, r: 30, speed: 165 };
 const BEOWULF = { id: 'beowulf', name: '貝武夫', title: '耶阿特的屠龍王', hp: 3100, r: 34, speed: 185 };
-const ALT_BOSS = [[QUEEN], [BEOWULF, DRAGON]];             // 各區與原首領輪替的其他首領（新加入的排前面；第三區沒有）
+const CETHLENN = { id: 'cethlenn', name: '凱思琳', title: '曲齒的預言王后', hp: 3300, r: 32, speed: 175 };
+const ALT_BOSS = [[QUEEN], [BEOWULF, DRAGON], [CETHLENN]];   // 各區與原首領輪替的其他首領（新加入的排前面）
 /* 這一輪該區的首領：還沒見過的輪替首領必定先出現（有好幾名時，新加入的先），都見過之後平均輪替；同一輪內不會變 */
 function bossDef() {
   const run = G.run, bi = run.biome, all = [BOSSES[bi]].concat(ALT_BOSS[bi] || []), chosen = run.alt || (run.alt = {});
-  if (chosen[bi] === undefined) { const fresh = all.slice(1).find(d => !Story.seen('boss_' + d.id)); chosen[bi] = (fresh || all[Math.floor(Math.random() * all.length)]).id; }
+  if (chosen[bi] === undefined) {
+    const fresh = all.slice(1).find(d => !Story.seen('boss_' + d.id)), forTrueEnd = bi === 2 && !fresh && SAVE.stats.wins >= 2 && !Story.seen('trueEnd');   // 真結局要打穿巴羅爾的邪眼，輪到那一場時不抽籤
+    chosen[bi] = (forTrueEnd ? all[0] : fresh || all[Math.floor(Math.random() * all.length)]).id;
+  }
   return all.find(d => d.id === chosen[bi]) || all[0];
 }
 const BOSSES = [

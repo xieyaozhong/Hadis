@@ -22,7 +22,8 @@ function spawnBoss() {
   const b = baseEnemy({ kind: d.id, def: { name: d.name, title: d.title, heavy: true, gold: 60 }, boss: true, x: room.W * 0.4, y: room.H * 0.4, r: d.r, hp: d.hp * hs, maxHp: d.hp * hs, speed: d.speed, st: 1.5, dmgMul: 1 + 0.1 * run.heat, phase: 0, head: Math.PI * 0.25 });
   if (d.id === 'crom') { b.segs = []; for (let i = 0; i < 13; i++) b.segs.push({ x: b.x - i * 6, y: b.y - i * 6, r: Math.max(16, 32 - i * 1.3), gap: 34 - i * 0.7 }); }
   if (d.id === 'balor') b.onZero = balorPhase2;
-  if (d.id === 'queen') { b.def.fly = true; b.keep = 235; }   // 精靈女王飄在半空，不會被立石擋住
+  if (d.id === 'queen') { b.def.fly = true; b.keep = 235; }
+  if (d.id === 'cethlenn') { b.onZero = cethPhase2; b.keep = 250; }   // 精靈女王飄在半空，不會被立石擋住
   b.script = BOSS_AI[d.id](b);
   G.enemies.push(b); G.boss = b;
   banner(d.name, d.title, '#ff5a4a', 3); Sfx.play('roar'); shake(10);
@@ -189,6 +190,54 @@ const BOSS_AI = {
         if (ph) for (let i = 0; i < 26; i++) { shoot(b, i * 0.52, 250, 8 * m, { color: '#e0ffb0' }); if (i % 2) yield 0.06; }
       }
       b.anim = null; b.mode = 'chase'; yield 0.45;
+    }
+  },
+  /* 凱思琳：巴羅爾的妻子，佛摩爾的預言王后。保持中距離擲標槍——她「看得見」你下一步會站在哪裡，所以瞄的是你要去的位置。
+     標槍落地後毒爆；預言印記跟著主角走、最後半秒才定住；標槍雨一排排壓過來，每排只留一個缺口；貼太近會被槍桿掃開。
+     血量歸零後揭下眼罩進入第二階段：標槍一次三支、印記定住後再炸外圈，並多一招繞著主角瞬移連擲的「命運之線」 */
+  *cethlenn(b) {
+    const m = b.dmgMul, room = G.room, VEN = '#8ef0a0', SEA = '#7fd8e8', FATE = '#c9a8ff'; yield b.phase ? 0.2 : 1.6; let sum = 0;
+    const lead = t => { const P = G.P; return { x: clamp(P.x + P.vx * t, 50, room.W - 50), y: clamp(P.y + P.vy * t, 50, room.H - 50) }; };
+    function* javelins(n, wind, ph) {
+      for (let i = 0; i < n; i++) {
+        const tg = lead(0.45), a = Math.atan2(tg.y - b.y, tg.x - b.x), offs = ph && i % 2 === 0 ? [-0.21, 0, 0.21] : [0], d = clamp(Math.hypot(tg.x - b.x, tg.y - b.y) + 50, 220, 720);
+        b.mode = 'still'; b.facing = a; b.anim = 'windup';
+        for (const o of offs) addTele({ type: 'line', x: b.x, y: b.y, ang: a + o, len: d, w: 26, delay: wind, owner: b, visual: true, color: VEN, quiet: o !== 0 });
+        yield wind; b.anim = 'strike'; Sfx.play('shoot');
+        for (const o of offs) { shoot(b, a + o, 980, 13 * m, { kind: 'javelin', color: VEN, r: 10, life: d / 980 });
+          const ex = clamp(b.x + Math.cos(a + o) * (d + b.r), 40, room.W - 40), ey = clamp(b.y + Math.sin(a + o) * (d + b.r), 40, room.H - 40); addTele({ type: 'circle', x: ex, y: ey, r: 76, delay: d / 980 + 0.4, dmg: 10 * m, color: VEN, boom: true, quiet: true }); }   // 落點毒爆
+        yield 0.24;
+      }
+    }
+    function* mark(ph) {                                          // 預言印記：跟著主角一秒，定住半秒後引爆
+      b.mode = 'still'; b.anim = 'windup'; const t = addTele({ type: 'circle', x: G.P.x, y: G.P.y, r: 120, delay: 1.5, dmg: 15 * m, owner: b, color: FATE, boom: true });
+      for (let i = 0; i < 20; i++) { t.x = G.P.x; t.y = G.P.y; yield 0.05; }
+      yield 0.5; b.anim = 'strike';
+      if (ph) { addTele({ type: 'ring', x: t.x, y: t.y, r: 300, r0: 115, delay: 0.5, dmg: 13 * m, owner: b, color: FATE, boom: true }); yield 0.5; }
+      yield 0.25;
+    }
+    function* rain(ph) {                                          // 標槍雨：一排排往主角的方向壓過去，每排留一個缺口
+      b.mode = 'still'; b.anim = 'roar'; Sfx.play('roar'); const a = b.facing = angTo(b, G.P), px = -Math.sin(a), py = Math.cos(a);
+      for (let r = 0; r < 3 + ph; r++) { const gap = randi(0, 4), cx = b.x + Math.cos(a) * (170 + r * 165), cy = b.y + Math.sin(a) * (170 + r * 165);
+        for (let i = -2; i <= 2; i++) { if (i + 2 === gap) continue; const x = cx + px * i * 135, y = cy + py * i * 135; if (x < 30 || y < 30 || x > room.W - 30 || y > room.H - 30) continue; addTele({ type: 'circle', x, y, r: 70, delay: 0.85, dmg: 12 * m, owner: b, color: SEA, boom: true, quiet: i !== -2 }); }
+        yield 0.3; }
+      yield 0.75;
+    }
+    for (;;) {
+      const ph = b.phase;
+      if (!ph && sum < 1 && b.hp < b.maxHp * 0.5) { sum++; b.mode = 'still'; b.anim = 'roar'; Sfx.play('roar'); summon('raider', b, 2, 240); Story.bark('cethlenn', SCRIPT.boss.cethlenn.mid, 'n'); yield 1; }
+      b.mode = 'keep'; b.anim = null; yield rand(0.5, 1.0) * (ph ? 0.6 : 1);
+      const opts = ph ? ['jav', 'mark', 'rain', 'fate'] : ['jav', 'mark', 'rain'];
+      let a = dist(b, G.P) < 170 && b.last !== 'sweep' ? 'sweep' : pick(opts); if (a === b.last) a = pick(opts); b.last = a;
+      if (a === 'sweep') {                                          // 槍桿橫掃，掃完往後跳開
+        b.mode = 'still'; b.facing = angTo(b, G.P); b.anim = 'windup'; addTele({ type: 'cone', x: b.x, y: b.y, ang: b.facing, half: 1.4, r: 215, delay: 0.5, dmg: 14 * m, owner: b, color: SEA });
+        yield 0.5; b.anim = 'strike'; Sfx.play('heavy'); b.kx -= Math.cos(b.facing) * 620; b.ky -= Math.sin(b.facing) * 620; yield 0.35;
+      } else if (a === 'jav') yield* javelins(3 + ph, ph ? 0.42 : 0.55, ph);
+      else if (a === 'mark') yield* mark(ph);
+      else if (a === 'rain') yield* rain(ph);
+      else {                                                        // 命運之線：繞著主角瞬移三次，每次現身就擲一支
+        for (let i = 0; i < 3; i++) { b.mode = 'still'; b.anim = 'vanish'; b.inv = 9; yield 0.28; const an = rand(TAU); blinkTo(b, G.P.x + Math.cos(an) * 290, G.P.y + Math.sin(an) * 290); b.inv = 0; yield* javelins(1, 0.4, 0); }
+      }
     }
   },
   /* 貝武夫：貼身纏鬥、不召喚幫手的老王。持劍時：步步進逼的三連斬、盾衝、躍起重劈；
@@ -383,6 +432,16 @@ const BOSS_AI = {
     }
   }
 };
+function cethPhase2(b) {                                    // 凱思琳血量歸零：揭下眼罩，補滿八成血，進入第二階段
+  if (b.phase) return false;
+  b.phase = 1; b.maxHp = Math.round(b.maxHp * 0.8); b.hp = b.maxHp; b.inv = 2.3; b.contact = 0; b.mode = 'still'; b.anim = 'roar'; b.keep = 215;
+  cancelTeles(b); G.projs = G.projs.filter(p => p.from !== 'e');
+  for (const o of G.enemies) if (o !== b && !o.dead) { o.dead = true; burst(o.x, o.y, 10, '#c9a8ff'); }
+  b.script = BOSS_AI.cethlenn(b); b.wait = 0.9; b.speed *= 1.15;
+  banner('揭下眼罩', '凱思琳．第二階段', '#c9a8ff', 2.6); Story.bark('cethlenn', SCRIPT.boss.cethlenn.phase, 'a'); Sfx.play('roar'); shake(16); G.slowT = 0.8;
+  ringFx(b.x, b.y, 400, '#c9a8ff', 0.7, true); burst(b.x, b.y, 44, '#c9a8ff', { s1: 440, l1: 1.1 });
+  return true;
+}
 function balorPhase2(b) {
   if (b.phase) return false;
   b.phase = 1; b.maxHp = Math.round(b.maxHp * 0.85); b.hp = b.maxHp; b.inv = 2.4; b.lasers = null; b.contact = 0; b.mode = 'still'; b.anim = 'roar';

@@ -207,6 +207,13 @@ const GFX = { on: false, state: 'none', progress: 0, err: null, shadows: true };
     darkman: { tpl: 'rogue_hooded', s: 1.1, top: 104, tint: 0x4a4266, emis: 0x06040c, show: ['Knife', 'Knife_Offhand', 'Rogue_Cape'], anim: { idle: 'Idle', move: 'Running_A', atk: 'Dualwield_Melee_Attack_Slice', death: 'Death_A' }, build(a) {
       const m = basic(0xffffff); a.own.push(m); for (const sd of [1, -1]) a.mesh('head', GEO.sph, m, [sd * 0.17, 0.5, 0.36, 0, 0, 0, 0.055]);
     } },
+    cethlenn: { tpl: 'mage', s: 1.7, top: 176, tint: 0x9fd0d8, emis: 0x06141c, show: ['Mage_Cape'], R: 'Skeleton_Arrow', Rt: [0, 0.25, 0, -Math.PI / 2, 0, 0, 2.2], anim: { idle: 'Idle', move: 'Walking_A', throw: 'Throw', roar: 'Spellcast_Raise', death: 'Death_A', boss: true },
+      build(a) {                                             // 骨冠與發光的雙眼（揭下眼罩後才亮）
+        const bone = lam(0xe8dcc0, { emissive: 0x2a2618 }), eye = a.eyeM2 = basic(0x6a1f4a); a.own.push(bone, eye);
+        for (let i = -2; i <= 2; i++) a.mesh('head', GEO.cone, bone, [i * 0.2, 1.05 - Math.abs(i) * 0.06, 0.12 - Math.abs(i) * 0.1, 0, 0, -i * 0.16, 1]).scale.set(0.07, i === 0 ? 0.5 : 0.36, 0.07);
+        a.mesh('head', GEO.box, eye, [0, 0.52, 0.5, 0, 0, 0, 1]).scale.set(0.62, 0.13, 0.06);
+      },
+      tick(a, e) { a.eyeM2.color.set(e.phase ? '#e8d0ff' : '#6a1f4a'); } },
     beowulf: { tpl: 'barbarian', s: 1.75, top: 172, emis: 0x0a0c14, show: ['Barbarian_Hat', 'Barbarian_Cape', 'Barbarian_Round_Shield'], R: 'Skeleton_Blade', Rt: [0, 0, 0, 0, 0, 0, 1.35], anim: { idle: 'Idle_Combat', move: 'Running_A', atk: '1H_Melee_Attack_Chop', charge: 'Running_B', roar: 'Taunt', death: 'Death_B', boss: true },
       build(a) { const h = a.bones.handslotr; a.blade = h && h.children[h.children.length - 1]; a.shield = a.parts['Barbarian_Round_Shield']; },
       tick(a, e) { const armed = !e.phase; if (a.blade) a.blade.visible = armed; if (a.shield) a.shield.visible = armed; } },   // 劍斷之後空手，盾也丟了

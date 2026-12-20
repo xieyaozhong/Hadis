@@ -582,8 +582,8 @@ function clearRoom() {
   const hg = bv('ep_gold'); if (hg) { run.gold += Math.round(hg); notice('+' + Math.round(hg) + ' 環幣', '#ffd76a'); }
   P.blood = 0;
   if (room.type === 'boss' && run.biome === 2) {
-    const w = SAVE.stats.wins, tr = w >= 2 && !Story.seen('trueEnd');
-    const lines = w === 0 ? SCRIPT.ending : tr ? SCRIPT.trueEnding : [['narr', 'n', '巨人再一次倒下。霧散開了一瞬——人間的風吹了進來。']];
+    const w = SAVE.stats.wins, queen = bossDef().id === 'cethlenn', tr = w >= 2 && !queen && !Story.seen('trueEnd');   // 真結局只在打穿巴羅爾的邪眼時發生
+    const lines = w === 0 ? (queen ? SCRIPT.endingQueen.concat(SCRIPT.ending.slice(2)) : SCRIPT.ending) : tr ? SCRIPT.trueEnding : [['narr', 'n', queen ? '王后再一次跪下。霧散開了一瞬——人間的風吹了進來。' : '巨人再一次倒下。霧散開了一瞬——人間的風吹了進來。']];
     after(2.4, () => Story.play(lines, () => { if (tr) Story.mark('trueEnd'); fadeTo(() => endRun(true)); })); return;
   }
   const s = room.solids.some(q => Math.hypot(room.W / 2 - q.x, room.H / 2 - q.y) < q.r + 50) ? randSpot(0) : { x: room.W / 2, y: room.H / 2 };

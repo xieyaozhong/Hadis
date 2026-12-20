@@ -304,6 +304,34 @@ const PORTRAITS = {
     else ptL(c, [[154, 334], [200, 352], [246, 334]], 3.2);
   },
   /* 巴羅爾：邪眼之王。ex o＝邪眼全開 */
+  cethlenn(c, ex) {
+    const open = ex === 'a', COL = open ? '#c9a8ff' : '#8fe6d6'; ptHalo(c, COL, { a: 4.4 });
+    ptHuman(c, { skin: '#b9d4d8', cy: 208, w: 54, h: 78, jaw: 0.7, chin: 0.22, cloth: '#263a5e', sw: 112, nw: 20, lip: '#5a2a44',
+      eye: { y: 207, dx: 24, iris: '#f0e0ff', pupil: false, sclera: '#f4e8ff', glow: '#b48cff', tilt: 4, lash: true, ew: 16 }, brow: { col: '#1f2e3a', w: 21, th: 4.2 }, mouth: 'neutral', browAng: open ? 0.6 : 0.15, noseW: 5.5,
+      back(c) {
+        for (let i = -3; i <= 3; i++) { c.save(); c.translate(200 + i * 30, 318); c.rotate(i * 0.2); ptS(c, [[-20, 0], [-12, -150 + Math.abs(i) * 22], [0, -176 + Math.abs(i) * 24], [12, -150 + Math.abs(i) * 22], [20, 0]], i % 2 ? '#2f7a78' : '#49a39c', 3); c.strokeStyle = '#16323a'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, -6); c.lineTo(0, -160 + Math.abs(i) * 24); c.stroke(); c.restore(); }   // 頸後的扇貝高領
+        for (const q of [[88, 300, 40], [106, 292, 28], [122, 300, 18]]) { ptL(c, [[q[0], q[1]], [q[0] - 22, q[1] - 190 + q[2]]], 7.5); ptL(c, [[q[0], q[1]], [q[0] - 22, q[1] - 190 + q[2]]], 3.4, '#d8c8a0'); ptG(c, [[q[0] - 30, q[1] - 188 + q[2]], [q[0] - 26, q[1] - 222 + q[2]], [q[0] - 14, q[1] - 192 + q[2]]], '#c9973a', 2.4); }   // 背上的標槍
+        const h = [[116, 176], [132, 102], [200, 80], [268, 102], [284, 176], [296, 262], [286, 320], [114, 320], [104, 262]]; ptS(c, h, '#1f2e3a', 3.4); ptClip(c, h, () => { c.fillStyle = 'rgba(80,120,150,0.3)'; c.beginPath(); c.ellipse(160, 140, 26, 60, -0.3, 0, TAU); c.fill(); });
+      },
+      clothIn(c) { c.fillStyle = '#34507e'; c.fillRect(178, 330, 44, 250); c.fillStyle = '#c9973a'; c.fillRect(174, 330, 5, 250); c.fillRect(221, 330, 5, 250); c.strokeStyle = 'rgba(100,150,210,0.55)'; c.lineWidth = 2; for (let y = 392, k = 0; y < 570; y += 14, k++) for (let x = 40 + (k & 1) * 11; x < 380; x += 22) { if (x > 168 && x < 232) continue; c.beginPath(); c.arc(x, y, 8, 0.1 * Math.PI, 0.9 * Math.PI); c.stroke(); } for (const y of [420, 470]) ptC(c, 200, y, 9, '#e8dcc0', 2.4); },   // 魚鱗紋長袍與前襟
+      cloak(c) { const m = [[52, 372], [112, 318], [160, 312], [200, 350], [240, 312], [288, 318], [348, 372], [352, 398], [318, 384], [286, 406], [252, 384], [226, 408], [200, 386], [174, 408], [148, 384], [114, 406], [82, 384], [48, 398]]; ptG(c, m, '#2f7a78', 3.2); c.strokeStyle = '#49a39c'; c.lineWidth = 3; c.beginPath(); c.moveTo(70, 366); c.quadraticCurveTo(200, 330, 330, 366); c.stroke(); ptS(c, [[200, 346], [188, 364], [200, 384], [212, 364]], '#c9973a', 2.6); ptC(c, 200, 365, 5, '#8fe6d6'); ptGlow(c, 200, 365, 18, COL, 0.5); },   // 扇貝邊披肩與胸針
+      skinIn(c) { c.fillStyle = 'rgba(60,110,130,0.25)'; c.beginPath(); c.ellipse(164, 242, 14, 8, 0, 0, TAU); c.fill(); c.beginPath(); c.ellipse(236, 242, 14, 8, 0, 0, TAU); c.fill(); },
+      front(c) {
+        if (!open) {                                          // 眼罩：酒紅色的布，中央繡著一隻金色的眼
+          ptG(c, [[140, 192], [260, 192], [262, 224], [138, 224]], '#6a1f4a', 3); ptG(c, [[140, 200], [112, 226], [104, 262], [122, 240], [142, 220]], '#6a1f4a', 3); ptG(c, [[260, 200], [282, 222], [290, 250], [272, 236], [258, 220]], '#541838', 3);
+          c.strokeStyle = '#ffd76a'; c.lineWidth = 2.6; c.beginPath(); c.moveTo(176, 208); c.quadraticCurveTo(200, 194, 224, 208); c.quadraticCurveTo(200, 222, 176, 208); c.stroke(); ptC(c, 200, 208, 5, '#ffd76a'); ptC(c, 200, 208, 2, PT.INK);
+        }
+        const mw = 17, my = 262; c.fillStyle = '#3a1420'; ptPoly(c, [[200 - mw, my - 2], [200 + mw, my - 4], [200 + mw - 3, my + 9], [200 - mw + 4, my + 10]]); c.fill(); c.strokeStyle = PT.INK; c.lineWidth = 2.6; c.stroke();   // 參差的尖牙
+        for (const q of [[-14, 0, 9], [-8, -1, 12], [-2, 0, 8], [4, -2, 13], [10, -3, 9]]) ptG(c, [[200 + q[0], my - 2 + q[1]], [200 + q[0] + 5, my - 2 + q[1]], [200 + q[0] + 3, my - 2 + q[1] + q[2]]], '#f4f1e6', 1.6);
+        for (const q of [[-11, 0, 7], [-4, 0, 9], [2, 0, 6], [8, 0, 8]]) ptG(c, [[200 + q[0], my + 10], [200 + q[0] + 5, my + 9], [200 + q[0] + 2, my + 10 - q[2]]], '#e4dfd0', 1.6);
+        ptS(c, [[134, 244], [128, 172], [150, 122], [200, 104], [250, 122], [272, 172], [266, 244], [258, 190], [238, 152], [200, 138], [162, 152], [142, 190]], '#1f2e3a', 3.2); ptL(c, [[176, 122], [158, 156], [146, 206]], 2.2, '#3a566a');
+        for (const sd of [-1, 1]) { const X = v => 200 + sd * v; ptS(c, [[X(58), 236], [X(70), 300], [X(64), 380], [X(74), 440], [X(52), 440], [X(46), 380], [X(52), 300], [X(46), 240]], '#1f2e3a', 3); for (const y of [300, 350, 400]) ptL(c, [[X(48), y], [X(70), y + 10]], 2, '#3a566a'); c.fillStyle = '#c9973a'; c.strokeStyle = PT.INK; c.lineWidth = 2.4; c.beginPath(); c.roundRect(X(63) - 13, 432, 26, 12, 3); c.fill(); c.stroke(); }   // 垂在胸前的兩條辮子
+        c.strokeStyle = PT.INK; c.lineWidth = 9; c.beginPath(); c.moveTo(136, 160); c.quadraticCurveTo(200, 136, 264, 160); c.stroke(); c.strokeStyle = '#e8dcc0'; c.lineWidth = 5.5; c.stroke();   // 骨與珊瑚的王冠
+        for (let i = -3; i <= 3; i++) { const x = 200 + i * 19, y = 150 + Math.abs(i) * 3.2, t = i === 0 ? 62 : Math.abs(i) === 2 ? 48 : Math.abs(i) === 3 ? 26 : 36; ptG(c, [[x - 8, y], [x + i * 2.4, y - t], [x + 8, y]], '#e8dcc0', 2.6); }
+        ptS(c, [[200, 160], [191, 147], [200, 132], [209, 147]], '#8fe6d6', 2.4); ptGlow(c, 200, 146, 22, COL, 0.6);
+      }
+    }, ex);
+  },
   balor(c, ex) {
     const open = ex === 'o' ? 1 : ex === 'a' ? 0.55 : 0.3, fire = ex === 'o';
     ptHalo(c, fire ? '#ff3a0a' : '#ff7a3a', { a: 3.3, r: 180 });

@@ -262,6 +262,53 @@ const PB = (function () {
   const GSWORD = finish((() => { const q = pen(23, 112, 0, -51); q.p([[-4, -44], [0, -51], [4, -44], [4, -9], [-4, -9]], '#cfd8e6').l(0, -46, 0, -11, '#8a96aa').l(-3, -44, -3, -10, '#f4f8ff').r(-8, -9, 17, 3, BG).d(-9, -10, BG).d(9, -10, BG).r(-1, -6, 3, 9, BL).e(0, 5, 2.6, 2.6, BG); return q.c; })());
   (() => { const x = GSWORD.getContext('2d'); x.fillStyle = '#ffd76a'; for (let i = 0; i < 6; i++) { x.fillRect(12, 16 + i * 5, 1, 2); x.fillRect(11 + (i & 1) * 2, 17 + i * 5, 1, 1); } })();
 
+  /* ---------- 凱思琳：蒙眼的佛摩爾預言王后 ---------- */
+  const CS = '#b9d4d8', CS2 = '#8fb0b8', CH = '#1f2e3a', CH2 = '#3a566a', CR = '#263a5e', CR2 = '#3f5f8e', CR3 = '#1a2844', CM = '#2f7a78', CM2 = '#49a39c', CK = '#16323a', CK2 = '#24525c', CB = '#c9973a', CN = '#e8dcc0', CV = '#6a1f4a';
+  function cethlenn(f, pose, ph) {                          // pose：idle、walk、wind（舉槍）、throw（擲出／橫掃）、cast（施法）；ph：0 蒙眼、1 揭下眼罩
+    return stack(128, 120, (part, meta) => {
+      const walk = pose === 'walk', wind = pose === 'wind', thr = pose === 'throw', cast = pose === 'cast', B = walk ? f & 1 : f === 1 || f === 2 ? 1 : 0, sw = [0, 1, 0, -1][f], lean = thr ? 2 : wind ? -2 : 0, sp = ph ? 7 : cast ? 3 : 0;
+      part(q => {                                                                                          // 海藻般的深色披風：下襬裂成幾條，施法與第二階段時向兩側揚起
+        q.p([[-11 + lean, -59 + B], [9 + lean, -59 + B], [12, -32], [19 + sp, -9 - sp + sw], [14 + sp, -2 - sp], [9, -10], [3, -1 + sw], [-3, -10], [-9, -1 - sw], [-15 - sp, -10 - sp * 0.4], [-21 - sp, -2 - sw - sp], [-27 - sp, -11 - sp + sw], [-28 - sp, -27 - sp * 0.5], [-21, -47 + B]], CK);
+        for (let i = 0; i < 7; i++) q.l(-19 + i * 6, -46 + B + (i % 2) * 4, -24 + i * 7 - (i < 3 ? sp : i > 4 ? -sp : 0), -13 + (i % 2) * 6 - sp * 0.6, CK2);
+      });
+      part(q => { for (let i = -2; i <= 2; i++) q.p([[lean + i * 3 - 2, -58 + B], [lean + i * 6.5, -79 + B + Math.abs(i) * 3.5], [lean + i * 3 + 2, -58 + B]], i % 2 ? CM : CM2); }, null);   // 頸後立起的扇貝高領
+      part(q => { for (let i = 0; i < 3; i++) { const x0 = -9 - i * 2 + lean, y0 = -57 + B + i; q.l(x0, y0, x0 - 7, y0 - 21, '#d8c8a0').p([[x0 - 8, y0 - 21], [x0 - 8, y0 - 27], [x0 - 5, y0 - 21]], CB); } q.p([[-13 + lean, -59 + B], [-6 + lean, -61 + B], [-4 + lean, -44 + B], [-11 + lean, -42 + B]], '#4a321e').l(-12 + lean, -53 + B, -5 + lean, -55 + B, CB); });   // 背上的箭筒與備用標槍
+      const hb = cast ? [-16, -68] : wind ? [17, -55] : thr ? [-13, -46] : [-12, -42 + (f & 1)], hf = cast ? [15, -70] : wind ? [-7, -64] : thr ? [20, -54] : [14, -44 - (f & 1)];
+      const arm = (q, sx, sy, h, dark) => { const c = dark ? CS2 : CS, ex = (sx + h[0]) / 2 + (h[1] < sy - 6 ? (h[0] > sx ? 2 : -2) : 1), ey = (sy + h[1]) / 2 + (h[1] < sy - 6 ? 1 : 2); q.l(sx, sy, ex, ey, c, 4).l(ex, ey, h[0], h[1], c, 3).l(ex + (h[0] - ex) * 0.4, ey + (h[1] - ey) * 0.4, ex + (h[0] - ex) * 0.8, ey + (h[1] - ey) * 0.8, CB, 3).e(h[0], h[1], 2.4, 2.4, c); };   // 細長的手臂與青銅護腕
+      part(q => arm(q, -7 + lean, -56 + B, [hb[0], hb[1] + B], true));                                     // 後手
+      part(q => {                                                                                          // 深海藍長袍：兩側魚鱗紋，中間一幅淺色前襟；下襬是一圈浪形的青銅邊
+        q.p([[-6 + lean, -42 + B], [6 + lean, -42 + B], [10, -28], [15, -12], [18 + sw, -1], [-17 + sw, -1], [-14, -12], [-9, -28]], CR);
+        for (let y = -37, k = 0; y <= -7; y += 4, k++) { const w = 6 + (y + 42) * 0.3; for (let x = -w + (k & 1) * 2; x <= w; x += 4) if (Math.abs(x) > 3.5) q.d(x, y, CR2).d(x + 1, y + 1, CR2).d(x - 1, y + 1, CR2); }
+        q.p([[-2 + lean * 0.5, -41 + B], [3 + lean * 0.5, -41 + B], [5, -4], [-4, -4]], '#34507e').l(-3, -39, -5, -5, CB).l(4, -39, 6, -5, CB);
+        for (let x = -15; x <= 15; x += 4) q.p([[x + sw - 2, -1], [x + sw, -5], [x + sw + 2, -1]], CB);
+        q.l(-9, -36, -13, -8, CR3).l(10, -36, 14, -8, CR3);
+      });
+      part(q => { for (const y of [-33, -24, -15]) q.e(0.5, y, 1.6, 1.6, CN).d(0, y, '#8fe6d6'); for (let x = -14; x <= 14; x += 4) q.d(x, -7, '#dff4f0'); }, FLAT);   // 前襟的貝飾與裙襬上的浪花
+      part(q => { q.p([[-7 + lean, -57 + B], [7 + lean, -57 + B], [7 + lean, -49 + B], [6 + lean, -42 + B], [-6 + lean, -42 + B], [-7 + lean, -49 + B]], CR).p([[-2 + lean, -57 + B], [3 + lean, -57 + B], [1 + lean, -52 + B]], CS).r(-7 + lean, -44 + B, 14, 2, CB); for (let i = -5; i <= 5; i += 5) q.e(i + lean, -43 + B, 1.5, 1.5, CN); });   // 上身與貝殼腰帶
+      part(q => { q.p([[-13 + lean, -55 + B], [-8 + lean, -60 + B], [8 + lean, -60 + B], [13 + lean, -55 + B], [12 + lean, -49 + B], [8 + lean, -52 + B], [4 + lean, -48 + B], [lean, -52 + B], [-4 + lean, -48 + B], [-8 + lean, -52 + B], [-12 + lean, -49 + B]], CM).l(-11 + lean, -55 + B, 11 + lean, -55 + B, CM2).r(-1 + lean, -58 + B, 3, 4, CB).d(lean, -56 + B, '#8fe6d6'); });   // 扇貝邊的披肩與胸針
+      const hx = 1 + lean * 1.4, hy = -66 + B;
+      part(q => {                                                                                          // 黑髮：兩條垂到腰的辮子（第二階段向外飄起）
+        q.p([[hx - 9, hy + 8], [hx - 10, hy - 2], [hx - 7, hy - 8], [hx, hy - 10], [hx + 7, hy - 8], [hx + 9, hy - 1], [hx + 8, hy + 8], [hx + 5, hy + 3], [hx - 6, hy + 3]], CH);
+        const br = (x0, sd) => { const ex = x0 + sd * (ph ? 11 + sw : 1) + sw * 0.5, ey = ph ? hy + 10 - sw : hy + 27, mx = (x0 + ex) / 2 + sd * (ph ? 3 : 0), my = (hy + 5 + ey) / 2 + (ph ? 5 : 0); q.l(x0, hy + 5, mx, my, CH, 3).l(mx, my, ex, ey, CH, 3).l(x0, hy + 7, mx, my, CH2).r(ex - 1, ey - 1, 3, 2, CB).r(mx - 1, my - 1, 3, 1, CB); };
+        br(hx - 8, -1); br(hx + 8, 1);
+      });
+      part(q => { q.e(hx, hy, 6.5, 7, CS).r(hx - 1, hy + 6, 3, 2, CS); });                                                                      // 臉與頸
+      part(q => { q.p([[hx - 8, hy - 3], [hx - 5, hy - 9], [hx + 1, hy - 10], [hx + 7, hy - 8], [hx + 8, hy - 3], [hx + 6, hy - 6], [hx + 1, hy - 7], [hx - 5, hy - 6]], CH); });   // 瀏海
+      part(q => { q.r(hx - 7, hy - 9, 15, 2, CN); for (let i = -3; i <= 3; i++) { const cx = hx + i * 2.2, tall = i === 0 ? 9 : Math.abs(i) === 2 ? 7 : Math.abs(i) === 3 ? 4 : 5; q.p([[cx - 1, hy - 9], [cx + (i < 0 ? -1 : i > 0 ? 1 : 0) * 0.8, hy - 9 - tall], [cx + 1, hy - 9]], CN); } q.r(hx - 1, hy - 10, 3, 2, '#8fe6d6'); });   // 珊瑚與骨的王冠
+      part(q => {                                                                                          // 眼罩（或揭下後發光的眼）與參差的尖牙
+        if (ph) q.r(hx - 2, hy - 2, 3, 2, '#f4e8ff').r(hx + 3, hy - 2, 3, 2, '#f4e8ff').d(hx - 3, hy - 3, '#b48cff').d(hx + 6, hy - 3, '#b48cff').d(hx - 1, hy - 1, '#7a4ad8').d(hx + 4, hy - 1, '#7a4ad8');
+        else q.r(hx - 7, hy - 3, 14, 3, CV).r(hx, hy - 2, 3, 1, '#ffd76a').d(hx + 1, hy - 3, CB).d(hx + 1, hy - 1, CB).l(hx - 7, hy - 1, hx - 11, hy + 4, CV).l(hx - 7, hy - 2, hx - 12, hy + 1, CV);
+        q.r(hx - 2, hy + 3, 7, 2, '#3a1420').d(hx - 2, hy + 3, '#ffffff').d(hx, hy + 4, '#ffffff').d(hx + 1, hy + 3, '#ffffff').d(hx + 3, hy + 4, '#ffffff').d(hx + 4, hy + 3, '#ffffff');
+      }, FLAT);
+      part(q => arm(q, 7 + lean, -56 + B, [hf[0], hf[1] + B], false));                                     // 持槍的手
+      if (cast) part(q => { q.e(hb[0], hb[1] + B - 5, 3, 3, ph ? '#e0c8ff' : '#bff7ec').d(hb[0], hb[1] + B - 5, '#ffffff').d(hb[0] - 4, hb[1] + B - 9, ph ? '#c9a8ff' : '#8fe6d6').d(hb[0] + 3, hb[1] + B - 10, '#ffffff'); }, FLAT);   // 掌上的預言之光
+      meta.hand = [hf[0], hf[1] + B]; meta.eye = [hx + 2, hy - 1]; meta.palm = [hb[0], hb[1] + B - 5];
+    });
+  }
+  /* 標槍：骨白色槍桿、帶倒鉤的青銅槍尖，尖端沾著毒（握點在槍身中段） */
+  const JAVELIN = finish((() => { const q = pen(13, 96, 0, -43); q.r(-1, -32, 2, 72, '#d8c8a0').p([[0, -45], [3, -36], [1, -36], [1, -32], [-2, -32], [-2, -36], [-4, -36]], CB).r(-1, -30, 2, 3, CV).r(-1, 37, 2, 3, CB); return q.c; })());
+  (() => { const x = JAVELIN.getContext('2d'); x.fillStyle = '#8ef0a0'; x.fillRect(6, 4, 1, 3); x.fillRect(5, 7, 1, 2); x.fillRect(7, 7, 1, 2); })();
+
   /* ---------- 精靈女王烏娜 ---------- */
   const QS = '#f8e2cc', QH = '#f2c64a', QH2 = '#c08a22', QH3 = '#ffe89a', QG = '#eef3f8', QG2 = '#b4c6dc', QG3 = '#8fa6c4', QO = '#f4cf5a', QO2 = '#b8862a';
   const QW = [{ a: '#f4fff0', b: '#a8f0d8', c: '#58c8c0', v: '#2f9a94', s: '#ffe08a', l: '#1f5a60' }, { a: '#fff0fa', b: '#e0a8f4', c: '#8a6ae0', v: '#5a3ab0', s: '#ffd0f0', l: '#2c1c5a' }];   // 翅膀：白晝（薄荷）與暮色（紫）
@@ -316,7 +363,7 @@ const PB = (function () {
   }
   function wield(c, spr, x, y, rot, fl) { c.save(); c.translate(x, y); c.rotate(rot); c.drawImage(fl ? white(spr) : spr, -(spr.width >> 1), -(spr.height >> 1)); c.restore(); }
   const glow = (c, x, y, r, col) => { c.globalCompositeOperation = 'lighter'; c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.globalCompositeOperation = 'source-over'; };
-  const api = { kinds: { dullahan: 1, balor: 1, dragon: 1, queen: 1, beowulf: 1 }, top: e => e.kind === 'beowulf' ? 78 : e.kind === 'dragon' ? 100 : e.kind === 'balor' ? 96 : e.kind === 'queen' ? 92 : e.mounted ? 88 : 62 };
+  const api = { kinds: { dullahan: 1, balor: 1, dragon: 1, queen: 1, beowulf: 1, cethlenn: 1 }, top: e => e.kind === 'cethlenn' ? 90 : e.kind === 'beowulf' ? 78 : e.kind === 'dragon' ? 100 : e.kind === 'balor' ? 96 : e.kind === 'queen' ? 92 : e.mounted ? 88 : 62 };
   /* e：敵人（或死亡殘影的快照）；(x,y)＝腳底的畫布座標；k＝從地面升起的比例 */
   api.draw = function (c, e, t, x, y, flip, fl, al, k, ghost) {
     const wu = e.anim === 'windup', stk = e.anim === 'strike', mv = e.moving || (stk && e.mode === 'dir'), dir = flip ? -1 : 1, f4 = n => Math.floor((t + (e.t || 0)) * n) % 4, clip = ghost ? ghost.sq : k;
@@ -331,6 +378,16 @@ const PB = (function () {
       if (back && clip >= 1) wield(c, SWORD, x + dir * h[0], y + h[1], rot, fl);
       blit(c, s, x, y, flip, al, clip, fl);
       if (!back && clip >= 1) wield(c, SWORD, x + dir * h[0], y + h[1], rot, fl);
+      return;
+    }
+    if (e.kind === 'cethlenn') {
+      const ph = e.phase ? 1 : 0, roar = e.anim === 'roar', sweep = e.last === 'sweep', mk = e.last === 'mark', pose = roar || (wu && mk) ? 'cast' : wu ? 'wind' : stk ? 'throw' : mv ? 'walk' : 'idle', f = pose === 'wind' || pose === 'throw' ? 0 : f4(pose === 'walk' ? 8 : 3);
+      const s = get('ce' + f + pose + ph, () => cethlenn(f, pose, ph)), h = s.meta.hand, live = clip >= 1, held = !(pose === 'throw' && !sweep && !mk), rot = dir * (pose === 'cast' ? -0.08 : pose === 'wind' ? (sweep ? -2.3 : 1.42) : pose === 'throw' ? 2.1 : 0.1), back = pose === 'wind';
+      if (live && !ghost && ph) glow(c, x, y - 44, 28, 'rgba(170,120,255,0.12)');
+      if (held && back && live) { c.globalAlpha = al; wield(c, JAVELIN, x + dir * h[0], y + h[1], rot, fl); c.globalAlpha = 1; }
+      blit(c, s, x, y, flip, al, clip, fl);
+      if (held && !back && live) { c.globalAlpha = al; wield(c, JAVELIN, x + dir * h[0], y + h[1], rot, fl); c.globalAlpha = 1; }
+      if (live && !ghost) { if (ph) glow(c, x + dir * s.meta.eye[0], y + s.meta.eye[1], 5 + Math.sin(t * 9), 'rgba(200,160,255,0.45)'); if (pose === 'cast') glow(c, x + dir * s.meta.palm[0], y + s.meta.palm[1], 8 + Math.sin(t * 16) * 1.5, ph ? 'rgba(200,160,255,0.4)' : 'rgba(150,240,220,0.4)'); }
       return;
     }
     if (e.kind === 'beowulf') {
@@ -380,6 +437,8 @@ const PB = (function () {
   };
   /* 測試用：把首領的幾個姿勢排成一張圖 */
   api.sheet = function (k, who) {
+    if (who === 'cethlenn') { const l5 = [['idle', 0, 0, 0.1, 0], ['walk', 1, 0, 0.1, 0], ['wind', 0, 0, 1.42, 1], ['throw', 0, 0, null, 0], ['cast', 0, 0, -0.08, 0], ['idle', 0, 1, 0.1, 0], ['wind', 0, 1, 1.42, 1], ['throw', 0, 1, 2.1, 0], ['cast', 2, 1, -0.08, 0]], c5 = mk(5 * 132 * k, 2 * 128 * k), x5 = c5.getContext('2d'); x5.imageSmoothingEnabled = false; x5.fillStyle = '#2a3a34'; x5.fillRect(0, 0, c5.width, c5.height); x5.scale(k, k);
+      l5.forEach((v, i) => { const s = cethlenn(v[1], v[0], v[2]), X = (i % 5) * 132 + 66, Y = Math.floor(i / 5) * 128 + 122, h = s.meta.hand; if (v[3] !== null && v[4]) wield(x5, JAVELIN, X + h[0], Y + h[1], v[3], false); blit(x5, s, X, Y, false, 1, 1, false); if (v[3] !== null && !v[4]) wield(x5, JAVELIN, X + h[0], Y + h[1], v[3], false); }); return c5; }
     if (who === 'beowulf') { const l4 = [['idle', 0, 1, 0.25, 0], ['run', 0, 1, 0.25, 0], ['wind', 0, 1, -0.55, 1], ['strike', 0, 1, 2.0, 0], ['bash', 0, 1, -2.2, 1], ['leap', 0, 1, -0.35, 1], ['idle', 0, 0], ['run', 2, 0], ['wind', 0, 0], ['strike', 0, 0], ['leap', 0, 0]], c4 = mk(6 * 112 * k, 2 * 112 * k), x4 = c4.getContext('2d'); x4.imageSmoothingEnabled = false; x4.fillStyle = '#2a3a34'; x4.fillRect(0, 0, c4.width, c4.height); x4.scale(k, k);
       l4.forEach((v, i) => { const s = beowulf(v[1], v[0], v[2]), X = (i % 6) * 112 + 56, Y = Math.floor(i / 6) * 112 + 106, h = s.meta.hand; if (v[2] && v[4]) wield(x4, GSWORD, X + h[0], Y + h[1], v[3], false); blit(x4, s, X, Y, false, 1, 1, false); if (v[2] && !v[4]) wield(x4, GSWORD, X + h[0], Y + h[1], v[3], false); }); return c4; }
     if (who === 'queen') { const l3 = [['idle', 0, 0, 0.12], ['idle', 2, 0, 0.12], ['cast', 0, 0, -0.3], ['cast', 1, 0, 0.85], ['idle', 0, 1, 0.12], ['cast', 0, 1, -0.3]], c3 = mk(l3.length * 140 * k, 132 * k), x3 = c3.getContext('2d'); x3.imageSmoothingEnabled = false; x3.fillStyle = '#2a3a34'; x3.fillRect(0, 0, c3.width, c3.height); x3.scale(k, k);
