@@ -22,7 +22,6 @@
         <button class="b" data-act="boons"><b>開場祝福：${o.boons} 個</b><small>隨機給，點一下切換 0／4／8</small></button>
         <button class="b ${o.skip ? 'on' : ''}" data-act="skip"><b>跳過對話：${o.skip ? '開' : '關'}</b><small>關掉可看登場與擊敗台詞</small></button>
         <button class="b" data-act="weapon"><b>武器：${esc(WEAPONS[o.weapon].name)}</b><small>點一下換下一把（共 ${wk.length} 把）</small></button>
-        <button class="b" data-act="style"><b>畫風：${SAVE.style === '3d' ? '3D 模型' : '像素'}</b><small>點一下切換</small></button>
       </div>`;
     for (let b = 0; b < 3; b++) {
       html += `<h3>${LAYER[b]}</h3><div class="grid">`;
@@ -39,7 +38,6 @@
       boons: () => { o.boons = o.boons === 0 ? 4 : o.boons === 4 ? 8 : 0; keep(); UI.menu(); },
       skip: () => { o.skip = !o.skip; keep(); UI.menu(); },
       weapon: () => { o.weapon = wk[(wk.indexOf(o.weapon) + 1) % wk.length]; keep(); UI.menu(); },
-      style: () => { SAVE.style = SAVE.style === '3d' ? 'pixel' : '3d'; saveGame(); applyStyle(); UI.menu(); },
       boss: d => T.start({ b: +d.b, id: d.id }),
       mini: d => T.start({ b: +d.b, mini: MINIS[+d.b][+d.i] }),
       npc: d => T.start({ b: 0, mini: NPCS[d.k] })
