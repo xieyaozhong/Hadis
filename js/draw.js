@@ -363,7 +363,8 @@ function drawEntities(t) {
     p.a = lerp(p.a === undefined ? 1 : p.a, hide ? 0.35 : 1, 0.2);
     if (!g3) list.push({ y: py, f: () => { const sp = pillarSprite(p, pal); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = p.a; c.drawImage(sp, Math.round(G.dpr * sX(p.x, p.y) - p.ox), Math.round(G.dpr * sY(p.x, p.y) - p.oy)); c.globalAlpha = 1; } });
   }
-  if (!g3) for (const o of room.objs) if (o.kind !== 'npctalk') list.push({ y: isoY(o.x, o.y), f: () => { setLocal(o.x, o.y, 0, o.kind === 'merchant' ? MODEL_SCALE : 1); mdlObj(o, t); } });
+  if (!PX.on) for (const o of room.objs) if (PROP_DRAW[o.kind]) list.push({ y: isoY(o.x, o.y), f: () => PROP_DRAW[o.kind](ctx, o, t) });   // 隨機事件的道具（3D 也畫在疊加層上）
+  if (!g3) for (const o of room.objs) if (o.kind !== 'npctalk' && !PROP_DRAW[o.kind]) list.push({ y: isoY(o.x, o.y), f: () => { setLocal(o.x, o.y, 0, o.kind === 'merchant' ? MODEL_SCALE : 1); mdlObj(o, t); } });
   for (const e of G.enemies) {
     if (e.state === 'spawn' || e.hidden) continue;
     if (g3) { if (!e.segs) list.push({ y: isoY(e.x, e.y), f: () => { setLocal(e.x, e.y); enemyStatus(e, topOf(e)); } }); continue; }
@@ -424,6 +425,27 @@ const SLASH_FX = {
     c.strokeStyle = rgba('#ffffff', a); c.lineWidth = 4 * a + 1; c.beginPath(); c.arc(s.x, s.y, R * 1.04, a0 + 0.1, a0 + sweep - 0.1); c.stroke(); return true;
   }
 };
+/* 隨機事件的道具（2.5D 與 3D 共用的向量畫法；像素畫風在 pixel.js） */
+const PROP_DRAW = (() => {
+  let cur = null; const P = (o, z) => { cur = o; return [sX(o.x, o.y), sY(o.x, o.y, z || 0)]; }, Z = () => (cur ? (sY(cur.x, cur.y, 0) - sY(cur.x, cur.y, 100)) / 100 : G.Z) * (GFX.on ? 1.8 : 1);   // 每單位高度在畫面上的像素數（3D 與 2.5D 的縮放不同）
+  const glowAt = (c, x, y, r, col, a) => { c.save(); c.globalCompositeOperation = 'lighter'; glow(c, x, y, r, col, a); c.restore(); };
+  const shadowE = (c, o, r) => { const [x, y] = P(o); c.fillStyle = 'rgba(0,0,0,0.3)'; c.beginPath(); c.ellipse(x, y, r * Z(), r * Z() * 0.5, 0, 0, TAU); c.fill(); };
+  const box = (c, x, y, w, h, col, line) => { c.fillStyle = col; c.fillRect(x - w / 2, y - h, w, h); c.strokeStyle = line || 'rgba(0,0,0,0.55)'; c.lineWidth = 2; c.strokeRect(x - w / 2, y - h, w, h); };
+  return {
+    wishwell(c, o, t) { shadowE(c, o, 40); const [x, y] = P(o), z = Z(); box(c, x, y, 70 * z, 30 * z, '#7a8088'); c.fillStyle = o.used ? '#1c3a48' : '#2fa8c8'; c.beginPath(); c.ellipse(x, y - 30 * z, 32 * z, 9 * z, 0, 0, TAU); c.fill(); c.stroke();
+      c.fillStyle = '#6a4428'; c.fillRect(x - 34 * z, y - 92 * z, 6 * z, 62 * z); c.fillRect(x + 28 * z, y - 92 * z, 6 * z, 62 * z); c.fillStyle = '#8a3a2a'; c.beginPath(); c.moveTo(x - 46 * z, y - 88 * z); c.lineTo(x, y - 112 * z); c.lineTo(x + 46 * z, y - 88 * z); c.closePath(); c.fill(); c.stroke();
+      if (!o.used) glowAt(c, x, y - 30 * z, 40 * z, '#8fe0ff', 0.5); },
+    ring(c, o, t) { P(o); const n = 11, z = Z(); if (!o.used) { const [x, y] = P(o); glowAt(c, x, y, o.r * 1.6 * z, '#f0b8ff', 0.4); }
+      for (let i = 0; i < n; i++) { const a = i / n * TAU, mx = sX(o.x + Math.cos(a) * o.r * 1.3, o.y + Math.sin(a) * o.r * 1.3), my = sY(o.x + Math.cos(a) * o.r * 1.3, o.y + Math.sin(a) * o.r * 1.3, 0); c.fillStyle = '#e8e0d0'; c.fillRect(mx - 2 * z, my - 10 * z, 4 * z, 10 * z); c.fillStyle = i % 3 ? '#c83a3a' : '#e8a040'; c.beginPath(); c.ellipse(mx, my - 11 * z, 8 * z, 5 * z, 0, Math.PI, TAU); c.fill(); c.fillStyle = '#fff'; c.fillRect(mx - 3 * z, my - 14 * z, 2 * z, 2 * z); } },
+    chest(c, o, t) { shadowE(c, o, 26); const [x, y] = P(o), z = Z(); box(c, x, y, 46 * z, 26 * z, '#8a5a2a'); c.fillStyle = '#c8a040'; c.fillRect(x - 23 * z, y - 16 * z, 46 * z, 3 * z); c.fillRect(x - 3 * z, y - 20 * z, 6 * z, 8 * z);
+      c.save(); c.translate(x, y - 26 * z); if (o.open) c.rotate(-0.9); c.fillStyle = '#9a6a32'; c.fillRect(-23 * z, -12 * z, 46 * z, 12 * z); c.strokeStyle = 'rgba(0,0,0,0.55)'; c.strokeRect(-23 * z, -12 * z, 46 * z, 12 * z); c.restore(); if (!o.used) glowAt(c, x, y - 14 * z, 30 * z, '#ffd76a', 0.45); },
+    riddle(c, o, t) { shadowE(c, o, 20); const [x, y] = P(o), z = Z(); box(c, x, y, 30 * z, 82 * z, '#8a9098'); c.strokeStyle = o.used ? '#4a6a8a' : '#8ad0ff'; c.lineWidth = 2 * z; c.beginPath(); c.moveTo(x, y - 76 * z); c.lineTo(x, y - 8 * z); for (let i = 0; i < 6; i++) { c.moveTo(x, y - (18 + i * 10) * z); c.lineTo(x + (i % 2 ? 8 : -8) * z, y - (18 + i * 10) * z); } c.stroke();
+      if (o.cracked) { c.strokeStyle = '#1a1a1a'; c.beginPath(); c.moveTo(x - 6 * z, y - 60 * z); c.lineTo(x + 3 * z, y - 40 * z); c.lineTo(x - 4 * z, y - 20 * z); c.stroke(); } if (!o.used) glowAt(c, x, y - 40 * z, 34 * z, '#8ad0ff', 0.45); },
+    altar(c, o, t) { shadowE(c, o, 40); const [x, y] = P(o), z = Z(); box(c, x, y, 76 * z, 36 * z, '#5a5258'); c.fillStyle = o.lit ? '#ff4a4a' : '#8a2a2a'; for (let i = 0; i < 4; i++) c.fillRect(x - 28 * z + i * 18 * z, y - 24 * z, 9 * z, 3 * z);
+      c.fillStyle = '#6a1a1a'; c.beginPath(); c.ellipse(x, y - 38 * z, 13 * z, 5 * z, 0, 0, TAU); c.fill(); for (const sx of [-32, 30]) { c.fillStyle = '#e8e0c8'; c.fillRect(x + sx * z, y - 50 * z, 5 * z, 14 * z); c.fillStyle = '#ffd76a'; c.beginPath(); c.ellipse(x + sx * z + 2.5 * z, y - 54 * z + Math.sin(t * 9 + sx) * z, 3 * z, 5 * z, 0, 0, TAU); c.fill(); }
+      if (!o.used || o.lit) glowAt(c, x, y - 30 * z, 46 * z, '#ff4a4a', 0.45); }
+  };
+})();
 function drawEffects(t) {
   const c = ctx;
   // 斬擊
@@ -441,6 +463,17 @@ function drawEffects(t) {
       c.fillStyle = g; c.beginPath(); c.arc(s.x, s.y, s.range, a0, a0 + sweep); c.arc(s.x, s.y, s.range * 0.5, a0 + sweep, a0, true); c.closePath(); c.fill();
     }
   }
+  // 野獵：一群半透明的幽靈獵犬沿著路線衝過去
+  setScreen(); c.save(); c.globalCompositeOperation = 'lighter';
+  for (const h of G.hounds || []) { const k = h.t / h.dur, cs = Math.cos(h.ang), sn = Math.sin(h.ang);
+    for (let i = 0; i < 5; i++) { const d = (k * 1.25 - i * 0.07) * h.L, off = (i - 2) * 22; if (d < 0 || d > h.L) continue; const wx = h.x0 + cs * d - sn * off, wy = h.y0 + sn * d + cs * off, x = sX(wx, wy), y = sY(wx, wy, 26), sx = sX(wx + cs * 40, wy + sn * 40) - x, sy = sY(wx + cs * 40, wy + sn * 40, 26) - y, a = Math.atan2(sy, sx), z = G.Z;
+      c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = rgba('#9fd8ff', 0.55 * (1 - k * 0.5)); c.beginPath(); c.ellipse(0, 0, 26 * z, 9 * z, 0, 0, TAU); c.fill(); c.beginPath(); c.ellipse(24 * z, -5 * z, 10 * z, 7 * z, -0.3, 0, TAU); c.fill(); c.beginPath(); c.moveTo(30 * z, -10 * z); c.lineTo(26 * z, -20 * z); c.lineTo(22 * z, -10 * z); c.fill();
+      c.fillStyle = rgba('#9fd8ff', 0.25); c.fillRect(-70 * z, -4 * z, 44 * z, 8 * z); c.fillStyle = '#ffffff'; c.fillRect(28 * z, -7 * z, 3 * z, 2 * z); c.restore(); } }
+  // 星墜：拖著火尾的星石從天上掉下來
+  for (const m of G.meteors || []) { const k = m.t / m.dur, z = 700 * (1 - k), x = sX(m.x, m.y) + (1 - k) * 160 * G.Z, y = sY(m.x, m.y, z), tx = x + 60 * G.Z, ty = y - 90 * G.Z;
+    const g = c.createLinearGradient(x, y, tx, ty); g.addColorStop(0, rgba('#fff2b0', 0.95)); g.addColorStop(0.3, rgba('#ff8a3a', 0.7)); g.addColorStop(1, rgba('#ff3a1a', 0)); c.strokeStyle = g; c.lineWidth = 12 * G.Z; c.lineCap = 'round'; c.beginPath(); c.moveTo(x, y); c.lineTo(tx, ty); c.stroke();
+    c.fillStyle = '#fff6d0'; c.beginPath(); c.arc(x, y, 7 * G.Z, 0, TAU); c.fill(); }
+  c.restore();
   // 艾斯琳的箭：一道帶綠光尾巴的箭飛向目標
   setScreen(); c.lineCap = 'round';
   for (const ar of G.arrows || []) {

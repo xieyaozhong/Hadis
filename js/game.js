@@ -7,7 +7,7 @@ const G = {
   cam: { x: 0, y: 0 }, shakeAmt: 0, shakeX: 0, shakeY: 0, kick: { x: 0, y: 0 }, hitstopT: 0, slowT: 0, hurtFlash: 0,
   fade: { a: 0, dir: 0, fn: null }, banner: null, notices: [], timers: [], btns: [],
   run: null, room: null, P: null,
-  enemies: [], projs: [], teles: [], zones: [], parts: [], texts: [], slashes: [], hits: [], cuts: [], arrows: [], bolts: [], lobs: [], rings: [],
+  enemies: [], projs: [], teles: [], zones: [], parts: [], texts: [], slashes: [], hits: [], cuts: [], arrows: [], hounds: [], meteors: [], bolts: [], lobs: [], rings: [],
   interact: null
 };
 const sX = (x, y) => (isoX(x, y) - G.cam.x) * G.Z + G.vw / 2 + G.shakeX;
@@ -538,6 +538,7 @@ function killEnemy(e) {
   if (!e.boss && !e.fled) { hitstop(e.elite ? 0.11 : 0.07); shake(e.elite ? 9 : 6); buzz(e.elite ? 26 : 16); if (e.hitT > 0) sparks(e.x, e.y, e.hitAng, 12, col, 720); }   // 擊殺的那一下再頓一次
   const gold = e.fled ? 0 : Math.round((e.def.gold || 2) * (e.elite ? 3 : 1) * goldMul()); run.gold += gold;
   if (e.mini && !e.mini.loot && !window.BT) gainRune(wantedRune(), 1, 1.6);
+  if (e.golden) goldenLoot(e);
   if (e.elite || e.boss) { const d = e.boss ? 0 : 3; if (d) { run.dark += d; notice('+' + d + ' 歐甘石', '#c08bff'); } }
   if (e.boss) {
     if (!window.BT) { const first = !Story.st().kills[e.kind]; gainRune(ownerRune(e.kind), first ? 3 : 1, 2.2); }   // 首領掉自己的符號：第一次打倒給 3 塊，之後 1 塊
@@ -676,13 +677,14 @@ function startRun() {
   enterRoom({ type: 'combat', reward: { type: 'boon', god: kd && kd.g === 'god' ? kw : pick(MAIN_GODS) } });
   if (kd) after(1.2, () => notice('佩戴信物：' + kd.name, '#8fe0c8'));
 }
-function resetLists() { G.enemies = []; G.projs = []; G.teles = []; G.zones = []; G.parts = []; G.texts = []; G.slashes = []; G.hits = []; G.cuts = []; G.arrows = []; G.cracks = []; G.ranger = null; G.says = []; G.booms = []; G.bolts = []; G.lobs = []; G.rings = []; G.timers = []; G.interact = null; }
+function resetLists() { G.enemies = []; G.projs = []; G.teles = []; G.zones = []; G.parts = []; G.texts = []; G.slashes = []; G.hits = []; G.cuts = []; G.arrows = []; G.cracks = []; G.hounds = []; G.meteors = []; G.ranger = null; G.says = []; G.booms = []; G.bolts = []; G.lobs = []; G.rings = []; G.timers = []; G.interact = null; }
 function enterRoom(d) {
   const run = G.run, P = G.P;
   if (d.nextBiome) { run.biome++; run.roomNo = 0; }
   run.roomNo++; run.depth++;
   run.hpScale = [1, 1.9, 3.0][run.biome] * (1 + 0.04 * (run.roomNo - 1)) * (1 + 0.12 * run.heat);
   run.dmgScale = [1, 1.5, 2.0][run.biome] * (1 + 0.1 * run.heat);
+  if (run.curse > 0 && (d.type === 'combat' || d.type === 'boss')) { run.hpScale *= 1.35; run.dmgScale *= 1.25; run.curse--; after(1.2, () => notice('血誓：敵人更強（還剩 ' + run.curse + ' 間）', '#ff6a6a')); }   // 血誓祭壇的代價
   resetLists();
   const room = G.room = buildRoom(d.type, d.reward, d.elite);
   P.x = room.W - 120; P.y = room.H - 120; P.aim = P.moveAng = -2.356; P.px = P.py = 0; P.dashT = 0; P.blood = 0; P.trail = []; P.inv = 0.6;
@@ -694,7 +696,7 @@ function enterRoom(d) {
   else if (d.type === 'rest') notice('普卡的營火');
   else if (d.elite) notice('菁英房間', '#ff8a5a');
   if (d.type === 'rest') { openDoors(); placeNpc('puca', room.W * 0.64, room.H * 0.3, true); }
-  rangerRoll(d, room);
+  rangerRoll(d, room); eventRoll(d, room);
   if (d.type === 'npc') { const left = WANDERERS.filter(k => !(run.npcs || []).includes(k)), id = pick(left.length ? left : WANDERERS); (run.npcs = run.npcs || []).push(id); placeNpc(id, room.W / 2, room.H * 0.36); notice('邂逅　' + NPCS[id].name, NPCS[id].color); openDoors(); }
   SAVE.stats.best = Math.max(SAVE.stats.best, run.depth);
 }
@@ -775,6 +777,7 @@ function clearRoom() {
   const hg = bv('ep_gold') * goldMul() / (1 + bv('ma_wealth') / 100); if (hg) { run.gold += Math.round(hg); notice('+' + Math.round(hg) + ' 環幣', '#ffd76a'); }
   P.blood = 0;
   if (room.rangerEv === 'chat' && !room.rangerDone) { room.rangerDone = true; after(1.3, rangerChat); }
+  eventClear(room);
   if (room.type === 'boss' && run.biome === 2) {
     const w = SAVE.stats.wins, queen = bossDef().id === 'cethlenn', tr = w >= 2 && !queen && !Story.seen('trueEnd');   // 真結局只在打穿巴羅爾的邪眼時發生
     const lines = w === 0 ? (queen ? SCRIPT.endingQueen.concat(SCRIPT.ending.slice(2)) : SCRIPT.ending) : tr ? SCRIPT.trueEnding : [['narr', 'n', queen ? '王后再一次跪下。霧散開了一瞬——人間的風吹了進來。' : '巨人再一次倒下。霧散開了一瞬——人間的風吹了進來。']];
@@ -923,7 +926,7 @@ function update(rawDt) {
   for (const t of G.texts) { t.t += dt; t.z += 70 * dt; t.x += t.vx * dt; } G.texts = G.texts.filter(t => t.t < 0.8);
   for (const s of G.slashes) s.t += dt; G.slashes = G.slashes.filter(s => s.t < s.dur);
   for (const s of G.cuts) s.t += dt; G.cuts = G.cuts.filter(s => s.t < s.dur);
-  updateArrows(dt); updateRanger(dt); motionFx(dt);
+  updateArrows(dt); updateRanger(dt); motionFx(dt); updateEvents(dt);
   for (const k of G.cracks || []) k.t += dt; if (G.cracks) G.cracks = G.cracks.filter(k => k.t < k.dur);
   for (const h of G.hits) h.t += dt; G.hits = G.hits.filter(h => h.t < h.dur);
   if (G.booms) { for (const b of G.booms) b.t += dt; G.booms = G.booms.filter(b => b.t < 1.4); }

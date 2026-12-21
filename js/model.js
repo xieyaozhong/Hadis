@@ -468,7 +468,7 @@ function mdlObj(o, t) {
     cap(P3(-26, 26, 3), P3(-26, 26, 15), 12, 13.5, '#2a2a30'); dsc(P3(-26, 26, 15.5), P3(11.5, 0, 0), P3(0, 11.5, 0), '#3f8a5a', c => { c.fillStyle = 'rgba(200,255,220,0.5)'; for (let i = 0; i < 3; i++) { const k = (t * 0.6 + i / 3) % 1; c.beginPath(); c.arc(Math.cos(i * 2.1) * 0.5, Math.sin(i * 2.1) * 0.5, 0.1 + k * 0.14, 0, TAU); c.fill(); } }, 0.5);
     cap(P3(24, -26, 4), P3(24, -26, 14), 11, 11, '#6a4a2e'); dsc(P3(24, -26, 14.5), P3(11, 0, 0), P3(0, 11, 0), '#8a6238', null, 0.4); sph(P3(22, -24, 19), 3.6, '#e8b84a', 0.6); sph(P3(27, -29, 18.5), 3, '#9fe8ff', 0.6);
     m3draw(ctx);
-  } else {
+  } else if (o.kind === 'fountain') {
     m3begin(0.3, false); const R = o.r * 1.05;
     for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; sph(P3(Math.cos(a) * R, Math.sin(a) * R, 7 + (i % 2) * 2), 8.5 + (i * 7 % 3), i % 3 ? '#6f7c84' : '#5d696f'); }
     dsc(P3(0, 0, 9), P3(R * 0.92, 0, 0), P3(0, R * 0.92, 0), o.used ? '#1c2a30' : '#2fc7b0', c => { if (o.used) return; c.strokeStyle = 'rgba(220,255,245,0.7)'; c.lineWidth = 0.05; for (let i = 0; i < 2; i++) { const k = (t * 0.45 + i / 2) % 1; c.globalAlpha = 1 - k; c.beginPath(); c.arc(0, 0, 0.15 + k * 0.75, 0, TAU); c.stroke(); } c.globalAlpha = 1; }, -6);

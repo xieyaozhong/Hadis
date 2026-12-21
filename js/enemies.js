@@ -90,6 +90,14 @@ const nova = (e, n, sp, dmg, col, off) => { for (let i = 0; i < n; i++) shoot(e,
 const alive = k => G.enemies.filter(o => !o.dead && (!k || o.kind === k)).length;
 /* 十二名小首領；與一般怪物不重複，也不召喚一般怪物 */
 const MINI_AI = {
+  *mimic(e) {                                               // 寶箱怪：張嘴跳著咬人、往四周吐金幣
+    const D = e.D, C = '#ffd76a'; yield 0.6;
+    for (;;) {
+      yield* miniPhase(e); const ph = e.phase; e.mode = 'chase'; e.anim = null; yield rand(0.3, 0.6); const r = Math.random();
+      if (r < 0.55) for (let i = 0; i < 2 + ph; i++) yield* mJump(e, { dmg: D * 1.2, r: 90, dur: 0.38, wind: i ? 0.2 : 0.32, lead: 0.25, quiet: i > 0, land: () => { if (ph) nova(e, 8, 220, D * 0.6, C, rand(TAU)); } });
+      else { e.mode = 'still'; e.anim = 'windup'; yield 0.35; e.anim = 'strike'; for (let v = 0; v < 2 + ph; v++) { fan(e, 5, 0.22, 330, D * 0.7, C, angTo(e, G.P)); Sfx.play('coin'); yield 0.22; } }
+    }
+  },
   /* ===== 翻臉的流浪 NPC ===== */
   *ranger(e) {                                              // 艾斯琳：三連射、箭雨、後空翻拉開距離再連射；二階段蓄力一支貫穿全場的箭
     const D = e.D, C = e.mini.color, room = G.room; yield 0.8;

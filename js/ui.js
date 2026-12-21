@@ -66,6 +66,23 @@ const UI = {
       see: d => { Sfx.init(); const sc = this.el.firstChild.scrollTop; this.hide(); Story.play([[d.id, d.id === 'balor' ? 'o' : 'n', CAST[d.id].line]], () => { this.codex(); this.el.firstChild.scrollTop = sc; }); }
     });
   },
+  /* 奧格姆石碑之謎：三選一 */
+  riddle(q, done) {
+    G.paused = true; const opts = [q[1]].concat(q[2]).sort(() => Math.random() - 0.5);
+    this.show('choice', `<div class="god" style="--c:#8ad0ff"><h3>奧格姆石碑</h3><p class="quote">石上的刻痕慢慢浮出字來：</p><p class="para c" style="font-size:17px;line-height:1.7">「${q[0]}」</p></div>
+      <div class="cards">${opts.map((o, i) => `<button class="card" data-act="ans" data-i="${i}" style="--c:#8ad0ff"><div class="cinfo"><b>${o}</b></div></button>`).join('')}</div>`, {
+      ans: d => { const ok = opts[+d.i] === q[1]; this.hide(); G.paused = false; Sfx.play(ok ? 'boon' : 'deny'); done(ok); }
+    });
+  },
+  /* 血誓祭壇：立誓換獎勵 */
+  altar(done) {
+    this.show('choice', `<div class="god" style="--c:#ff5a5a"><h3>血誓祭壇</h3><p class="quote">「以血立誓者，得金與石。」</p>
+      <p class="para c">立下血誓：立刻得到 <b>120 環幣</b>與 <b>2 塊盧恩符石</b>；代價是<b>接下來三間房</b>，敵人生命 +35%、傷害 +25%。</p></div>
+      <div class="cards"><button class="card" data-act="yes" style="--c:#ff5a5a"><div class="cinfo"><b>立下血誓</b><span>拿走獎勵，承擔代價</span></div></button>
+      <button class="card" data-act="no" style="--c:#8a8a8a"><div class="cinfo"><b>離開</b><span>什麼也不做（之後還能回來）</span></div></button></div>`, {
+      yes: () => { this.hide(); done(true); }, no: () => { this.hide(); done(false); }
+    });
+  },
   /* 盧恩信物：把符石送給見過的人，換一件開局佩戴的信物 */
   keepsakes() {
     fixRunes(); const s = SAVE, img = this.img.bind(this), bag = s.rune;

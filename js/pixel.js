@@ -205,6 +205,11 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
     let squash = 1; if (!ghost && e.jump) { const q = (e.t - e.jump.t0) / e.jump.dur; squash = q < 0.3 ? 1.16 : q > 0.78 ? 1.06 : 1; } else if (!ghost && e.landT && G.t - e.landT < 0.14) squash = 0.8;   // 起跳拉長、落地壓扁
     const lean = !ghost && e.dashing ? (flip ? -0.22 : 0.22) : 0, warp = (squash !== 1 || lean) && e.kind !== 'wisp' && e.kind !== 'ogham' && e.steedT === undefined;   // 衝刺時身體往前傾
     if (warp) { c.save(); c.transform(1 / Math.sqrt(squash), 0, -lean, squash, x - x / Math.sqrt(squash) + lean * y, y - squash * y); }
+    if (e.mini && e.mini.id === 'mimic') {                   // 寶箱怪：放大的寶箱怪貼圖，跳起來時嘴巴張開
+      const f = e.anim || e.moving || e.jump ? Math.floor(t * 10) % 3 : 0, r = T['chest_mimic_open_anim_f' + f]; if (r) { c.globalAlpha = al; c.save(); c.translate(x, y - lift); if (flip) c.scale(-1, 1); c.drawImage(img, r[0], r[1], r[2], r[3], -16, -30, 32, 32); if (fl) { c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.7 * al; c.drawImage(img, r[0], r[1], r[2], r[3], -16, -30, 32, 32); } c.restore(); c.globalAlpha = 1; }
+      if (warp) c.restore(); return;
+    }
+    if (e.golden && !ghost) glowPx(c, x, y - 8, 14, '#ffd76a');   // 黃金拉布列康發著金光
     if (PB.hasMini(e)) { PB.drawMini(c, e, t, x, y, flip, fl, al, k, ghost); if (warp) c.restore(); return; }   // 菁英小首領：專屬造型
     if (PB.kinds[e.kind]) { PB.draw(c, e, t, x, y, flip, fl, al, k, ghost); if (warp) c.restore(); return; }   // 首領：原尺寸逐格繪製（pxboss.js）
     if (e.kind === 'wisp') {                               // 鬼火：一團飄著的冷光，膨脹要炸時轉紅
@@ -231,6 +236,38 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
     }
   }
   function drawCrom(c, e, t) { PB.crom(c, e, t, P2, shadow); }
+  /* 隨機事件的道具（像素）：許願井、仙女環、寶箱、奧格姆石碑、血誓祭壇 */
+  function propPx(c, o, x, y, t) {
+    const R = (col, X, Y, w, h) => { c.fillStyle = col; c.fillRect(Math.round(X), Math.round(Y), w, h); }, tl = (n, X, Y) => { const r = T[n]; if (r) c.drawImage(img, r[0], r[1], r[2], r[3], Math.round(X), Math.round(Y), r[2], r[3]); };
+    if (o.kind === 'wishwell') {
+      shadow(c, x, y, 13);
+      R(OUT, x - 12, y - 10, 24, 11); R('#7a8088', x - 11, y - 9, 22, 9); for (let i = 0; i < 5; i++) R(i % 2 ? '#5a6068' : '#9aa0a8', x - 11 + i * 4 + 1, y - 9 + (i % 2), 3, 1); R('#5a6068', x - 11, y - 2, 22, 1);   // 石砌井身
+      R(OUT, x - 10, y - 13, 20, 4); R(o.used ? '#1c3a48' : '#2fa8c8', x - 9, y - 12, 18, 2); if (!o.used) R('#bff4ff', x - 4 + Math.round(Math.sin(t * 3) * 3), y - 12, 2, 1);   // 水面
+      R(OUT, x - 12, y - 30, 3, 20); R(OUT, x + 9, y - 30, 3, 20); R('#6a4428', x - 11, y - 29, 1, 18); R('#6a4428', x + 10, y - 29, 1, 18);   // 木柱
+      R(OUT, x - 15, y - 34, 30, 5); R('#8a3a2a', x - 14, y - 33, 28, 3); R('#b85a3a', x - 14, y - 33, 28, 1);   // 屋頂
+      R('#c8a878', x, y - 29, 1, 9); R(OUT, x - 2, y - 21, 5, 4); R('#7a5232', x - 1, y - 20, 3, 2);   // 繩子與水桶
+      if (!o.used) glowPx(c, x, y - 12, 10, '#8fe0ff');
+    } else if (o.kind === 'ring') {
+      const n = 10, rx = Math.round(o.r * K * 1.1), ry = Math.round(o.r * K * 0.7);
+      if (!o.used) { glowPx(c, x, y - 2, rx, '#f0b8ff'); for (let i = 0; i < 4; i++) { const a = t * 1.3 + i * 1.6; R('#ffe8ff', x + Math.cos(a) * rx * 0.6, y - 4 + Math.sin(a * 1.3) * ry * 0.5 - (Math.sin(t * 3 + i) + 1) * 3, 1, 1); } }
+      for (let i = 0; i < n; i++) { const a = i / n * TAU, mx = x + Math.cos(a) * rx, my = y + Math.sin(a) * ry; R(OUT, mx - 2, my - 5, 5, 6); R('#e8e0d0', mx - 1, my - 2, 2, 3); R(i % 3 ? '#c83a3a' : '#e8a040', mx - 2, my - 5, 5, 3); R('#ffffff', mx - 1, my - 4, 1, 1); }   // 一圈蘑菇
+    } else if (o.kind === 'chest') {
+      shadow(c, x, y, 9); const k = o.open ? Math.min(2, Math.floor((G.t - o.open) * 10)) : 0;
+      tl(o.open ? (k < 2 ? 'chest_full_open_anim_f' + k : 'chest_empty_open_anim_f2') : 'chest_full_open_anim_f0', x - 8, y - 15);
+      if (!o.used) { glowPx(c, x, y - 8, 9, '#ffd76a'); if (Math.sin(t * 4) > 0.6) R('#ffffff', x + 5, y - 15, 1, 1); }
+    } else if (o.kind === 'riddle') {
+      shadow(c, x, y, 7); R(OUT, x - 6, y - 28, 12, 29); R('#8a9098', x - 5, y - 27, 10, 27); R('#a8b0b8', x - 5, y - 27, 3, 27); R('#6a7078', x + 3, y - 27, 2, 27); R('#8a9098', x - 4, y - 29, 8, 2);
+      const lit = !o.used ? '#8ad0ff' : '#4a6a8a'; for (let i = 0; i < 6; i++) R(lit, x + (i % 2 ? 1 : -3), y - 24 + i * 4, i % 3 === 2 ? 4 : 2, 1); R(lit, x - 1, y - 26, 1, 24);   // 奧格姆刻痕
+      if (o.cracked) { R(OUT, x - 2, y - 20, 1, 6); R(OUT, x - 1, y - 14, 1, 5); R(OUT, x, y - 9, 1, 4); }
+      if (!o.used) glowPx(c, x, y - 14, 10, '#8ad0ff');
+    } else if (o.kind === 'altar') {
+      shadow(c, x, y, 13); R(OUT, x - 13, y - 13, 26, 14); R('#5a5258', x - 12, y - 12, 24, 12); R('#7a7078', x - 12, y - 12, 24, 2); R(OUT, x - 9, y - 4, 4, 5); R(OUT, x + 5, y - 4, 4, 5);   // 石桌
+      for (let i = 0; i < 4; i++) R(o.lit ? '#ff4a4a' : '#8a2a2a', x - 9 + i * 6, y - 9, 3, 1);
+      R(OUT, x - 4, y - 16, 8, 4); R('#6a1a1a', x - 3, y - 15, 6, 2); R(o.lit ? '#ff2a2a' : '#a01818', x - 2, y - 15, 4, 1);   // 血碗
+      for (const sx of [-11, 10]) { R('#e8e0c8', x + sx, y - 17, 2, 4); R('#ffd76a', x + sx, y - 19 - (Math.sin(t * 9 + sx) > 0 ? 1 : 0), 2, 2); }   // 蠟燭
+      if (!o.used || o.lit) glowPx(c, x, y - 12, 12, '#ff4a4a');
+    }
+  }
   /* 弓：逐格點出來（不旋轉貼圖，保持像素銳利）。pull＝拉弓程度 0→1，rel＝放箭後經過的秒數（弦會抖） */
   function bowPx(c, x, y, ang, pull, rel, fl) {
     const cs = Math.cos(ang), sn = Math.sin(ang), pts = [], put = (lx, ly, col) => pts.push([Math.round(x + lx * cs - ly * sn), Math.round(y + lx * sn + ly * cs), col]);
@@ -364,6 +401,7 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
       const [x, y] = P2(o.x, o.y);
       if (o.kind === 'npctalk') return;
       if (o.kind === 'merchant') { shadow(c, x, y, 9); const tl = (n, X, Y) => { const r = T[n]; if (r) c.drawImage(img, r[0], r[1], r[2], r[3], X, Y, r[2], r[3]); }; tl('crate', x - 24, y - 20); tl('chest_full_open_anim_f2', x + 9, y - 12); tl('flask_big_green', x - 22, y - 4); tl('flask_big_red', x + 12, y + 2); { const f = Q.puca[Math.floor(t * 2.5) % 2]; blit(c, f, [0, 0, f.width, f.height], x, y, 1, false, 1, 1); } const cr = fr('coin_anim', Math.floor(t * 8) % 4); c.drawImage(img, cr[0], cr[1], cr[2], cr[3], x + 14, y - 16, cr[2], cr[3]); }
+      else if (o.kind !== 'fountain') propPx(c, o, x, y, t);
       else { const R = Math.round(o.r * K); c.fillStyle = OUT; c.beginPath(); c.ellipse(x, y - 2, R + 2, R * 0.7 + 2, 0, 0, TAU); c.fill(); c.fillStyle = '#6f7c84'; c.beginPath(); c.ellipse(x, y - 2, R + 1, R * 0.7 + 1, 0, 0, TAU); c.fill(); c.fillStyle = o.used ? '#1c2a30' : '#2fc7b0'; c.beginPath(); c.ellipse(x, y - 3, R - 2, R * 0.7 - 2, 0, 0, TAU); c.fill(); if (!o.used) { c.fillStyle = '#dcfff5'; c.fillRect(x - 3 + Math.round(Math.sin(t * 2) * 3), y - 4, 2, 1); c.fillRect(x + 2, y - 2 - Math.floor(t * 3) % 2, 1, 1); } c.fillStyle = '#5a4028'; c.fillRect(x - R - 2, y - 24, 2, 22); c.fillStyle = '#3f8a4a'; c.fillRect(x - R - 6, y - 30, 10, 7); c.fillRect(x - R - 3, y - 33, 6, 3); }
     } });
     for (const e of G.enemies) {

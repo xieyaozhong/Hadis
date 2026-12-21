@@ -477,7 +477,7 @@ const GFX = { on: false, state: 'none', progress: 0, err: null, shadows: true };
         add('chest_gold', 46, -34, 0.62, -0.5); add('coin_stack_large', 60, 2, 0.5, 0); add('barrel_large', -50, -30, 0.6, 0); add('crates_stacked', -40, 30, 0.5, 0.4); add('coin_stack_small', 30, 34, 0.6, 1);
         const lamp = new THREE.PointLight(0xffd890, 1.4, 260, 0); lamp.position.set(10, 70, 30); g.add(lamp); roomTrash.push(lamp);
         up = (t, dt) => { a.mixer.update(dt); a.look(false, 1, null); g.visible = G.room.objs.includes(o); };   // 普卡翻臉後攤子收起來
-      } else {
+      } else if (o.kind === 'fountain') {
         const sm = keepR(lam(0x6f7c84)), wm = keepR(basic(0x2fc7b0)), R = o.r * 1.05;
         for (let i = 0; i < 11; i++) { const an = i / 11 * TAU, s = new THREE.Mesh(GEO.dod, sm); s.scale.set(10 + i * 7 % 4, 9 + i * 5 % 4, 9); s.position.set(Math.cos(an) * R, 8, Math.sin(an) * R); s.rotation.y = i; s.castShadow = true; g.add(s); }
         const w = new THREE.Mesh(keepR(new THREE.CircleGeometry(R * 0.95, 20)), wm); w.rotation.x = -Math.PI / 2; w.position.y = 9; g.add(w);
