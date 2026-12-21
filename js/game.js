@@ -541,6 +541,7 @@ function killEnemy(e) {
   if (e.elite || e.boss) { const d = e.boss ? 0 : 3; if (d) { run.dark += d; notice('+' + d + ' 歐甘石', '#c08bff'); } }
   if (e.boss) {
     if (!window.BT) { const first = !Story.st().kills[e.kind]; gainRune(ownerRune(e.kind), first ? 3 : 1, 2.2); }   // 首領掉自己的符號：第一次打倒給 3 塊，之後 1 塊
+    Music.set('calm');                                       // 首領倒下：配樂淡出
     Story.bossKill(e.kind); G.slowT = 1.6; shake(22); flashScreen('#ffffff', 0.55, 0.6); Sfx.play('explode'); hitstop(0.2); buzz([40, 60, 140]);
     for (const o of G.enemies) if (o !== e && !o.dead) { o.dead = true; burst(o.x, o.y, 10, '#9fffd8'); }
     G.projs = G.projs.filter(p => p.from !== 'e'); G.teles = G.teles.filter(t => t.from === 'p'); G.zones = G.zones.filter(z => z.from === 'p');
@@ -687,7 +688,7 @@ function enterRoom(d) {
   P.x = room.W - 120; P.y = room.H - 120; P.aim = P.moveAng = -2.356; P.px = P.py = 0; P.dashT = 0; P.blood = 0; P.trail = []; P.inv = 0.6;
   G.cam.x = isoX(P.x, P.y); G.cam.y = isoY(P.x, P.y) - 60;
   const b = BIOMES[run.biome];
-  Music.set(d.type === 'boss' ? 'boss' : b.music);
+  Music.set(d.type === 'boss' ? 'boss:' + bossDef().id : b.music);   // 每位首領各有專屬曲
   const wick = ksv('pilgrim'); if (wick && d.type === 'boss') after(0.6, () => { healPlayer(P.maxHp * wick / 100); notice('旅人的燈芯', '#ffe8a0'); });
   if (run.roomNo === 1) banner(b.name, b.sub, b.pal.trim);
   else if (d.type === 'rest') notice('普卡的營火');

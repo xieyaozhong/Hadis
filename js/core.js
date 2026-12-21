@@ -150,10 +150,16 @@ const Music = {
     this.timer = setInterval(() => this.tick(), 90);
   },
   setOn(on) { if (this.gain) this.gain.gain.value = on ? 0.5 : 0; },
-  set(m) { if (this.mode !== m) { this.mode = m; this.step = 0; } },
+  set(m) {                                                  // boss:<首領 id> 換成那位首領的專屬曲；calm＝安靜（首領倒下後）
+    if (this.mode === m) return; this.mode = m; this.step = 0;
+    if (typeof BMus === 'undefined' || !Sfx.ctx || !this.gain) return;
+    if (m.slice(0, 5) === 'boss:' && BMus.SONGS[m.slice(5)]) BMus.play(m.slice(5)); else if (BMus.on) BMus.stop();
+  },
   tick() {
     const c = Sfx.ctx; if (!c || !SAVE.music || c.state !== 'running') { if (c) this.next = c.currentTime + 0.1; return; }
-    const sc = this.scales[this.mode] || this.scales.hub, boss = this.mode === 'boss', hub = this.mode === 'hub';
+    if (this.mode.slice(0, 5) === 'boss:' && typeof BMus !== 'undefined') { if (!BMus.on && BMus.SONGS[this.mode.slice(5)]) BMus.play(this.mode.slice(5)); if (BMus.on) { BMus.tick(c); this.next = c.currentTime + 0.1; return; } }
+    if (this.mode === 'calm') { this.next = c.currentTime + 0.1; return; }
+    const sc = this.scales[this.mode] || this.scales[this.mode.slice(0, 4)] || this.scales.hub, boss = this.mode.slice(0, 4) === 'boss', hub = this.mode === 'hub';
     const deg = n => { const L = sc.notes.length - 1, o = Math.floor(n / L); return sc.root * Math.pow(2, (sc.notes[((n % L) + L) % L] + o * 12) / 12); };
     while (this.next < c.currentTime + 0.25) {
       const s = this.step++, d = this.next - c.currentTime, bar = Math.floor(s / 24), tune = this.tunes[bar % 4 === 3 ? 1 : bar % 2];
