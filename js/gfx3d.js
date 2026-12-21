@@ -236,7 +236,7 @@ const GFX = { on: false, state: 'none', progress: 0, err: null, shadows: true };
   };
   function enemyAnim(a, e, dt) {
     const A = a.K.anim; let st;
-    if (e.state === 'spawn') st = 'spawn'; else if (e.anim === 'windup') st = 'windup'; else if (e.anim === 'strike') st = 'strike'; else if (e.anim === 'roar') st = 'roar';
+    if (e.state === 'spawn') st = 'spawn'; else if (e.dashing && A.move) st = 'dash'; else if (e.anim === 'windup') st = 'windup'; else if (e.anim === 'strike') st = 'strike';   // 衝刺時改播全速奔跑 else if (e.anim === 'roar') st = 'roar';
     else if (e.anim === 'hurt' && e.stun > 0) st = 'hurt'; else if (e.lasers) st = 'laser'; else st = e.moving ? 'move' : 'idle';
     if (st === a.st) { if (st === 'move') a.set(A.move, { speed: clamp(e.speed / 120, 0.8, 1.9) }); return; }
     const prev = a.st;
@@ -244,6 +244,7 @@ const GFX = { on: false, state: 'none', progress: 0, err: null, shadows: true };
     a.st = st;
     switch (st) {
       case 'spawn': { const c = CLIPS[A.spawn || 'Spawn_Ground'], from = A.spawnFrom || 0; a.set(A.spawn || 'Spawn_Ground', { once: true, fade: 0, from, speed: (c.duration - from) / Math.max(0.3, e.st) }); break; }
+      case 'dash': a.set(CLIPS.Running_B ? 'Running_B' : A.move, { speed: 1.8, fade: 0.08 }); break;
       case 'windup':
         if (A.wind) a.set(A.wind, { fade: 0.12 });
         else if (A.throw) { a.set(A.throw, { once: true, from: 0.32, speed: 1.15, restart: true }); a.lock = 0.6; }

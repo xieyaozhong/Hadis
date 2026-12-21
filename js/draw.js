@@ -272,6 +272,19 @@ function drawGround(t) {
       c.strokeStyle = rgba(mixHex(bm.color, '#ffffff', 0.4), 0.95 * (1 - k)); c.lineWidth = 12 * (1 - k) + 1.5; c.beginPath(); c.arc(bm.x, bm.y, bm.r * (0.55 + k * 0.75), 0, TAU); c.stroke(); }
   }
   // 特效環
+  const gco = c.globalCompositeOperation; c.globalCompositeOperation = 'source-over';   // 地裂是暗色，不能用疊加模式
+  for (const k of G.cracks || []) {                        // 跳砸落地留下的地裂
+    const a = 1 - Math.pow(k.t / k.dur, 2); c.strokeStyle = rgba('#1a120c', 0.55 * a); c.lineWidth = 3; c.lineCap = 'round';
+    for (let i = 0; i < 8; i++) { let rs = k.seed + i * 7.3, an = i / 8 * TAU + Math.sin(rs) * 0.3, px = k.x, py = k.y; c.beginPath(); c.moveTo(px, py); const L = k.r * (0.55 + 0.45 * Math.abs(Math.sin(rs * 1.7)));
+      for (let j = 1; j <= 3; j++) { an += Math.sin(rs * j) * 0.35; px = k.x + Math.cos(an) * L * j / 3; py = k.y + Math.sin(an) * L * j / 3; c.lineTo(px, py); } c.stroke(); }
+    c.fillStyle = rgba('#1a120c', 0.25 * a); c.beginPath(); c.ellipse(k.x, k.y, k.r * 0.32, k.r * 0.32, 0, 0, TAU); c.fill();
+  }
+  c.globalCompositeOperation = gco;
+  for (const e of G.enemies) if (e.dashing) {              // 衝刺的速度線
+    const ang = Math.atan2(e.dy || 0, e.dx || 1), cs = Math.cos(ang), sn = Math.sin(ang); c.lineCap = 'round';
+    for (let i = 0; i < 5; i++) { const off = (i - 2) * e.r * 0.42, L = e.r * (1.6 + ((i * 7 + Math.floor(G.t * 30)) % 5) * 0.45), sx = e.x - cs * e.r * 0.9 - sn * off, sy = e.y - sn * e.r * 0.9 + cs * off;
+      c.strokeStyle = rgba('#ffffff', 0.5 - Math.abs(i - 2) * 0.12); c.lineWidth = i === 2 ? 4 : 2.5; c.beginPath(); c.moveTo(sx, sy); c.lineTo(sx - cs * L, sy - sn * L); c.stroke(); }
+  }
   for (const r of G.rings) { const k = r.t / r.dur, rr = r.r * (0.35 + 0.65 * k); if (r.fill) { c.fillStyle = rgba(r.color, 0.3 * (1 - k)); circ(c, r.x, r.y, rr); } c.strokeStyle = rgba(r.color, 1 - k); c.lineWidth = 6 * (1 - k) + 1; c.beginPath(); c.arc(r.x, r.y, rr, 0, TAU); c.stroke(); }
   // 互動圈
   if (G.interact) { const it = G.interact; c.strokeStyle = rgba('#ffffff', 0.5 + 0.3 * Math.sin(t * 5)); c.lineWidth = 3; c.setLineDash([14, 10]); c.lineDashOffset = -t * 30; c.beginPath(); c.arc(it.x, it.y, 46, 0, TAU); c.stroke(); c.setLineDash([]); }

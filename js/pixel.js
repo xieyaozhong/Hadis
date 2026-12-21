@@ -199,10 +199,14 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
     const cfg = S[e.kind] || S.sluagh, a = scrAng(e.facing), flip = Math.cos(a) < 0, sp = e.state === 'spawn', wu = e.anim === 'windup', stk = e.anim === 'strike';
     const ho = ghost ? [0, 0] : hitOff(e); let [x, y] = P2(e.x + ho[0], e.y + ho[1]); const s = (cfg.s || 1) * (e.mini ? 2 : 1), k = sp ? clamp(1 - e.st / (e.boss ? 1.5 : 0.75), 0.05, 1) : 1, fl = e.flash > 0 || ghost;
     const al = (ghost ? ghost.a : e.alpha) * (cfg.alpha || 1) * (sp ? Math.min(1, k * 2) : 1); if (wu) x += Math.round(Math.sin(t * 46));
-    const lift = (cfg.float ? cfg.float + Math.round(Math.sin(t * 2.4 + e.t) * 1.5) : 0) + (ghost ? 0 : Math.round(jumpK(e) * 14)), sq = ghost ? ghost.sq : 1;
-    if (!sp && !ghost) shadow(c, x, y, Math.max(4, e.r * K * (PB.kinds[e.kind] || PB.hasMini(e) ? 1.25 : 0.9)));
-    if (PB.hasMini(e)) { PB.drawMini(c, e, t, x, y, flip, fl, al, k, ghost); return; }   // 菁英小首領：專屬造型
-    if (PB.kinds[e.kind]) { PB.draw(c, e, t, x, y, flip, fl, al, k, ghost); return; }   // 首領：原尺寸逐格繪製（pxboss.js）
+    const lift = (cfg.float ? cfg.float + Math.round(Math.sin(t * 2.4 + e.t) * 1.5) : 0) + Math.round((ghost ? ghost.z || 0 : jumpK(e)) * 14), sq = ghost ? ghost.sq : 1;
+    if (!ghost && e.trail) e.trail.forEach((p, i) => drawEnemy(c, Object.assign(Object.create(e), { x: p.x, y: p.y, facing: p.facing, trail: null }), t, { a: 0.1 + i * 0.05, sq: 1, z: p.z }));   // 衝刺／跳躍的殘影
+    if (!sp && !ghost) shadow(c, x, y, Math.max(3, e.r * K * (PB.kinds[e.kind] || PB.hasMini(e) ? 1.25 : 0.9) * (1 - jumpK(e) * 0.45)));
+    let squash = 1; if (!ghost && e.jump) { const q = (e.t - e.jump.t0) / e.jump.dur; squash = q < 0.3 ? 1.16 : q > 0.78 ? 1.06 : 1; } else if (!ghost && e.landT && G.t - e.landT < 0.14) squash = 0.8;   // 起跳拉長、落地壓扁
+    const lean = !ghost && e.dashing ? (flip ? -0.22 : 0.22) : 0, warp = (squash !== 1 || lean) && e.kind !== 'wisp' && e.kind !== 'ogham' && e.steedT === undefined;   // 衝刺時身體往前傾
+    if (warp) { c.save(); c.transform(1 / Math.sqrt(squash), 0, -lean, squash, x - x / Math.sqrt(squash) + lean * y, y - squash * y); }
+    if (PB.hasMini(e)) { PB.drawMini(c, e, t, x, y, flip, fl, al, k, ghost); if (warp) c.restore(); return; }   // 菁英小首領：專屬造型
+    if (PB.kinds[e.kind]) { PB.draw(c, e, t, x, y, flip, fl, al, k, ghost); if (warp) c.restore(); return; }   // 首領：原尺寸逐格繪製（pxboss.js）
     if (e.kind === 'wisp') {                               // 鬼火：一團飄著的冷光，膨脹要炸時轉紅
       const by = y - 9 - Math.round(Math.sin(t * 3 + (e.t || 0)) * 2), r = 3 + (wu ? 1 + (Math.floor(t * 14) & 1) : 0), col = fl ? '#ffffff' : wu ? '#ff8a6a' : '#9ff5ff'; c.globalAlpha = al;
       c.fillStyle = OUT; c.fillRect(x - r - 1, by - r + 1, r * 2 + 3, r * 2 - 1); c.fillRect(x - r + 1, by - r - 1, r * 2 - 1, r * 2 + 3); c.fillStyle = col; c.fillRect(x - r, by - r + 1, r * 2 + 1, r * 2 - 1); c.fillRect(x - r + 1, by - r, r * 2 - 1, r * 2 + 1);
@@ -220,6 +224,7 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
     const archer = cfg.w === 'weapon_bow';
     if (archer && k >= 1 && !ghost) { const pull = wu && e.drawDur ? clamp((G.t - e.drawT0) / (e.drawDur * 0.85), 0, 1) : 0, rel = e.relT !== undefined ? G.t - e.relT : 9; bowPx(c, x + dir * (meta.hand[0] + 2) * s, y - meta.hand[1] * s - lift - 1 + (rel < 0.1 ? 0 : 0), a + (rel < 0.12 ? -dir * 0.08 : 0), pull, rel, fl); }
     else if (cfg.w && k >= 1 && !ghost) weapon(c, cfg.w, x + dir * meta.hand[0] * s, y - meta.hand[1] * s - lift, wrot, s);
+    if (warp) c.restore();
     if (cfg.coin && !ghost) { const cr = fr('coin_anim', Math.floor(t * 8) % 4); c.drawImage(img, cr[0], cr[1], cr[2], cr[3], x - 3, y - r[3] - 6 - Math.round(Math.sin(t * 5)), cr[2], cr[3]); }
     if (meta.eye && !ghost && k >= 1 && (wu || e.lasers || e.phase)) {   // 巴羅爾的邪眼睜開
       const z = s * 2, ex = x + dir * meta.eye[0] * s, ey = y - meta.eye[1] * s; c.fillStyle = INKC; c.fillRect(ex - z * 2.5 - 1, ey - z - 1, z * 5 + 2, z * 2 + 2); c.fillStyle = e.lasers ? '#fff8d8' : '#ffd0a0'; c.fillRect(ex - z * 2.5, ey - z, z * 5, z * 2); c.fillStyle = e.lasers ? '#ffffff' : '#ff3a0a'; c.fillRect(ex - z, ey - z, z * 2, z * 2); c.fillStyle = INKC; c.fillRect(ex - z / 2, ey - z / 2, z, z);

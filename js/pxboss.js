@@ -626,7 +626,7 @@ const PB = (function () {
   MINI_API.drawMini = function (c, e, t, x, y, flip, fl, al, k, ghost) {
     const A = MA[e.mini.id], dir = flip ? -1 : 1, wu = e.anim === 'windup' || e.anim === 'roar', stk = e.anim === 'strike' || e.anim === 'whirl', mv = e.moving || (stk && e.mode === 'dir'), clip = ghost ? ghost.sq : k, ph = e.phase ? 1 : 0;
     const pose = wu ? 'wind' : stk ? 'strike' : mv ? 'move' : 'idle', speed = A.spin ? (mv ? 26 : stk ? 18 : 6) : pose === 'move' ? 9 : 3, f = pose === 'wind' && !A.spin ? 0 : Math.floor((t + (e.t || 0)) * speed) % 4;
-    const s = get('mn' + e.mini.id + f + pose + ph, () => A.frame(f, pose, ph)), lift = ghost ? 0 : Math.round(jumpK(e) * 34 + (A.float ? A.float + Math.sin(t * 2.6 + (e.t || 0)) * 2 : 0)), Y = y - lift, live = clip >= 1 && !ghost, h = s.meta.hand;
+    const s = get('mn' + e.mini.id + f + pose + ph, () => A.frame(f, pose, ph)), lift = ghost ? Math.round((ghost.z || 0) * 34) : Math.round(jumpK(e) * 34 + (A.float ? A.float + Math.sin(t * 2.6 + (e.t || 0)) * 2 : 0)), Y = y - lift, live = clip >= 1 && !ghost, h = s.meta.hand;
     if (live && ph) glow(c, x, Y - A.top * 0.5, A.top * 0.45, rgba(e.mini.color, 0.16));
     const rot = A.wep ? (e.anim === 'whirl' ? t * 22 : dir * A.rot[pose]) : 0, behind = A.wep && A.back && A.back[pose];
     if (behind && live) wield(c, A.wep, x + dir * h[0], Y + h[1], rot, fl);
@@ -682,7 +682,7 @@ const PB = (function () {
       return;
     }
     if (e.kind === 'beowulf') {
-      const armed = e.phase ? 0 : 1, up = ghost ? 0 : Math.round(jumpK(e) * 44), air = up > 2, roar = e.anim === 'roar', pose = air ? 'leap' : wu || roar ? 'wind' : stk && mv ? (armed ? 'bash' : 'strike') : stk ? 'strike' : mv ? 'run' : 'idle';
+      const armed = e.phase ? 0 : 1, up = ghost ? Math.round((ghost.z || 0) * 44) : Math.round(jumpK(e) * 44), air = ghost ? (ghost.z || 0) > 0.05 : up > 2, roar = e.anim === 'roar', pose = air ? 'leap' : wu || roar ? 'wind' : stk && mv ? (armed ? 'bash' : 'strike') : stk ? 'strike' : mv ? 'run' : 'idle';
       const f = pose === 'wind' || pose === 'strike' || pose === 'leap' ? 0 : f4(pose === 'idle' ? 3 : 10), s = get('bw' + f + pose + armed, () => beowulf(f, pose, armed)), h = s.meta.hand, rot = dir * (air ? -0.35 : wu || roar ? -0.55 : pose === 'bash' ? -2.2 : stk ? 2.0 : 0.25), back = wu || roar || air || pose === 'bash', live = clip >= 1;
       if (armed && back && live) wield(c, GSWORD, x + dir * h[0], y - up + h[1], rot, fl);
       blit(c, s, x, y - up, flip, al, clip, fl);

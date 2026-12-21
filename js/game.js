@@ -115,6 +115,28 @@ function updateRanger(dt) {
   if (R.cd <= 0 && foes.length) { const tg = foes.reduce((b, x) => dist(e, x) < dist(e, b) ? x : b); e.lookAt = R.tg = tg; e.anim = 'windup'; R.shotT = 0.38; R.cd = rand(0.95, 1.45); }
   if (G.room.cleared && !R.bye) { R.bye = true; after(0.7, () => { if (!e.dead && e.passive) say(e, pick(RANGER.helpEnd)); }); after(3.4, rangerLeave); }
 }
+/* 衝刺與跳砸的動態（所有畫風共用）：衝刺一路揚塵、留殘影、起步與煞車揚起一團土；跳砸起跳揚塵、空中殘影、落地震波與地裂 */
+function motionFx(dt) {
+  for (const e of G.enemies) {
+    if (e.dead || e.passive || e.state !== 'active') { e.trail = null; e._dash = e._air = false; continue; }
+    const dash = e.mode === 'dir' && (e.dspeed || 0) >= 420 && !e.jump, air = !!e.jump, big = e.boss ? 2 : e.mini || e.elite ? 1.4 : 1;
+    e.dashing = dash;
+    if (dash || air) { e.trailT = (e.trailT || 0) - dt; if (e.trailT <= 0) { e.trailT = 0.035; (e.trail = e.trail || []).push({ x: e.x, y: e.y, facing: e.facing, t: G.t, z: jumpK(e) }); if (e.trail.length > 5) e.trail.shift(); } }
+    if (e.trail) { e.trail = e.trail.filter(p => G.t - p.t < 0.2); if (!e.trail.length) e.trail = null; }
+    const bx = e.x - (e.dx || 0) * e.r, by = e.y - (e.dy || 0) * e.r;
+    if (dash && !e._dash) { burst(bx, by, Math.round(8 * big), '#c8b89a', { s1: 160, vz1: 120, g: 300, z: 4, glow: false }); ringFx(e.x, e.y, e.r * 1.7, '#e8dcc0', 0.25); Sfx.play('whoosh'); }   // 起步：腳下炸開一圈
+    if (dash) { e.dustT = (e.dustT || 0) - dt; if (e.dustT <= 0) { e.dustT = 0.045; burst(bx + rand(-6, 6), by + rand(-6, 6), Math.round(2 * big), '#b8a888', { s0: 10, s1: 70, vz1: 90, g: 220, z: 3, glow: false }); } }   // 一路揚塵
+    if (!dash && e._dash) burst(e.x + (e.dx || 0) * e.r * 0.6, e.y + (e.dy || 0) * e.r * 0.6, Math.round(10 * big), '#c8b89a', { s1: 200, vz1: 140, g: 300, z: 4, glow: false });   // 煞車
+    if (air && !e._air) { ringFx(e.x, e.y, e.r * 1.9, '#e8dcc0', 0.3); burst(e.x, e.y, Math.round(10 * big), '#c8b89a', { s1: 180, vz1: 260, g: 420, z: 4, glow: false }); Sfx.play('whoosh'); }   // 起跳
+    if (!air && e._air) { e.landT = G.t; landFx(e.x, e.y, e.r * 2.6 * Math.min(1.6, big), big); }   // 落地
+    e._dash = dash; e._air = air;
+  }
+}
+function landFx(x, y, r, big) {
+  ringFx(x, y, r, '#f0e6d0', 0.4); ringFx(x, y, r * 0.65, '#c8b89a', 0.3, true);
+  burst(x, y, Math.round(14 * big), '#c8b89a', { s1: 260, vz1: 300, g: 520, z: 4, glow: false }); burst(x, y, Math.round(6 * big), '#5a4a3a', { s1: 200, vz1: 380, g: 760, z: 4, glow: false });
+  G.cracks.push({ x, y, r: r * 0.85, t: 0, dur: 1.5, seed: Math.random() * 1000 }); if (G.cracks.length > 12) G.cracks.shift(); shake(2.5 * big); Sfx.play('thud');
+}
 function isCalm() { return !G.enemies.some(e => !e.dead && !e.passive); }
 function after(t, fn) { G.timers.push({ t, fn }); }
 function notice(text, color = '#ffe9b0') { G.notices.push({ text, color, t: 0 }); if (G.notices.length > 4) G.notices.shift(); }
@@ -653,7 +675,7 @@ function startRun() {
   enterRoom({ type: 'combat', reward: { type: 'boon', god: kd && kd.g === 'god' ? kw : pick(MAIN_GODS) } });
   if (kd) after(1.2, () => notice('佩戴信物：' + kd.name, '#8fe0c8'));
 }
-function resetLists() { G.enemies = []; G.projs = []; G.teles = []; G.zones = []; G.parts = []; G.texts = []; G.slashes = []; G.hits = []; G.cuts = []; G.arrows = []; G.ranger = null; G.says = []; G.booms = []; G.bolts = []; G.lobs = []; G.rings = []; G.timers = []; G.interact = null; }
+function resetLists() { G.enemies = []; G.projs = []; G.teles = []; G.zones = []; G.parts = []; G.texts = []; G.slashes = []; G.hits = []; G.cuts = []; G.arrows = []; G.cracks = []; G.ranger = null; G.says = []; G.booms = []; G.bolts = []; G.lobs = []; G.rings = []; G.timers = []; G.interact = null; }
 function enterRoom(d) {
   const run = G.run, P = G.P;
   if (d.nextBiome) { run.biome++; run.roomNo = 0; }
@@ -900,7 +922,8 @@ function update(rawDt) {
   for (const t of G.texts) { t.t += dt; t.z += 70 * dt; t.x += t.vx * dt; } G.texts = G.texts.filter(t => t.t < 0.8);
   for (const s of G.slashes) s.t += dt; G.slashes = G.slashes.filter(s => s.t < s.dur);
   for (const s of G.cuts) s.t += dt; G.cuts = G.cuts.filter(s => s.t < s.dur);
-  updateArrows(dt); updateRanger(dt);
+  updateArrows(dt); updateRanger(dt); motionFx(dt);
+  for (const k of G.cracks || []) k.t += dt; if (G.cracks) G.cracks = G.cracks.filter(k => k.t < k.dur);
   for (const h of G.hits) h.t += dt; G.hits = G.hits.filter(h => h.t < h.dur);
   if (G.booms) { for (const b of G.booms) b.t += dt; G.booms = G.booms.filter(b => b.t < 1.4); }
   if (G.flash) G.flash.t += rawDt;
