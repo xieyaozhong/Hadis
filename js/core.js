@@ -78,7 +78,7 @@ const Sfx = {
     const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t);
     if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, f + slide), t + dur);
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(dest || this.master); o.start(t); o.stop(t + dur + 0.02);
+    o.connect(g); g.connect(dest || this.bus || this.master); o.start(t); o.stop(t + dur + 0.02);
   },
   noise(dur, vol = 0.2, freq = 1200, q = 0.8, type = 'bandpass', delay = 0, slide = 0) {
     const c = this.ctx; if (!c) return; const t = c.currentTime + delay;
@@ -86,7 +86,7 @@ const Sfx = {
     const f = c.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(freq, t); f.Q.value = q;
     if (slide) f.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), t + dur);
     const g = c.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(f); f.connect(g); g.connect(this.master); s.start(t, Math.random()); s.stop(t + dur + 0.02);
+    s.connect(f); f.connect(g); g.connect(this.bus || this.master); s.start(t, Math.random()); s.stop(t + dur + 0.02);
   },
   last: {},
   play(n) {
@@ -124,8 +124,11 @@ const Sfx = {
       case 'deny': this.tone(170, 0.14, 'square', 0.1, -40); break;
       case 'door': this.noise(0.5, 0.22, 220, 0.6, 'lowpass', 0, 200); this.tone(98, 0.5, 'triangle', 0.16, 30); break;
       case 'clear': [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.3, 'sine', 0.11, 0, i * 0.09)); break;
-      case 'tele': this.tone(300, 0.2, 'sawtooth', 0.05, 320); break;
+      case 'tele': this.tone(300, 0.2, 'sawtooth', 0.032, 320); break;                                                               // 預警的提示音：壓低一點，讓位給敵人自己的聲音
       case 'spawn': this.noise(0.3, 0.12, 300, 1.2, 'bandpass', 0, 900); break;
+      case 'chord': [330, 415, 494, 659].forEach((f, i) => this.tone(f * (0.98 + Math.random() * 0.04), 0.5, 'triangle', 0.09, 0, i * 0.025)); break;
+      case 'caw': for (let i = 0; i < 2; i++) { this.tone(620 + Math.random() * 90, 0.11, 'sawtooth', 0.08, -240, i * 0.13); this.noise(0.09, 0.08, 1800, 2, 'bandpass', i * 0.13, -700); } break;
+      case 'laugh': for (let i = 0; i < 5; i++) this.tone(520 - i * 28, 0.07, 'square', 0.05, 90, i * 0.085); break;
       case 'slam': this.tone(92, 0.5, 'sine', 0.5, -68); this.noise(0.09, 0.4, 2600, 0.6, 'highpass'); this.noise(0.55, 0.42, 260, 0.5, 'lowpass', 0, -200); this.noise(0.5, 0.12, 900, 0.8, 'bandpass', 0.12, -600); break;   // 重砸：低頻下墜＋脆裂＋碎石滾落
       case 'crash': this.noise(0.12, 0.4, 3400, 0.6, 'highpass'); this.noise(0.4, 0.4, 420, 0.6, 'lowpass', 0, -300); this.tone(78, 0.3, 'sine', 0.36, -40); this.noise(0.3, 0.14, 1600, 1.2, 'bandpass', 0.1, -900); break;
       case 'cleave': this.noise(0.24, 0.34, 3200, 0.5, 'bandpass', 0, -2700); this.tone(1250, 0.12, 'triangle', 0.05, -700); this.tone(96, 0.16, 'sine', 0.2, -40); break;                                           // 大型武器劈開空氣
@@ -141,6 +144,7 @@ const Sfx = {
       case 'defy': [220, 277, 330, 440, 554].forEach((f, i) => this.tone(f, 0.6, 'sawtooth', 0.09, 0, i * 0.06)); break;
       case 'death': this.tone(220, 1.4, 'sawtooth', 0.22, -170); this.noise(1.2, 0.2, 300, 0.6, 'lowpass', 0, -200); break;
       case 'win': [392, 523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.9, 'triangle', 0.12, 0, i * 0.12)); break;
+      default: if (this.FX && this.FX[n]) this.FX[n].call(this);   // 敵人的聲音在 foesfx.js
     }
   }
 };

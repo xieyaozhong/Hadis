@@ -65,6 +65,7 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
     const out = [], H = o.H || 24, bw = o.bw || 8, hw = o.hw || 8, hh = o.noHead ? 0 : o.hh || 7, leg = o.robe || o.ghost ? 0 : o.leg || 5, up = o.up || 4, cw = Math.max(bw, hw) + 24, ch = H + up + 6, C = o.c, meta = { leg, hand: [(bw >> 1) + 1, leg + 4] }, hands = [];
     const dim = col => col && col[0] === '#' ? shade(col, -0.28) : col, AL = o.armLen || 5, big = bw >= 12 ? 1.5 : 1;
     for (let i = 0; i < POSES.length; i++) {
+      if (o.only && !o.only.includes(i)) { hands.push(null); out.push(null); continue; }   // NPC 每個姿勢只需要其中一兩格
       const S = POSES[i], c = mk(cw, ch), x = c.getContext('2d'), R = (col, X, Y, W, Hh) => { if (!col || W <= 0 || Hh <= 0) return; x.fillStyle = col; x.fillRect(Math.round(X), Math.round(Y), W, Hh); };
       const run = !!S.run, ph = S.ph || 0, f = run ? 2 + ph : i === 1 ? 1 : 0, bob = Math.min(S.bob || 0, leg ? leg - 2 : 2), lean = S.lean || 0, l2 = Math.round(lean / 2), gy = ch - 2, cx = cw >> 1;
       const bodyH = H - leg - hh - (leg ? 0 : bob), bt = gy - leg - bodyH + 1, bT = bt + (leg ? bob : 0), bH = bodyH - (leg ? bob : 0), bl = cx - (bw >> 1) + l2, hx = cx - (hw >> 1) + 1 + lean + (S.head || 0), ht = bt - hh + (leg ? bob : 0) + (S.head ? 1 : 0), A = leg >= 7 ? 4 : leg >= 6 ? 3 : 2;
@@ -93,7 +94,7 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
         if (C.beard) R(C.beard, hx + hw - 6 - bk, ht + hh - 2, 6, 2 + (o.beardLen || 2));
       }
       if (!o.noArm) limb(C.arm || C.skin, C.skin, ax, bT + 2, ax + arm[0], bT + 1 + AL + arm[1]);
-      if (o.ex) o.ex(g);
+      if (o.ex) o.ex(g); (meta.hs = meta.hs || {})[i] = meta.hand;
       hands.push([meta.hand[0] + l2 + (run ? Math.sign(sw) : 0) + Math.round(arm[0]), meta.hand[1] - bob - Math.round(run ? 0 : arm[1])]);
       out.push(o.noOutline ? c : outline(c, o.outlineCol));
     }
@@ -625,12 +626,23 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
   };
 
   /* 敵人的光彈：光暈與彈體先畫成小圖，滿場彈幕時不必每顆都重算漸層 */
-  const orbs = {};
+  const orbs = {}, GLY = {};
+  /* 有樣子的彈幕：音符、羽毛、葉子、鬃毛、渡鴉、金幣。朝飛行方向轉 16 個角度，每種先畫好 */
+  function glyphSpr(k, col, f) {
+    const id = k + col + f; if (GLY[id]) return GLY[id]; const c = mk(19, 19), x = c.getContext('2d'), R = (cl, X, Y, w, h) => { x.fillStyle = cl; x.fillRect(9 + X, 9 + Y, w, h); }, L = mixHex(col, '#ffffff', 0.6);
+    if (k === 'note') { R(L, 1, -6, 1, 8); R(L, 2, -6, 3, 1); R(L, 4, -5, 1, 2); R(col, -2, 1, 4, 3); R('#ffffff', -1, 1, 1, 1); }
+    else if (k === 'coin') { const w = [4, 3, 1, 3][f]; R(col, -w, -4, w * 2 + 1, 9); R('#fff3b0', -w, -4, Math.max(1, w), 9); if (w > 2) R('#b8862a', 0, -2, 1, 5); }
+    else { x.translate(9.5, 9.5); x.rotate(f / 16 * TAU); x.translate(-9.5, -9.5); if (k === 'feather') { R(col, -6, -1, 11, 3); R(L, -6, 0, 12, 1); R('#ffffff', 4, 0, 3, 1); R(mixHex(col, '#000000', 0.35), -4, -2, 6, 1); } else if (k === 'leaf') { R(col, -4, -2, 8, 5); R(L, -5, 0, 11, 1); R(col, -6, -1, 2, 3); R('#ff4a4a', -1, -1, 1, 1); } else { R(L, -7, 0, 14, 1); R(col, -7, -1, 9, 3); R('#ffffff', 5, 0, 3, 1); } }
+    x.setTransform(1, 0, 0, 1, 0, 0); return GLY[id] = outline(c, '#15101c');
+  }
   function orbPx(c, p) {
-    const key = p.color + p.r; let s = orbs[key]; if (!s) { const R = Math.ceil(p.r * 2.8 * K) + 1, m = mk(R * 2 + 1, R * 2 + 1), x = m.getContext('2d'), g = x.createRadialGradient(R + 0.5, R + 0.5, 0, R + 0.5, R + 0.5, R); g.addColorStop(0, rgba(p.color, 0.6)); g.addColorStop(1, rgba(p.color, 0)); x.fillStyle = g; x.fillRect(0, 0, R * 2 + 1, R * 2 + 1);
+    const col = p.g === 'raven' || p.g === 'bristle' && p.color === '#6a4a3a' ? '#c9a8ff' : p.color /* 深色的渡鴉與鬃毛：光暈用亮色，暗處才看得見 */, key = col + p.r; let s = orbs[key]; if (!s) { const R = Math.ceil(p.r * 2.8 * K) + 1, m = mk(R * 2 + 1, R * 2 + 1), x = m.getContext('2d'), g = x.createRadialGradient(R + 0.5, R + 0.5, 0, R + 0.5, R + 0.5, R); g.addColorStop(0, rgba(col, 0.6)); g.addColorStop(1, rgba(col, 0)); x.fillStyle = g; x.fillRect(0, 0, R * 2 + 1, R * 2 + 1);
       const b = mk(R * 2 + 1, R * 2 + 1), y = b.getContext('2d'), dot = (r, col, o) => { y.fillStyle = col; const q = Math.max(1, r * K); for (let j = -Math.ceil(q); j <= Math.ceil(q); j++) { const w = Math.sqrt(Math.max(0, q * q - j * j)); if (w < 0.4) continue; y.fillRect(R - Math.round(w) + o, R + j + o, Math.round(w) * 2 + 1, 1); } }; dot(p.r + 2.6, '#18060a', 0); dot(p.r, p.color, 0); dot(p.r * 0.6, mixHex(p.color, '#ffffff', 0.6), 0); y.fillStyle = '#ffffff'; y.fillRect(R, R - 1, 1, 1); s = orbs[key] = { R, m, b }; }
     const [x, y] = P2(p.x, p.y, p.z), v = Math.hypot(p.vx, p.vy) || 1, ux = p.vx / v, uy = p.vy / v; c.globalCompositeOperation = 'lighter'; c.drawImage(s.m, x - s.R, y - s.R);
-    c.fillStyle = p.color; for (let i = 1; i <= 3; i++) { const w = Math.max(1, Math.round(p.r * (1 - i * 0.2) * K * 1.7)), d = i * p.r * 1.15 * K; c.globalAlpha = 0.42 / i; c.fillRect(Math.round(x - ux * d - w / 2), Math.round(y - uy * d - w / 2), w, w); } c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.drawImage(s.b, x - s.R, y - s.R);
+    c.fillStyle = p.color; for (let i = 1; i <= 3; i++) { const w = Math.max(1, Math.round(p.r * (1 - i * 0.2) * K * 1.7)), d = i * p.r * 1.15 * K; c.globalAlpha = 0.42 / i; c.fillRect(Math.round(x - ux * d - w / 2), Math.round(y - uy * d - w / 2), w, w); } c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+    if (p.g === 'raven') { BFX.ravenPx(c, x, y, p.vx >= 0, p.x * 0.01); return; }
+    if (p.g) { const g = glyphSpr(p.g, p.color, p.g === 'note' ? 0 : p.g === 'coin' ? Math.floor(p.t * 14) % 4 : ((Math.round(Math.atan2(p.vy, p.vx) / TAU * 16) % 16) + 16) % 16); c.drawImage(g, x - (g.width >> 1), y - (g.height >> 1) + (p.g === 'note' ? Math.round(Math.sin(p.t * 12) * 2) : 0)); return; }
+    c.drawImage(s.b, x - s.R, y - s.R);
   }
 
   /* ---------- 每幀：世界畫在低解析度的底層畫布 ---------- */

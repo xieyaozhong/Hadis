@@ -62,6 +62,7 @@
       run.minis = []; enterRoom({ type: 'combat', reward: null, elite: true });
       G.room.waves = [[{ kind: cur.mini.kind, elite: true, mini: cur.mini }]]; G.room.waveIdx = 0; G.room.waveDelay = 0.8;
     } else { run.alt = { [cur.b]: cur.id }; enterRoom({ type: 'boss', reward: null }); }
+    if (PX.on) PX.warm(cur.mini ? { kind: cur.mini.kind, mini: cur.mini } : { kind: cur.id, boss: true });   // 趁登場前把招式圖先畫好
     G.fade.a = 1; G.fade.dir = -1;
     T.stat = { t0: G.t, hits: 0, dmg: 0, name: cur.mini ? cur.mini.name : bossesOf(cur.b).find(d => d.id === cur.id).name };
     hud.innerHTML = '<span class="t" id="bt-t">0:00</span><button data-a="phase">下一階段</button><button data-a="kill">秒殺</button><button data-a="again">重來</button><button data-a="list">回清單</button>';

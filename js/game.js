@@ -47,7 +47,7 @@ function npcHit(e, slot, o) {                               // 被主角打：�
 }
 function provokeNpc(e) {
   const D = e.npc, room = G.room; e.dead = true; e.passive = false; if (!window.BT) room.npcFight = true; room.objs = room.objs.filter(o => o.npc !== e && !(D.merchant && o.kind === 'merchant')); if (D.merchant) { room.shop = null; room.solids = room.solids.filter(o => o.kind !== 'merchant'); }
-  const h = spawnEnemy(D.kind, e.x, e.y, { elite: true, mini: D }); h.st = 0.6; Sfx.play('roar'); shake(10); flashScreen(D.color, 0.35, 0.45); boomFx(e.x, e.y, 160, D.color); burst(e.x, e.y, 24, D.color, { s1: 360 });
+  const h = spawnEnemy(D.kind, e.x, e.y, { elite: true, mini: D }); h.st = 0.6; if (PX.on) PX.warm({ kind: D.kind, mini: D }); Sfx.play('roar'); shake(10); flashScreen(D.color, 0.35, 0.45); boomFx(e.x, e.y, 160, D.color); burst(e.x, e.y, 24, D.color, { s1: 360 });
 }
 function npcLoot(e) {
   const D = e.mini, out = D.loot() || {}; if (out.notice) notice(out.notice, D.color); Sfx.play('boon');
@@ -626,10 +626,11 @@ function updateTeles(dt) {
       t.done = true; if (t.cancel || (t.owner && t.owner.dead)) continue;
       if (t.from === 'e' && t.dmg && !t.visual) {
         if (playerInTele(t)) hurtPlayer(t.dmg, t.type === 'line' ? t.owner : t);
-        if (t.type === 'circle' || t.type === 'ring') { ringFx(t.x, t.y, t.r, t.color || '#ff5a4a', 0.3, true); if (t.boom) { if (!t.quiet || (G.booms || []).length < 6) Sfx.play('explode'); burst(t.x, t.y, 14, t.color || '#ff8a4a', { s1: 300 }); shake(5); boomFx(t.x, t.y, t.type === 'ring' ? t.r * 0.8 : t.r, t.color || '#ff8a4a'); } }
+        if (t.type === 'circle' || t.type === 'ring') { ringFx(t.x, t.y, t.r, t.color || '#ff5a4a', 0.3, true); if (t.boom) { Sfx.at(teleSnd(t), t, t.quiet && (G.booms || []).length > 5 ? 0.5 : 1);   /* 一口氣炸很多個時，後面的小聲一點 */ burst(t.x, t.y, 14, t.color || '#ff8a4a', { s1: 300 }); shake(5); boomFx(t.x, t.y, t.type === 'ring' ? t.r * 0.8 : t.r, t.color || '#ff8a4a'); } else Sfx.at(teleSnd(t), t, 0.6); }
+        if (t.type === 'line' && !t.beam && t.owner && (t.owner.boss || t.owner.mini)) Sfx.at(teleSnd(t), t.owner, 0.6);
         BFX.impact(t);                                      // 地裂、岩刺、碎石與鏡頭的反應（bossfx.js）
         if (t.type === 'cone' && !(t.owner && (t.owner.boss || t.owner.mini))) G.slashes.push({ x: t.x, y: t.y, ang: t.ang, range: t.r, arc: t.half * 2, t: 0, dur: 0.22, color: t.color || '#ff5a4a', dir: 1 });   // 扇形打下去時的一道弧光
-        if (t.beam && t.prop) Sfx.play('beam'); else if (t.beam) { G.slashes.push({ x: t.x, y: t.y, ang: t.ang, range: t.len, line: true, width: t.w, t: 0, dur: 0.3, color: t.color || '#c9a0ff', beam: true }); Sfx.play('beam'); }
+        if (t.beam && t.prop) { if (!(t.owner && t.owner.mini)) Sfx.at('beam', t.owner || t); } else if (t.beam) { G.slashes.push({ x: t.x, y: t.y, ang: t.ang, range: t.len, line: true, width: t.w, t: 0, dur: 0.3, color: t.color || '#c9a0ff', beam: true }); Sfx.play('beam'); }
       }
       if (t.onDone) t.onDone(t);
     }

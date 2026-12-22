@@ -166,7 +166,7 @@ const SCENES = [
     { name: '礁岸', hz: { a: 'water', o: 'geyser', col: '#7fe0c8' }, tint: 'rgba(40,150,140,0.32)', acc: '#7fe0c8', deco: ['puddle', 'shell', 'shell', 'star', 'reed'], prop: 'coral', wall: 'vines', lay: ['diag', 'ring', 'two', 'none'], pal: { trim: '#8fe6d6', glow: '#7fe0c8', ember: '#bff7ec', moss: '#2f8a80', void1: '#0a2e30', tileA: '#2f4f52', tileB: '#284548', floor: '#203a3c' } },
     { name: '觀星頂', hz: { a: 'ice', o: 'bar', col: '#c9a8ff' }, tint: 'rgba(110,80,220,0.3)', acc: '#c9a8ff', deco: ['stars', 'stars', 'rune'], prop: 'crystal', wall: 'icicles', lay: ['none', 'two', 'ring', 'four'], pal: { trim: '#d8c0ff', glow: '#c9a8ff', ember: '#e8dcff', void1: '#241a4a', tileA: '#3a3660', tileB: '#322e54', floor: '#2a2648' } }]
 ];
-/* 菁英房的小首領：每層四名，同一輪不重複。各有專屬造型（pxboss.js）、專屬招式與半血後的二階段（enemies.js 的 MINI_AI）。
+/* 菁英房的小首領：每層四名，同一輪不重複。各有專屬造型（pxboss.js）、專屬招式與半血後的二階段（minis.js 的 MINI_SET）。
    kind＝3D 畫風與舊版備援沿用哪種怪物的模型；hp＝血量倍數；dmg＝每招基礎傷害；say＝登場／二階段／倒下的台詞 */
 const MINIS = [
   [{ id: 'fachan', kind: 'fomor', name: '法漢', title: '一眼、一臂、一腿的山中巨人', color: '#7fb8ff', hp: 1.05, dmg: 10, speed: 150, r: 26,
