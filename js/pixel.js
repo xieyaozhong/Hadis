@@ -349,7 +349,6 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     c.globalAlpha = 1; const d = q.drop; if (d) { c.globalAlpha = clamp((q.T - q.t) * 4, 0, 1); weapon(c, d.n, x + Math.round(d.x), y + Math.round(d.y - d.z), d.rot + 1.2, 1); c.globalAlpha = 1; }
     for (const m of q.motes) { const k = 1 - m.t / m.l; c.fillStyle = k > 0.75 ? '#ffffff' : q.col; c.globalAlpha = Math.min(1, k * 1.6); c.fillRect(x + Math.round(m.x), y + Math.round(m.y), 1, 1); } c.globalAlpha = 1;
   }
-  function drawCrom(c, e, t) { PB.crom(c, e, t, P2, shadow); }
   /* 隨機事件的道具（像素）：許願井、仙女環、寶箱、奧格姆石碑、血誓祭壇 */
   /* ---------- 機關 ---------- */
   function ellPatch(h) {                                     // 淺水與薄冰：先畫好一片，之後只補反光
@@ -658,12 +657,12 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     for (const e of G.enemies) {
       if (e.hidden) continue;   // 普卡在攤子上時由攤子畫
       now.add(e); e._px = { hitAng: e.hitAng, hitCol: e.hitCol, phase: e.phase, mounted: e.mounted, last: e.last, fled: e.fled || e.passive, fell: e.fell, _wr: e._wr, kind: e.kind, x: e.x, y: e.y, r: e.r, t: e.t, facing: e.facing, elite: e.elite, mini: e.mini, boss: e.boss, moving: false, state: 'active', alpha: 1, flash: 0 };
-      if (e.segs) list.push({ y: e.y + 1, f: () => drawCrom(c, e, t) }); else list.push({ y: e.y, f: () => drawEnemy(c, e, t) });
+      if (e.segs) { for (const q of PB.cromParts(c, e, t, P2, shadow)) list.push(q); } else list.push({ y: e.y, f: () => drawEnemy(c, e, t) });
     }
-    if (PX.prev) for (const e of PX.prev) if (!now.has(e) && e._px && !e.segs) dying.push(newCorpse(Object.assign(e._px, { x: e.x, y: e.y, hitAng: e.hitAng, hitCol: e.hitCol, fell: e.fell, fled: e.fled || e.passive, phase: e.phase }), t));   // 剛倒下的敵人：死因要用當下的，不能用上一格的
+    if (PX.prev) for (const e of PX.prev) if (!now.has(e) && e._px) dying.push(e.segs ? PB.cromFall(e) : newCorpse(Object.assign(e._px, { x: e.x, y: e.y, hitAng: e.hitAng, hitCol: e.hitCol, fell: e.fell, fled: e.fled || e.passive, phase: e.phase }), t));   // 剛倒下的敵人：死因要用當下的，不能用上一格的
     PX.prev = now;
     const ddt = clamp(t - (PX.lt === undefined ? t : PX.lt), 0, 0.05); PX.lt = t;
-    for (let i = dying.length - 1; i >= 0; i--) { const q = dying[i]; stepCorpse(q, ddt); if (q.t > q.T) { dying.splice(i, 1); continue; } list.push({ y: q.y / K - (q.t > 0.25 ? 14 : 0), f: () => drawCorpse(c, q) }); }
+    for (let i = dying.length - 1; i >= 0; i--) { const q = dying[i]; if (q.crom) PB.cromFallStep(q, ddt); else stepCorpse(q, ddt); if (q.t > q.T) { dying.splice(i, 1); continue; } list.push({ y: q.y / K - (q.t > 0.25 ? 14 : 0), f: () => q.crom ? PB.cromFallDraw(c, q, shadow) : drawCorpse(c, q) }); }
     for (const p of G.projs) if (p.kind !== 'rift') list.push({ y: p.y, f: () => drawProj(p, t) });
     for (const l of G.lobs) list.push({ y: l.y1, f: () => { const k = l.t / l.dur, [x, y] = P2(lerp(l.x0, l.x1, k), lerp(l.y0, l.y1, k), Math.sin(k * Math.PI) * 190 + 20); glowPx(c, x, y, 7, l.color); c.fillStyle = OUT; c.fillRect(x - 3, y - 4, 7, 8); c.fillRect(x - 4, y - 3, 9, 6); c.fillStyle = l.color; c.fillRect(x - 3, y - 3, 7, 6); c.fillRect(x - 2, y - 4, 5, 8); c.fillStyle = '#ffffff'; c.fillRect(x - 1, y - 2, 2, 2); const tx = lerp(l.x0, l.x1, Math.max(0, k - 0.08)), ty = lerp(l.y0, l.y1, Math.max(0, k - 0.08)), [x2, y2] = P2(tx, ty, Math.sin(Math.max(0, k - 0.08) * Math.PI) * 190 + 20); c.globalAlpha = 0.45; c.fillStyle = l.color; c.fillRect(x2 - 2, y2 - 2, 4, 4); c.globalAlpha = 1; } });   // 拋射物：發光的彈體與一點殘影
     list.push({ y: P.y, f: () => drawPlayer(c, P, t) });

@@ -99,7 +99,7 @@ function* mJump(e, o) {                                    // 躍擊：落點預
   e.mode = 'still'; e.jump = null; shake(6); if (o.land) o.land(); yield o.rest || 0.2;
 }
 const fan = (e, n, gap, sp, dmg, col, a0) => { const a = a0 === undefined ? angTo(e, G.P) : a0; for (let k = 0; k < n; k++) shoot(e, a + (k - (n - 1) / 2) * gap, sp, dmg, { color: col }); };
-const nova = (e, n, sp, dmg, col, off) => { for (let i = 0; i < n; i++) shoot(e, (off || 0) + i / n * TAU, sp, dmg, { color: col }); };
+const nova = (e, n, sp, dmg, col, off) => { for (let i = 0; i < n; i++) shoot(e, (off || 0) + i / n * TAU, sp, dmg, { color: col, hold: 0.25 }); };   // hold：先在原地凝聚一下，貼身的玩家也來得及閃
 const alive = k => G.enemies.filter(o => !o.dead && (!k || o.kind === k)).length;
 /* 十二名小首領；與一般怪物不重複，也不召喚一般怪物 */
 const MINI_AI = {
@@ -693,7 +693,7 @@ const BOSS_AI = {
     for (;;) {
       const ph = b.hp < b.maxHp * 0.5 ? 1 : 0;
       if (sum < 1 && ph) { sum++; b.mode = 'still'; b.anim = 'roar'; Sfx.play('roar'); shake(10); summon('hound', b, 4, 200); Story.bark('crom', SCRIPT.boss.crom.mid, 'a'); yield 1.2; }
-      b.mode = 'serpent'; b.anim = null; b.sspeed = b.speed * (ph ? 1.4 : 1.1); yield rand(1.6, 2.6) * (ph ? 0.7 : 1);
+      b.mode = 'serpent'; b.anim = null; b.orb = angDiff(b.head, angTo(b, G.P)) > 0 ? -1 : 1; b.sspeed = b.speed * (ph ? 1.4 : 1.1); yield rand(1.6, 2.6) * (ph ? 0.7 : 1);
       const r = Math.random();
       if (r < 0.36) {
         b.mode = 'still'; b.anim = 'windup'; yield 0.5;
@@ -713,7 +713,7 @@ const BOSS_AI = {
         }
       } else {
         b.mode = 'still'; b.anim = 'windup'; yield 0.5;
-        for (let v = 0; v < 4 + ph; v++) { const n = 14, off = v * 0.2; for (let i = 0; i < n; i++) shoot(b, off + i / n * TAU, 250 + v * 24, 7 * m, { color: '#ff9a3c' }); const la = leadAng(b, 430, 0.7); for (let k = -1; k <= 1; k++) shoot(b, la + k * 0.15, 430, 9 * m, { color: '#ffd76a' }); Sfx.play('shoot'); yield 0.45; }
+        for (let v = 0; v < 4 + ph; v++) { const n = 14, off = v * 0.2; for (let i = 0; i < n; i++) shoot(b, off + i / n * TAU, 250 + v * 24, 7 * m, { color: '#ff9a3c', hold: 0.35, gap: 34 }); const la = leadAng(b, 430, 0.7); for (let k = -1; k <= 1; k++) shoot(b, la + k * 0.15, 430, 9 * m, { color: '#ffd76a' }); Sfx.play('shoot'); yield 0.45; }
       }
     }
   },
@@ -727,7 +727,7 @@ const BOSS_AI = {
       let a = pick(opts); if (a === b.last) a = pick(opts); if (a === 'spin' && dist(b, P) > 280) a = 'thrust'; b.last = a;
       if (a === 'thrust') {
         for (let i = 0; i < 2 + ph; i++) {
-          b.mode = 'still'; b.facing = angTo(b, G.P); b.anim = 'windup'; const dl = ph ? 0.4 : 0.5;
+          b.mode = 'still'; b.facing = angTo(b, G.P); b.anim = 'windup'; const dl = ph ? 0.44 : 0.55;
           addTele({ type: 'line', x: b.x, y: b.y, ang: b.facing, len: 430, w: 86, delay: dl, dmg: 14 * m, owner: b, beam: true, color: '#ff7a3a' });
           yield dl; b.anim = 'strike'; b.kx += Math.cos(b.facing) * 620; b.ky += Math.sin(b.facing) * 620; yield 0.3;
         }
@@ -737,19 +737,19 @@ const BOSS_AI = {
         yield 0.75; b.anim = 'strike'; yield 0.25;
         if (ph) { b.anim = 'windup'; addTele({ type: 'ring', x: b.x, y: b.y, r: 470, r0: 215, delay: 0.6, dmg: 15 * m, owner: b, boom: true, color: '#ff7a3a' }); yield 0.6; b.anim = 'strike'; yield 0.25; }
       } else if (a === 'orbs') {
-        b.mode = 'still'; b.anim = 'windup'; yield 0.45;
-        for (let v = 0; v < 3 + ph; v++) { const n = 12 + ph * 4, off = rand(TAU); for (let i = 0; i < n; i++) shoot(b, off + i / n * TAU, 260, 7 * m, { color: '#ff7a3a' }); Sfx.play('shoot'); yield 0.45; }
-        const la = leadAng(b, 420, 0.8); for (let k = -2; k <= 2; k++) shoot(b, la + k * 0.16, 420, 7 * m, { color: '#ffd76a' });
+        b.mode = 'still'; b.anim = 'windup'; yield 0.45; const o0 = rand(TAU);
+        for (let v = 0; v < 3 + ph; v++) { const n = 11 + ph * 2, off = o0 + (v % 2) * Math.PI / n; for (let i = 0; i < n; i++) shoot(b, off + i / n * TAU, 250, 6.5 * m, { color: '#ff7a3a', hold: 0.42, gap: 42 }); Sfx.play('shoot'); yield 0.5; }   // 相鄰兩圈固定錯開半格，看得出縫在哪
+        const la = leadAng(b, 420, 0.8); for (let k = -1 - ph; k <= 1 + ph; k++) shoot(b, la + k * 0.18, 410, 6.5 * m, { color: '#ffd76a' });
       } else if (a === 'vanish') {
         b.mode = 'still'; b.anim = 'vanish'; b.inv = 9; yield 0.45;
         const an = G.P.aim + Math.PI + rand(-0.5, 0.5); blinkTo(b, G.P.x + Math.cos(an) * 120, G.P.y + Math.sin(an) * 120);
         b.inv = 0; b.facing = angTo(b, G.P); b.anim = 'windup';
-        addTele({ type: 'cone', x: b.x, y: b.y, ang: b.facing, half: 1.15, r: 170, delay: 0.5, dmg: 15 * m, owner: b, color: '#ff7a3a' });
-        yield 0.5; b.anim = 'strike'; yield 0.3;
+        addTele({ type: 'cone', x: b.x, y: b.y, ang: b.facing, half: 1.15, r: 170, delay: 0.6, dmg: 14 * m, owner: b, color: '#ff7a3a' });
+        yield 0.6; b.anim = 'strike'; yield 0.3;
       } else if (a === 'beams') {
         b.mode = 'still'; b.anim = 'vanish'; b.inv = 9; yield 0.4; blinkTo(b, room.W / 2, room.H / 2); b.inv = 0; b.anim = 'roar'; Sfx.play('roar');
-        b.lasers = { ang: rand(TAU), n: 4, warm: 1.1, t: 5.6, spin: (Math.random() < 0.5 ? 1 : -1) * 0.55, len: 900, w: 30, dmg: 9 * m };
-        while (b.lasers && b.lasers.t > 0) { if (b.lasers.warm <= 0) { const off = rand(TAU); for (let i = 0; i < 6; i++) shoot(b, off + i / 6 * TAU, 170, 7 * m, { color: '#ff7a3a' }); } yield 0.8; }
+        b.lasers = { ang: rand(TAU), n: 4, warm: 1.1, t: 5.6, spin: (Math.random() < 0.5 ? 1 : -1) * 0.48, len: 900, w: 28, dmg: 8 * m };
+        while (b.lasers && b.lasers.t > 0) { if (b.lasers.warm <= 0) { const off = rand(TAU); for (let i = 0; i < 5; i++) shoot(b, off + i / 5 * TAU, 165, 6.5 * m, { color: '#ff7a3a', hold: 0.35, gap: 36 }); } yield 1; }
         b.lasers = null;
       } else {
         b.mode = 'chase'; b.anim = 'roar';
@@ -780,8 +780,10 @@ const BOSS_EXTRA = {
   crom: [
     { id: 'tail', fn: function* (b, ph) { const m = b.dmgMul; b.mode = 'still'; b.anim = 'windup'; Sfx.play('roar'); const pts = b.segs.slice().reverse(); pts.forEach((s, i) => addTele({ type: 'circle', x: s.x, y: s.y, r: s.r + 40, delay: 0.55 + i * 0.06, dmg: 11 * m, owner: b, color: '#ffd76a', boom: true, quiet: i > 0 })); yield 0.6 + pts.length * 0.06; b.anim = 'strike'; if (ph) nova(b, 18, 240, 8 * b.dmgMul, '#ffd76a'); yield 0.4; } },   // 從尾巴到頭一節節炸開
     { id: 'gold', fn: function* (b, ph) { const m = b.dmgMul, room = G.room; b.mode = 'still'; b.anim = 'roar'; for (let i = 0; i < 10 + ph * 4; i++) { const tx = rand(90, room.W - 90), ty = rand(90, room.H - 90); lob(b, tx, ty, 1.0, '#ffd76a'); addTele({ type: 'circle', x: tx, y: ty, r: 80, delay: 1.0, dmg: 10 * m, color: '#ffd76a', boom: true, quiet: i > 0 }); yield 0.08; } yield 0.6; } },   // 黃金祭品從天而降，撒滿全場
-    { id: 'coil', fn: function* (b, ph) { const m = b.dmgMul, P = G.P; b.mode = 'still'; b.anim = 'windup'; addTele({ type: 'ring', x: P.x, y: P.y, r: 300, r0: 150, delay: 0.85, dmg: 12 * m, owner: b, color: '#ff9a3c', boom: true }); yield 0.85; b.anim = 'strike'; addTele({ type: 'circle', x: P.x, y: P.y, r: 160, delay: 0.5, dmg: 13 * m, owner: b, color: '#ff9a3c', boom: true }); if (ph) { yield 0.5; addTele({ type: 'ring', x: P.x, y: P.y, r: 430, r0: 280, delay: 0.5, dmg: 12 * m, owner: b, color: '#ff9a3c', boom: true, quiet: true }); } yield 0.7; } },   // 盤身絞殺：外圈→中心（→更外圈）
-    { id: 'burrow', ph: 1, fn: function* (b) { const m = b.dmgMul; for (let i = 0; i < 3; i++) { b.mode = 'still'; b.anim = 'vanish'; b.inv = 9; yield 0.4; const P = G.P; addTele({ type: 'circle', x: P.x, y: P.y, r: 140, delay: 0.85, dmg: 14 * m, owner: b, color: '#ff7a2a', boom: true }); yield 0.85; blinkTo(b, P.x, P.y); for (const s of b.segs) { s.x = b.x; s.y = b.y; } b.inv = 0; b.anim = 'strike'; shake(10); nova(b, 12, 250, 8 * m, '#ff9a3c', rand(TAU)); yield 0.45; } } }   // 鑽進地底，從腳下竄出三次
+    { id: 'coil', fn: function* (b, ph) { const m = b.dmgMul, P = G.P; b.mode = 'still'; b.anim = 'windup'; const cx = P.x, cy = P.y, x0 = b.x, y0 = b.y, a0 = Math.atan2(y0 - cy, x0 - cx), sd = b.orb || 1, room = G.room; addTele({ type: 'ring', x: cx, y: cy, r: 300, r0: 150, delay: 1.0, dmg: 12 * m, owner: b, color: '#ff9a3c', boom: true });
+      for (let g = 0; g < 1; g += G.dt) { const a = a0 + sd * g * g * 4.4, k = Math.min(1, g / 0.3), R = lerp(Math.hypot(x0 - cx, y0 - cy), 225, k * k * (3 - 2 * k)); b.x = clamp(cx + Math.cos(a) * R, 40, room.W - 40); b.y = clamp(cy + Math.sin(a) * R, 40, room.H - 40); b.head = a + sd * Math.PI / 2; yield 0; }   // 身體沿著預警圈盤過去（盤身時碰到不會受傷，傷害只算圈圈）
+      b.anim = 'strike'; addTele({ type: 'circle', x: cx, y: cy, r: 160, delay: 0.5, dmg: 13 * m, owner: b, color: '#ff9a3c', boom: true }); if (ph) { yield 0.5; addTele({ type: 'ring', x: cx, y: cy, r: 430, r0: 280, delay: 0.5, dmg: 12 * m, owner: b, color: '#ff9a3c', boom: true, quiet: true }); } yield 0.7; } },   // 盤身絞殺：外圈→中心（→更外圈）
+    { id: 'burrow', ph: 1, fn: function* (b) { const m = b.dmgMul, dirt = (x, y, n) => burst(x, y, n, '#8a5a36', { s1: 230, g: 620, vz1: 330, glow: false }); for (let i = 0; i < 3; i++) { b.mode = 'still'; b.anim = 'vanish'; b.inv = 9; Sfx.play('heavy'); for (const s of [b].concat(b.segs)) { dirt(s.x, s.y, 5); yield 0.03; } const P = G.P; addTele({ type: 'circle', x: P.x, y: P.y, r: 140, delay: 0.85, dmg: 14 * m, owner: b, color: '#ff7a2a', boom: true }); yield 0.85; blinkTo(b, P.x, P.y); const w0 = rand(TAU); b.segs.forEach((s, i) => { const R = 32 + i * 5.5, w = w0 + i * 0.62; s.x = clamp(b.x + Math.cos(w) * R, 30, G.room.W - 30); s.y = clamp(b.y + Math.sin(w) * R, 30, G.room.H - 30); });   /* 盤著身子竄出來 */ b.inv = 0; b.anim = 'strike'; dirt(b.x, b.y, 26); shake(10); nova(b, 12, 250, 8 * m, '#ff9a3c', rand(TAU)); yield 0.45; } } }   // 鑽進地底，從腳下竄出三次
   ],
   dragon: [
     { id: 'gust', fn: function* (b, ph) { const m = b.dmgMul; b.mode = 'still'; b.anim = 'windup'; Sfx.play('roar'); for (const [ro, ri] of [[210, 0], [380, 200], [550, 370]].slice(0, 2 + ph)) { addTele(ri ? { type: 'ring', x: b.x, y: b.y, r: ro, r0: ri, delay: 0.55, dmg: 11 * m, owner: b, color: '#ffb03a', boom: true } : { type: 'circle', x: b.x, y: b.y, r: ro, delay: 0.55, dmg: 12 * m, owner: b, color: '#ffb03a', boom: true }); yield 0.36; } b.anim = 'strike'; yield 0.4; } },   // 振翅颳起一圈圈熱風
@@ -797,7 +799,7 @@ const BOSS_EXTRA = {
   ],
   balor: [
     { id: 'gaze', fn: function* (b, ph) { const m = b.dmgMul; b.mode = 'still'; b.anim = 'windup'; const a0 = angTo(b, G.P), sd = Math.random() < 0.5 ? 1 : -1, n = 5 + ph * 2; for (let i = 0; i < n; i++) { addTele({ type: 'line', x: b.x, y: b.y, ang: a0 + sd * (i - (n - 1) / 2) * 0.22, len: 900, w: 46, delay: 0.75, dmg: 12 * m, owner: b, beam: true, color: '#ff5a1a', quiet: i > 0 }); yield 0.12; } b.anim = 'strike'; yield 0.6; } },   // 邪眼的目光一路掃過去
-    { id: 'shards', fn: function* (b, ph) { const m = b.dmgMul; b.mode = 'still'; b.anim = 'roar'; Sfx.play('roar'); for (let w = 0; w < 2 + ph; w++) { const off = rand(TAU); for (let i = 0; i < 20; i++) shoot(b, off + i / 20 * TAU, 110 + w * 70, 8 * m, { color: '#bfe8ff', r: 8 }); yield 0.5; } yield 0.4; } },   // 玻璃塔的碎片一層層飛散，慢的在前、快的在後
+    { id: 'shards', fn: function* (b, ph) { const m = b.dmgMul; b.mode = 'still'; b.anim = 'roar'; Sfx.play('roar'); const g0 = angTo(b, G.P) + pick([-0.7, 0.7]); for (let w = 0; w < 2 + ph; w++) { for (let i = 0; i < 20; i++) { const a = g0 + w * 0.45 + i / 20 * TAU; if (i < 2 || i > 18) continue; shoot(b, a, 110 + w * 70, 7 * m, { color: '#bfe8ff', r: 8, hold: 0.5, gap: 48 }); } yield 0.5; } yield 0.4; } },   // 玻璃塔的碎片一層層飛散，慢的在前、快的在後
     { id: 'quake', fn: function* (b, ph) { const m = b.dmgMul; b.mode = 'still'; b.anim = 'windup'; yield 0.5; b.anim = 'strike'; shake(12); const a0 = angTo(b, G.P), k = 3 + ph * 2; for (let i = 0; i < k; i++) lineOfCircles(b.x, b.y, a0 + i / k * TAU, 7, 85, 60, 0.3, 0.07, 12 * m, '#ff7a3a'); yield 1.1; } },   // 巨足一踏，裂縫往四面竄
     { id: 'tide', ph: 1, fn: function* (b) { const m = b.dmgMul; b.mode = 'still'; b.anim = 'roar'; Sfx.play('roar'); notice('托里島的海潮', '#7fd8e8'); const a = rand(TAU); for (let i = 0; i < 3; i++) { sweepAcross(G.P, a + i * Math.PI / 3, 170, 1.0, 13 * m, '#7fd8e8', b, i > 0); yield 0.5; } yield 0.7; } }   // 海潮從三個方向沖上塔頂
   ],
@@ -874,7 +876,7 @@ function updateEnemies(dt) {
         if (Math.random() < dt * 0.35) e.strafe *= -1; }
       } else if (e.mode === 'dir') { vx = e.dx * e.dspeed; vy = e.dy * e.dspeed; if (e.segs) e.head = Math.atan2(e.dy, e.dx); }
       else if (e.mode === 'serpent') {
-        const want = angTo(e, P) + Math.sin(e.t * 3) * 0.7; e.head += clamp(angDiff(e.head, want), -2.2 * dt, 2.2 * dt);
+        const dp = dist(e, P), want = angTo(e, P) + Math.sin(e.t * 3) * 0.7 + (dp < 290 ? (e.orb || 1) * 1.35 * Math.min(1, (290 - dp) / 90) : 0);   /* 靠近了就繞著玩家游，不直直輾過去 */ e.head += clamp(angDiff(e.head, want), -2.2 * dt, 2.2 * dt);
         vx = Math.cos(e.head) * e.sspeed; vy = Math.sin(e.head) * e.sspeed; e.facing = e.head;
       }
     }
@@ -894,7 +896,7 @@ function updateEnemies(dt) {
         const d = Math.hypot(s.x - px, s.y - py) || 1; if (d > s.gap) { s.x = px + (s.x - px) / d * s.gap; s.y = py + (s.y - py) / d * s.gap; } px = s.x; py = s.y;
         if (Math.hypot(s.x - P.x, s.y - P.y) < s.r * 0.8 + P.r && P.dashT <= 0 && e.mode !== 'still') { s.by = e;   /* 停下來出招時身體不燙：這是近身輸出的空檔 */  hurtPlayer(5 * e.dmgMul, s); }
       }
-      if (e.mode === 'serpent' && dist(e, P) < e.r + P.r) hurtPlayer(8 * e.dmgMul, e);
+      if (e.mode === 'serpent' && dist(e, P) < e.r * 0.8 + P.r) hurtPlayer(7 * e.dmgMul, e);
     }
     if (e.lasers) {
       const L = e.lasers; L.t -= dt; L.warm -= dt; L.ang += L.spin * dt * (L.warm > 0 ? 0.3 : 1);

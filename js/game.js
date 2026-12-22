@@ -636,11 +636,14 @@ function updateZones(dt) {
   G.zones = G.zones.filter(z => z.t < z.dur);
 }
 function shoot(e, a, speed, dmg, o = {}) {
-  G.projs.push(Object.assign({ from: 'e', x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: 9, dmg, life: 6, kind: 'orb', color: '#ff5a4a', z: 24, t: 0, by: e }, o));
+  const R = e.r + (o.gap || 0);                               // gap：離身體多遠的地方生出來
+  G.projs.push(Object.assign({ from: 'e', x: e.x + Math.cos(a) * R, y: e.y + Math.sin(a) * R, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: 9, dmg, life: 6, kind: 'orb', color: '#ff5a4a', z: 24, t: 0, by: e }, o));
+  const p = G.projs[G.projs.length - 1]; if (p.hold) p.hold0 = p.hold;
 }
 function updateProjs(dt) {
   const room = G.room, P = G.P;
   for (const p of G.projs) {
+    if (p.hold > 0) { p.hold -= dt; if (p.hold <= 0) p.t = 0; continue; }   // 還在凝聚的光球：不動、碰到也不會受傷，看清楚再閃
     p.t += dt; p.life -= dt;
     if (p.homing) { const e = nearestEnemy(p, 520, p.hit); if (e) { const sp = Math.hypot(p.vx, p.vy), a = Math.atan2(p.vy, p.vx), na = a + clamp(angDiff(a, angTo(p, e)), -p.homing * dt, p.homing * dt); p.vx = Math.cos(na) * sp; p.vy = Math.sin(na) * sp; } }
     p.x += p.vx * dt; p.y += p.vy * dt;
@@ -736,7 +739,7 @@ function enterRoom(d) {
   if (run.gold >= 600) fateSet('rich');
   hazTips(room); if (d.nextBiome) interlude(run.biome); if (d.type === 'spring') openDoors();
   if (d.type === 'rest') { openDoors(); placeNpc('puca', room.W * 0.64, room.H * 0.3, true); }
-  if (PX.on && !window.BT) { const wm = (room.waves || []).flat().find(w => w.mini); if (d.type === 'rest') { const bd = bossDef(); PX.warm(bd.id === 'crom' ? null : { kind: bd.id, boss: true }); } else if (wm) PX.warm({ kind: wm.kind, mini: wm.mini }); }   // 先把等一下要出場的首領畫好，出招才不會頓
+  if (PX.on && !window.BT) { const wm = (room.waves || []).flat().find(w => w.mini); if (d.type === 'rest') { const bd = bossDef(); PX.warm({ kind: bd.id, boss: true }); } else if (wm) PX.warm({ kind: wm.kind, mini: wm.mini }); }   // 先把等一下要出場的首領畫好，出招才不會頓
   rangerRoll(d, room); eventRoll(d, room);
   if (d.type === 'npc') { const left = WANDERERS.filter(k => !(run.npcs || []).includes(k)), id = pick(left.length ? left : WANDERERS); (run.npcs = run.npcs || []).push(id); placeNpc(id, room.W / 2, room.H * 0.36); notice('邂逅　' + NPCS[id].name, NPCS[id].color); openDoors(); }
   SAVE.stats.best = Math.max(SAVE.stats.best, run.depth);

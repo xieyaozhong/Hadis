@@ -133,26 +133,38 @@ const PB = (function () {
 
   /* ---------- 克羅姆．克魯赫：黃金偶像的頭與一節節的金甲身軀 ---------- */
   const C1 = '#e0a83a', C2 = '#b07a24', C3 = '#ffd77a', BR = '#7a4a22', BLOOD = '#8a1420';
-  function cromHead(f, open) {
-    return stack(84, 76, part => {
-      const B = f & 1, j = open ? 5 : 1;
-      part(q => { q.p([[-12, -40 + B], [-20, -46 + B], [-30, -44 + B], [-34, -34 + B], [-29, -27 + B], [-24, -31 + B], [-27, -37 + B], [-21, -39 + B], [-14, -33 + B]], BR).p([[12, -40 + B], [20, -46 + B], [30, -44 + B], [34, -34 + B], [29, -27 + B], [24, -31 + B], [27, -37 + B], [21, -39 + B], [14, -33 + B]], BR); });   // 盤捲的羊角
-      part(q => { q.p([[-15, -12 + j], [15, -12 + j], [12, -3 + j], [-12, -3 + j]], C2).r(-11, -13 + j, 22, 2, BLOOD); for (let i = -10; i <= 8; i += 4) q.p([[i, -12 + j], [i + 1, -16 + j], [i + 3, -12 + j]], BONE); });   // 下顎與下排牙
-      part(q => { q.e(0, -30 + B, 18, 17, C1).p([[-17, -27 + B], [17, -27 + B], [15, -13 + B], [-15, -13 + B]], C1).e(-7, -38 + B, 7, 5, C3).l(-15, -33 + B, 15, -33 + B, C2).l(-16, -34 + B, -3, -31 + B, C2).l(16, -34 + B, 3, -31 + B, C2).l(0, -30 + B, 0, -20 + B, C2).r(-2, -20 + B, 5, 2, C2); });   // 金面具
-      part(q => { for (const s of [-1, 1]) { const cx = s * 11, cy = -20 + B; q.l(cx - 2, cy - 2, cx + 2, cy - 2, C2).l(cx + 2, cy - 2, cx + 2, cy + 2, C2).l(cx + 2, cy + 2, cx - 1, cy + 2, C2).l(cx - 1, cy + 2, cx - 1, cy, C2).d(cx, cy, C2); } for (let i = -12; i <= 12; i += 3) q.d(i, -44 + B + (Math.abs(i) > 8 ? 2 : 0), C3); }, FLAT);   // 臉頰的螺旋刻紋
-      part(q => { q.e(-7, -28 + B, 4, 3, '#1a0608').e(7, -28 + B, 4, 3, '#1a0608').r(-8, -29 + B, 3, 2, '#ff3a1a').r(6, -29 + B, 3, 2, '#ff3a1a').d(-7, -29 + B, '#ffd0a0').d(7, -29 + B, '#ffd0a0').l(-7, -25 + B, -8, -18 + B, BLOOD).l(7, -25 + B, 8, -19 + B, BLOOD).d(-8, -17 + B, BLOOD); }, FLAT);   // 空洞的紅眼與血淚
-      part(q => { q.r(-13, -14 + B, 26, 3, '#2a0a0e'); for (let i = -12; i <= 10; i += 4) q.p([[i, -14 + B], [i + 1, -10 + B + (open ? 1 : 0)], [i + 3, -14 + B]], BONE); }, FLAT);                    // 上排牙
-      part(q => { for (let i = -12; i <= 12; i += 6) q.p([[i - 2, -45 + B + Math.abs(i) / 4], [i, -55 + B + Math.abs(i) / 3], [i + 2, -45 + B + Math.abs(i) / 4]], BR); });       // 頭頂的尖刺
+  const CP = [[C1, C2, C3, BR], ['#c98a2a', '#8a4a1a', '#ffc45a', '#5a2f1a'], ['#8f8a80', '#67635c', '#b4aea2', '#54504a']], HOT = '#ff6a1a', HOT2 = '#ffd040';
+  function cromHead(f, jaw, view, pal) {                     // jaw 0 閉／1 張／2 大張；view 0 正面／1 側臉（朝右）／2 後腦；pal 0 黃金／1 裂出熔岩／2 石化
+    const [A, D, L, H] = CP[pal], sd = view === 1, bk = view === 2, lk = sd ? 5 : 0, red = pal === 2 ? '#4a463f' : BLOOD, bone = pal === 2 ? '#a8a296' : BONE;
+    return stack(92, 82, part => {
+      const B = (f & 1) - (jaw === 2 ? 4 : 0), j = [1, 4, 6][jaw];
+      const horn = (sg, dx) => part(q => q.p([[12, -40 + B], [20, -46 + B], [30, -44 + B], [34, -34 + B], [29, -27 + B], [24, -31 + B], [27, -37 + B], [21, -39 + B], [14, -33 + B]].map(v => [v[0] * sg + dx, v[1]]), H).l(sg * 21 + dx, -45 + B, sg * 23 + dx, -40 + B, D).l(sg * 32 + dx, -39 + B, sg * 28 + dx, -36 + B, D));   // 盤捲的羊角
+      if (!bk) { horn(1, sd ? -8 : 0); if (!sd) horn(-1, 0); }
+      if (!bk && jaw) part(q => q.p([[-13 + lk, -14 + B], [13 + lk, -14 + B], [11 + lk, -8 + j], [-11 + lk, -8 + j]], '#3a0a0c').r(-5 + lk, -10 + j, 11, 3, pal === 2 ? '#3a3732' : '#c0303a'), FLAT);   // 嘴裡與舌頭
+      part(q => { q.p([[-15 + lk, -12 + j], [15 + lk, -12 + j], [12 + lk, -3 + j], [-12 + lk, -3 + j]], D); if (!bk) { q.r(-11 + lk, -13 + j, 22, 2, red); for (let i = -10; i <= 8; i += 4) q.p([[i + lk, -12 + j], [i + 1 + lk, -16 + j], [i + 3 + lk, -12 + j]], bone); } });   // 下顎與下排牙
+      part(q => { q.e(0, -30 + B, 18, 17, A).p([[-17, -27 + B], [17, -27 + B], [15 + lk / 2, -13 + B], [-15 + lk / 2, -13 + B]], A).e(-7 + (bk ? 5 : lk), -38 + B, 7, 5, L); if (!bk) q.l(-15, -33 + B, 15, -33 + B, D).l(-16 + lk, -34 + B, -3 + lk, -31 + B, D).l(16, -34 + B, 3 + lk, -31 + B, D).l(lk, -30 + B, lk + (sd ? 2 : 0), -20 + B, D).r(-2 + lk, -20 + B, 5, 2, D); });   // 金面具
+      if (bk) part(q => { for (let i = 0; i < 4; i++) { const y = -42 + i * 8 + B, w = 15 - Math.abs(i - 1) * 1.5; q.l(-w, y, 0, y + 5, D).l(w, y, 0, y + 5, D).d(0, y + 1, L); } q.l(0, -45 + B, 0, -14 + B, D); }, FLAT);   // 後腦：一片片交疊的金鱗
+      else {
+        part(q => { for (const g of [-1, 1]) { const cx = g * (sd && g > 0 ? 8 : 11) + lk, cy = -20 + B; q.l(cx - 2, cy - 2, cx + 2, cy - 2, D).l(cx + 2, cy - 2, cx + 2, cy + 2, D).l(cx + 2, cy + 2, cx - 1, cy + 2, D).l(cx - 1, cy + 2, cx - 1, cy, D).d(cx, cy, D); } for (let i = -12; i <= 12; i += 3) q.d(i, -44 + B + (Math.abs(i) > 8 ? 2 : 0), L); }, FLAT);   // 臉頰的螺旋刻紋
+        part(q => { const w = sd ? 3 : 4, eye = pal === 2 ? '#2a2824' : pal ? HOT2 : '#ff3a1a'; q.e(-7 + lk, -28 + B, 4, 3, '#1a0608').e(7 + lk, -28 + B, w, 3, '#1a0608').r(-8 + lk, -29 + B, 3, 2, eye).r(6 + lk, -29 + B, sd ? 2 : 3, 2, eye); if (pal < 2) q.d(-7 + lk, -29 + B, '#ffd0a0').d(7 + lk, -29 + B, '#ffd0a0').l(-7 + lk, -25 + B, -8 + lk, -18 + B, red).l(7 + lk, -25 + B, 8 + lk, -19 + B, red).d(-8 + lk, -17 + B, red); }, FLAT);   // 空洞的紅眼與血淚
+        part(q => { q.r(-13 + lk, -14 + B, 26, 3, '#2a0a0e'); for (let i = -12; i <= 10; i += 4) q.p([[i + lk, -14 + B], [i + 1 + lk, -10 + B + (jaw ? 2 : 0)], [i + 3 + lk, -14 + B]], bone); }, FLAT);   // 上排牙
+      }
+      if (pal === 1) part(q => { q.l(-13, -41 + B, -9, -36 + B, HOT).l(-9, -36 + B, -13, -31 + B, HOT).l(-9, -36 + B, -4, -38 + B, HOT2).l(12, -24 + B, 15, -18 + B, HOT).l(12, -24 + B, 8, -23 + B, HOT2).l(3, -45 + B, 5, -39 + B, HOT).d(5, -38 + B, HOT2); }, FLAT);   // 過半血後面具裂開，縫裡透出熔岩
+      if (pal === 2) part(q => { q.l(-13, -41 + B, -8, -34 + B, '#3a3732').l(-8, -34 + B, -12, -24 + B, '#3a3732').l(-8, -34 + B, 2, -30 + B, '#3a3732').l(12, -38 + B, 7, -26 + B, '#3a3732').l(7, -26 + B, 11, -16 + B, '#3a3732'); }, FLAT);
+      part(q => { for (let i = -12; i <= 12; i += 6) q.p([[i - 2, -45 + B + Math.abs(i) / 4], [i - (sd ? 3 : 0), -55 + B + Math.abs(i) / 3], [i + 2, -45 + B + Math.abs(i) / 4]], H); });       // 頭頂的尖刺
+      if (bk) { horn(1, 0); horn(-1, 0); } else if (sd) horn(-1, 6);   // 側臉時靠近我們的那支角在最前面
     });
   }
-  function cromSeg(r, v) {
-    const W = r * 2 + 14, H = r * 2 + 22;
+  function cromSeg(r, v, pal) {
+    const W = r * 2 + 14, H = r * 2 + 22, [A, D, L, S] = CP[pal || 0], red = pal === 2 ? '#4a463f' : BLOOD;
     return stack(W, H, part => {
-      part(q => { q.p([[-2, -r * 2 + 1], [0, -r * 2 - 9], [3, -r * 2 + 1]], BR).p([[-r + 1, -r - 2], [-r - 5, -r - 6], [-r + 2, -r + 2]], BR).p([[r - 1, -r - 2], [r + 5, -r - 6], [r - 2, -r + 2]], BR); });   // 背刺與側刺
-      part(q => { q.e(0, -r, r, r, v ? C2 : C1).e(-r * 0.3, -r * 1.35, r * 0.45, r * 0.3, C3); });
-      part(q => { const k = Math.max(2, r * 0.38 | 0); q.l(-k, -r - k, k, -r - k, BR).l(k, -r - k, k, -r + k, BR).l(k, -r + k, -k + 1, -r + k, BR).l(-k + 1, -r + k, -k + 1, -r, BR).d(0, -r, BR).l(-r + 2, -r * 0.45, r - 2, -r * 0.45, v ? BR : C2).d(-r * 0.5, -2, BLOOD).d(-r * 0.5, -1, BLOOD); }, FLAT);   // 鱗甲上的螺旋與血跡
+      part(q => { q.p([[-2, -r * 2 + 1], [0, -r * 2 - 9], [3, -r * 2 + 1]], S).p([[-r + 1, -r - 2], [-r - 5, -r - 6], [-r + 2, -r + 2]], S).p([[r - 1, -r - 2], [r + 5, -r - 6], [r - 2, -r + 2]], S); });   // 背刺與側刺
+      part(q => { q.e(0, -r, r, r, v ? D : A).e(-r * 0.3, -r * 1.35, r * 0.45, r * 0.3, L); });
+      part(q => { const k = Math.max(2, r * 0.38 | 0); q.l(-k, -r - k, k, -r - k, S).l(k, -r - k, k, -r + k, S).l(k, -r + k, -k + 1, -r + k, S).l(-k + 1, -r + k, -k + 1, -r, S).d(0, -r, S).l(-r + 2, -r * 0.45, r - 2, -r * 0.45, v ? S : D).d(-r * 0.5, -2, red).d(-r * 0.5, -1, red); if (pal === 1) q.l(-r * 0.7, -r * 1.3, -r * 0.2, -r * 0.9, HOT).l(-r * 0.2, -r * 0.9, -r * 0.5, -r * 0.3, HOT).l(-r * 0.2, -r * 0.9, r * 0.5, -r * 0.7, HOT2).l(r * 0.5, -r * 0.7, r * 0.7, -r * 0.3, HOT); }, FLAT);   // 鱗甲上的螺旋、血跡與熔岩裂紋
     });
   }
+  /* 尾巴尖端的一串骨鈴，會跟著身體的方向轉 */
+  const tailTip = pal => stack(17, 34, part => { const [A, D, L, S] = CP[pal]; part(q => q.p([[-4, 0], [4, 0], [3, -8], [-3, -8]], D).p([[-5, -7], [5, -7], [3, -15], [-3, -15]], A).p([[-3, -14], [3, -14], [0, -27]], S).l(-2, -11, 2, -11, L).l(-2, -4, 2, -4, L)); });
 
   /* ---------- 三首火龍艾連．特雷亨 ---------- */
   const R1 = '#b42c1c', R2 = '#7c1812', R3 = '#e2602f', RS = '#96221a', BE = '#f0b452', BE2 = '#c47e2a', WM = '#8c1e18', WM2 = '#c9442c', HN = '#efe4c8', F1 = '#ff7a1a', F2 = '#ffd040', F3 = '#fff6c8';
@@ -760,6 +772,7 @@ const PB = (function () {
   };
   /* 預先畫好：首領與小首領的每個姿勢第一次出現時要現場畫，會頓一下。趁營火房或前幾波敵人時，每幀先畫一張放進快取 */
   api.warmList = function (e0) {
+    if (e0.kind === 'crom') return cromWarm();
     const c = mk(260, 260).getContext('2d'), out = [];
     const flags = e0.kind === 'cethlenn' ? [{ last: 'sweep' }, { last: 'mark' }, {}] : e0.kind === 'dullahan' ? [{ mounted: true }, { mounted: false }] : [{}];
     for (const phase of [0, 1]) for (const fl of flags) for (const anim of [null, 'windup', 'strike', 'roar']) for (const moving of [false, true]) for (let i = 0; i < 6; i++) {
@@ -772,12 +785,44 @@ const PB = (function () {
   const live = (e, k, ghost) => !ghost && k >= 1 && e.x !== undefined && !e.warm;
   api.draw = function (c, e, t, x, y, flip, fl, al, k, ghost) { M = live(e, k, ghost) ? motion(e, t, x, y, flip, api.top(e)) : null; AL = al; if (M) { M.fx = FX[e.kind]; M.al = al; } try { draw0(c, e, t, x, y, flip, fl, al, k, ghost); } finally { M = null; AL = 1; } };
   const mini0 = api.drawMini; api.drawMini = function (c, e, t, x, y, flip, fl, al, k, ghost) { M = live(e, k, ghost) ? motion(e, t, x, y, flip, api.miniTop(e)) : null; AL = al; if (M) { M.fx = e.mini.color; M.al = al; } try { mini0(c, e, t, x, y, flip, fl, al, k, ghost); } finally { M = null; AL = 1; } };
-  api.crom = function (c, e, t, P2, shadow) {
-    const fl = e.flash > 0, wu = e.anim === 'windup', list = e.segs.map((s, i) => ({ s, i })).sort((p, q) => p.s.y - q.s.y);
-    for (const { s, i } of list) { const [x, y] = P2(s.x, s.y), r = Math.max(5, Math.round(s.r * PX.K)), sp = get('cs' + r + (i & 1), () => cromSeg(r, i & 1)); shadow(c, x, y, r); blit(c, sp, x, y - Math.round(Math.sin(t * 4 + i * 0.7)), false, 1, 1, fl); }
-    const [x, y] = P2(e.x, e.y), f = Math.floor(t * 3) % 2, hd = get('ch' + f + (wu ? 1 : 0), () => cromHead(f, wu)); shadow(c, x, y, 16);
-    if (wu) glow(c, x, y - 24, 20, 'rgba(255,60,20,0.2)'); blit(c, hd, x, y + 2, Math.cos(scrAng(e.head || e.facing || 0)) < 0, 1, 1, fl);
+  /* ---------- 克羅姆：頭與每一節分開排序，回傳 [{y, f}]。
+     頭有高度（抬頭蓄力、衝撞時壓低），前四節當脖子跟著抬；身體有橫向波動；蓄力時一道光從尾巴往頭部推；鑽地時由頭到尾一節節沉下去 ---------- */
+  const cromPal = e => e.hp < e.maxHp * 0.5 ? 1 : 0, hole = (c, x, y, r, k) => { const a = Math.sin(Math.min(1, k * 1.15) * Math.PI * 0.86 + 0.2); if (a <= 0) return; c.globalAlpha = Math.min(1, a * 1.5); c.fillStyle = '#5a3420'; c.beginPath(); c.ellipse(x, y + 1, r + 4, r * 0.45 + 3, 0, 0, TAU); c.fill(); c.fillStyle = '#1a0a08'; c.beginPath(); c.ellipse(x, y + 1, r + 1, r * 0.45, 0, 0, TAU); c.fill(); c.fillStyle = '#8a5a36'; for (let i = 0; i < 9; i++) { const q = i / 9 * TAU + r; c.fillRect(Math.round(x + Math.cos(q) * (r + 4)) - 1, Math.round(y + 1 + Math.sin(q) * (r * 0.45 + 3)) - 1, 2 + (i & 1), 2); } c.globalAlpha = 1; };
+  api.cromParts = function (c, e, t, P2, shadow) {
+    const n = e.segs.length, m = e._c || (e._c = { t: G.t, lift: 0, vl: 0, sink: Array(n + 1).fill(e.state === 'spawn' ? 1 : 0), px: e.x, py: e.y, w: 0, sp: 0, an: '', at: G.t, van: e.state === 'spawn', vt: G.t, hit: -9, near: -1, view: 0, vw: -9, flip: false }), an = e.anim || '', P = G.P;
+    const dt = clamp(G.t - m.t, 0, 0.05), d = Math.hypot(e.x - m.px, e.y - m.py); m.t = G.t; m.px = e.x; m.py = e.y; const sp = dt > 0 && d < 90 ? Math.min(1, d / dt / 320) : 0; m.sp += (sp - m.sp) * Math.min(1, dt * 8); m.w += dt * (2.2 + m.sp * 6.5);
+    if (an !== m.an) { m.an = an; m.at = G.t; } const q = G.t - m.at, van = an === 'vanish' || (e.state === 'spawn' && e.st > 0.95); if (van !== m.van) { m.van = van; m.vt = G.t; } const vq = G.t - m.vt;
+    const dash = an === 'strike' && e.mode === 'dir', goal = an === 'windup' ? 15 + Math.sin(t * 5) : an === 'roar' ? 17 + Math.sin(t * 38) : dash ? 0 : an === 'strike' ? 2 : 5 + Math.sin(t * 2.1) * 2; for (let i = 0; i < 2; i++) { const h = dt / 2, k = an === 'strike' ? 420 : 110; m.vl += ((goal - m.lift) * k - m.vl * (an === 'strike' ? 27 : 14)) * h; m.lift += m.vl * h; }
+    for (let i = 0; i <= n; i++) m.sink[i] = clamp(m.sink[i] + (vq < i * (van ? 0.022 : 0.045) ? 0 : van ? dt / 0.2 : -dt / 0.22), 0, 1);
+    if (e.hitT > 0 && G.t - m.hit > 0.12) { m.hit = G.t; let b = dist(e, P) - e.r; m.near = -1; e.segs.forEach((s, i) => { const k = Math.hypot(s.x - P.x, s.y - P.y) - s.r; if (k < b) { b = k; m.near = i; } }); }
+    const look = an === 'windup' || an === 'roar' ? scrAng(angTo(e, P)) : scrAng(e.head || e.facing || 0); if (G.t - m.vw > 0.16) { const v = Math.sin(look) < -0.62 && an !== 'windup' && an !== 'roar' ? 2 : Math.abs(Math.cos(look)) < 0.42 ? 0 : 1, fp = Math.cos(look) < 0; if (v !== m.view || (v === 1 && fp !== m.flip)) { m.view = v; m.flip = fp; m.vw = G.t; } }
+    const pal = cromPal(e), out = [], wave = an === 'windup' ? n + 1 - (q % 0.62) / 0.5 * (n + 3) : -99, white1 = i => e.flash > 0 && Math.abs(i - m.near) <= 2;
+    for (let i = 0; i < n; i++) {
+      const s = e.segs[i], pr = i ? e.segs[i - 1] : e, a = Math.atan2(s.y - pr.y, s.x - pr.x) + Math.PI / 2, u = (G.t - m.hit) * 24 - Math.abs(i - m.near), rip = u > 0 && u < 2 ? Math.sin(u * Math.PI) * 2.4 : 0, off = Math.sin(m.w - i * 0.72) * (0.8 + m.sp * 2.6) * Math.min(1, (i + 1) / 3) + rip, pu = Math.max(0, 1 - Math.abs(i - wave) / 1.5), sk = m.sink[i + 1], up = m.lift * ([0.7, 0.42, 0.2, 0.07][i] || 0);
+      out.push({ y: s.y, f: () => {
+        const [x0, y0] = P2(s.x, s.y), x = Math.round(x0 + Math.cos(a) * off), y = Math.round(y0 + Math.sin(a) * off * 0.7), r = Math.max(5, Math.round(s.r * PX.K)) + Math.round(pu * 2); if (sk > 0.02 && sk < 0.98) hole(c, x, y, r, sk); if (sk > 0.97) return; if (sk < 0.5) shadow(c, x, y, r * (1 - sk)); M = null;
+        if (i === n - 1 && sk < 0.5) { const tp = get('ct' + pal, () => tailTip(pal)); c.save(); c.translate(x, y - r); c.rotate(Math.atan2(y0 - P2(pr.x, pr.y)[1], x0 - P2(pr.x, pr.y)[0]) + Math.PI / 2 + Math.sin(t * (an === 'windup' ? 40 : 7)) * (an === 'windup' ? 0.22 : 0.16)); c.drawImage(e.flash > 0 && white1(i) ? white(tp) : tp, -(tp.width >> 1), -tp.height + 3); c.restore(); }
+        blit(c, get('cs' + r + (i & 1) + pal, () => cromSeg(r, i & 1, pal)), x, y - Math.round(up + Math.sin(t * 4 + i * 0.7) * 0.8), false, 1, 1 - sk, white1(i)); if (pu > 0.1) glow(c, x, y - r - Math.round(up), r + 3, `rgba(255,170,60,${(pu * 0.42).toFixed(2)})`); else if (pal && sk < 0.1) glow(c, x, y - r - Math.round(up), r * 0.8, `rgba(255,90,20,${(0.1 + 0.07 * Math.sin(t * 3 - i * 0.6)).toFixed(2)})`);
+      } });
+    }
+    out.push({ y: e.y + 1, f: () => {
+      const [x0, y] = P2(e.x, e.y), sk = m.sink[0], x = Math.round(x0 + Math.sin(m.w) * (0.6 + m.sp * 1.2)), up = Math.round(m.lift), near = dist(e, P) < 210; if (sk > 0.02 && sk < 0.98) hole(c, x, y, 17, sk); if (sk > 0.97) return; if (sk < 0.5) shadow(c, x, y, Math.max(6, 16 - up * 0.25));
+      const jaw = an === 'roar' || an === 'strike' ? 2 : an === 'windup' ? (q > 0.28 ? 2 : 1) : near && (t * 2.2) % 1 < 0.4 ? 1 : 0, f = Math.floor(t * 3) % 2, hd = get('ch' + f + jaw + m.view + pal, () => cromHead(f, jaw, m.view, pal)), fl = m.view === 1 && m.flip;
+      M = sk > 0.02 || e.state === 'spawn' ? null : motion(e, t, x, y - up, fl, 56); try { if (an === 'windup' && m.view < 2) glow(c, x, y - 26 - up, 22, `rgba(255,60,20,${(0.14 + 0.14 * Math.min(1, q / 0.5)).toFixed(2)})`); blit(c, hd, x, y + 2 - up, fl, 1, 1 - sk, white1(-1)); if (an === 'windup' && q > 0.28 && m.view < 2) glow(c, x + (m.view ? (fl ? -5 : 5) : 0), y - 10 - up, 6 + Math.sin(t * 30), 'rgba(255,190,80,0.6)'); } finally { M = null; }
+    } });
+    return out;
   };
+  /* 倒下：黃金從尾巴往頭褪成灰石，一節一節崩碎，最後才輪到面具 */
+  api.cromFall = e => { const K = PX.K, c = e._c || { lift: 0 }, n = e.segs.length, list = e.segs.map((s, i) => ({ x: s.x * K, y: s.y * K, r: Math.max(5, Math.round(s.r * K)), i, at: 0.55 + (n - 1 - i) * 0.095, z: c.lift * ([0.7, 0.42, 0.2, 0.07][i] || 0) })); list.push({ x: e.x * K, y: e.y * K, r: 17, head: true, i: -1, at: 0.75 + n * 0.095, z: c.lift }); list.sort((a, b) => a.y - b.y); return { crom: true, t: 0, T: 0.75 + n * 0.095 + 1.1, x: e.x * K, y: e.y * K, list, bits: [] }; };
+  api.cromFallStep = (q, dt) => {
+    q.t += dt; for (const o of q.list) if (!o.gone && q.t > o.at) { o.gone = true; const n = o.head ? 60 : 13; for (let i = 0; i < n; i++) { const a = rand(TAU), v = rand(8, o.head ? 70 : 38); q.bits.push({ x: o.x + rand(-o.r, o.r) * 0.7, y: o.y, z: rand(2, o.r * 1.9), vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6, vz: rand(20, o.head ? 130 : 85), s: i % 4 ? 1 + (i & 1) : 3, col: ['#8f8a80', '#67635c', '#b4aea2', '#e0a83a', '#ffd77a'][i % 5], t: 0, l: rand(0.7, 1.5) }); } if (o.head) { shake(10); Sfx.play('explode'); } else if (o.i % 3 === 0) Sfx.play('hit'); }
+    for (const b of q.bits) { b.t += dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.vz -= 260 * dt; if (b.z < 0) { b.z = 0; b.vz *= -0.35; b.vx *= 0.5; b.vy *= 0.5; } } q.bits = q.bits.filter(b => b.t < b.l);
+  };
+  api.cromFallDraw = (c, q, shadow) => {
+    for (const o of q.list) { if (o.gone) continue; const stone = q.t > o.at - 0.42, jit = q.t > o.at - 0.2 ? Math.round(Math.sin(q.t * 80 + o.i) * 1.4) : 0, x = Math.round(PX.ox + o.x) + jit, y = Math.round(PX.oy + o.y), z = Math.round(o.z * (1 - Math.min(1, q.t / 0.3) ** 2)); shadow(c, x, y, o.r); const p = stone ? 2 : 1; M = null; blit(c, o.head ? get('ch02' + '0' + p, () => cromHead(0, 2, 0, p)) : get('cs' + o.r + (o.i & 1) + p, () => cromSeg(o.r, o.i & 1, p)), x, y - z + (o.head ? 2 : 0), false, 1, 1, q.t < 0.06); }
+    for (const b of q.bits) { c.globalAlpha = Math.min(1, (b.l - b.t) * 3); c.fillStyle = b.col; c.fillRect(Math.round(PX.ox + b.x), Math.round(PX.oy + b.y - b.z), b.s, b.s); } c.globalAlpha = 1;
+  };
+  const cromWarm = () => { const out = []; for (const p of [0, 1]) { for (const v of [0, 1, 2]) for (const j of [0, 1, 2]) for (const f of [0, 1]) out.push(() => get('ch' + f + j + v + p, () => cromHead(f, j, v, p))); for (let r = 5; r <= 14; r++) for (const v of [0, 1]) out.push(() => get('cs' + r + v + p, () => cromSeg(r, v, p))); } return out; };
   /* 測試用：把首領的幾個姿勢排成一張圖 */
   api.sheet = function (k, who) {
     if (who === 'cethlenn') { const l5 = [['idle', 0, 0, 0.1, 0], ['walk', 1, 0, 0.1, 0], ['wind', 0, 0, 1.42, 1], ['throw', 0, 0, null, 0], ['cast', 0, 0, -0.08, 0], ['idle', 0, 1, 0.1, 0], ['wind', 0, 1, 1.42, 1], ['throw', 0, 1, 2.1, 0], ['cast', 2, 1, -0.08, 0]], c5 = mk(5 * 132 * k, 2 * 128 * k), x5 = c5.getContext('2d'); x5.imageSmoothingEnabled = false; x5.fillStyle = '#2a3a34'; x5.fillRect(0, 0, c5.width, c5.height); x5.scale(k, k);
@@ -787,7 +832,7 @@ const PB = (function () {
     if (who === 'queen') { const l3 = [['idle', 0, 0, 0.12], ['idle', 2, 0, 0.12], ['cast', 0, 0, -0.3], ['cast', 1, 0, 0.85], ['idle', 0, 1, 0.12], ['cast', 0, 1, -0.3]], c3 = mk(l3.length * 140 * k, 132 * k), x3 = c3.getContext('2d'); x3.imageSmoothingEnabled = false; x3.fillStyle = '#2a3a34'; x3.fillRect(0, 0, c3.width, c3.height); x3.scale(k, k);
       l3.forEach((v, i) => { const s = queen(v[1], v[0], v[2]), X = i * 140 + 70, Y = 124; blit(x3, s, X, Y, false, 1, 1, false); wield(x3, STAFF, X + s.meta.hand[0], Y + s.meta.hand[1], v[3], false); }); return c3; }
     if (k < 0) { const l2 = [dragon(0, 'idle', 0), dragon(2, 'walk', 1), dragon(0, 'breath', 1), dragon(0, 'fly', 1)], W2 = l2.length * 180 + 8, c2 = mk(W2 * -k, 132 * -k), x2 = c2.getContext('2d'); x2.imageSmoothingEnabled = false; x2.fillStyle = '#2a3a34'; x2.fillRect(0, 0, c2.width, c2.height); l2.forEach((s, i) => x2.drawImage(s, (4 + i * 180) * -k, 2 * -k, s.width * -k, s.height * -k)); return c2; }
-    const list = [dullahanFoot(0, 'idle'), dullahanFoot(0, 'run'), dullahanFoot(0, 'wind'), dullahanRide(0, 'idle', false), dullahanRide(0, 'idle', true), dullahanRide(2, 'wind', true), balor(0, 'idle', 0), balor(0, 'walk', 1), balor(0, 'wind', 2), cromHead(0, false), cromHead(0, true), cromSeg(9, 0), cromSeg(7, 1)];
+    const list = [dullahanFoot(0, 'idle'), dullahanFoot(0, 'run'), dullahanFoot(0, 'wind'), dullahanRide(0, 'idle', false), dullahanRide(0, 'idle', true), dullahanRide(2, 'wind', true), balor(0, 'idle', 0), balor(0, 'walk', 1), balor(0, 'wind', 2), cromHead(0, 0, 0, 0), cromHead(0, 2, 1, 0), cromHead(0, 0, 2, 0), cromHead(0, 1, 0, 1), cromHead(0, 2, 0, 2), cromSeg(9, 0, 0), cromSeg(7, 1, 1)];
     const W = list.reduce((a, s) => a + s.width + 4, 8), c = mk(W * k, 118 * k), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.fillStyle = '#2a3a34'; x.fillRect(0, 0, c.width, c.height); let X = 4;
     for (const s of list) { x.drawImage(s, X * k, (114 - s.height) * k, s.width * k, s.height * k); X += s.width + 4; }
     x.save(); x.scale(k, k); wield(x, SWORD, 14, 50, 0.3, false); wield(x, MAUL, 34, 50, 0.3, false); x.restore(); return c;
