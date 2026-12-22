@@ -1,7 +1,7 @@
 /* 離線可玩：第一次開啟時把整個遊戲存下來，之後連網時一律向伺服器確認有沒有新版，沒有網路才用存下來的那份。
    檔案清單直接從 index.html 讀，新增腳本不用改這裡。 */
 const CACHE = 'hadis-v1', FONT = 'hadis-font';
-const EXTRA = ['./', 'index.html', 'manifest.json', 'assets/pixel/dungeon.png', 'icons/icon-192.png', 'icons/favicon-32.png'];
+const EXTRA = ['./', 'index.html', 'manifest.json', 'assets/pixel/dungeon.png', 'assets/sfx/foes.bin', 'icons/icon-192.png', 'icons/favicon-32.png'];
 self.addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(CACHE), html = await (await fetch('index.html', { cache: 'no-cache' })).text();
   const list = [...html.matchAll(/(?:src|href)="((?:js|css)\/[^"]+)"/g)].map(m => m[1]);

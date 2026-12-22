@@ -1,15 +1,42 @@
 'use strict';
 /* ===== HADIS 彼世歸途 — 敵人的音效 =====
-   全部即時合成，沒有音檔。Sfx.at(名稱, 位置) 會依位置左右偏移、離畫面越遠越小聲。
-   每一種敵人都有自己的起手聲（w）、出手聲（s）、射擊聲（shot）與落點聲（hit），見最下面的 FOE_SND。 */
+   assets/sfx/foes.bin 裡是三百多段短音效（CC0 錄音裁切、變調、疊合，加上離線合成的火焰、喉音與電光；產生方式見 assets/sfx/build/），
+   同名的音效還沒解碼好、或抓不到檔案時，退回下面 Sfx.FX 的即時合成版。
+   Sfx.at(名稱, 位置)：播一次，依位置左右偏移、離畫面越遠越小聲。
+   Sfx.hold(代號, 名稱, 位置)：持續音效（噴火、飛行、奔馳、漩渦…），動作進行中每一格呼叫一次；一停止呼叫（結束、倒下、暫停）就自己淡出。
+   每一種敵人的起手聲（w）、出手聲（s）、射擊聲（shot）、落點聲（hit）、咆哮（r）、倒下（d）見最下面的 FOE_SND。 */
 Object.assign(Sfx, {
-  bus: null, busy: [],
+  bus: null, busy: [], bank: {}, loops: {}, held: {}, pickd: {}, LEVEL: 0.42,
+  /* 音效包：開頭 4 個位元組是索引長度，接著 JSON 索引 {名稱: [[起點, 長度, 循環秒數?], …]}，後面是一段段 mp3 */
+  async load() {
+    if (this.pack || (this.tries = (this.tries || 0) + 1) > 3) return; this.pack = 1;
+    try {
+      const b = await (await fetch('assets/sfx/foes.bin')).arrayBuffer(), n = new DataView(b).getUint32(0, true), idx = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), OC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      let dec; try { dec = new OC(1, 1, 24000); } catch (e) { dec = new OC(1, 1, 44100); }   // 用 24kHz 解碼，記憶體省一半
+      const one = q => new Promise((ok, no) => { const r = dec.decodeAudioData(b.slice(4 + n + q[0], 4 + n + q[0] + q[1]), ok, no); if (r && r.catch) r.catch(no); });
+      const first = ['fire_start', 'fire_loop', 'fire_end', 'growl', 'bite', 'slam', 'explode', 'roar'], names = first.concat(Object.keys(idx).filter(k => !first.includes(k)));
+      for (let v = 0; v < 8; v++) for (const k of names) { const q = idx[k] && idx[k][v]; if (!q) continue; const a = await one(q); if (q[2]) this.loops[k] = { buf: a, L: q[2] }; else (this.bank[k] = this.bank[k] || []).push(a); }   // 每種先各解一段，再補上變化
+      this.ready = true;
+    } catch (e) { this.pack = 0; this.failed = true; }
+  },
+  samp(n) {                                                  // 從音效包挑一段：不連續挑同一段，音高每次差一點點
+    const L = this.bank[n]; if (!L || !L.length) return false; const c = this.ctx; let i = Math.floor(Math.random() * L.length); if (L.length > 1 && i === this.pickd[n]) i = (i + 1) % L.length; this.pickd[n] = i;
+    const s = c.createBufferSource(), g = c.createGain(); s.buffer = L[i]; s.playbackRate.value = 0.95 + Math.random() * 0.1; g.gain.value = this.LEVEL; s.connect(g); g.connect(this.bus || this.master); s.start(); return true;
+  },
+  place(o) {                                                 // 位置 → 左右偏移與遠近音量
+    if (!o || o.x === undefined || !G.vw) return [0, 1]; const x = sX(o.x, o.y), y = sY(o.x, o.y), out = Math.max(0, -x, x - G.vw, -y, y - G.vh) / Math.max(G.vw, G.vh); return [clamp((x / G.vw - 0.5) * 1.5, -0.75, 0.75), clamp(1 - out * 1.6, 0.18, 1)];
+  },
+  hold(id, n, o, v, rate) {
+    if (!SAVE.sfx || !this.ctx) return; const B = this.loops[n]; if (!B) return; const c = this.ctx, now = c.currentTime, [pan, k] = this.place(o), vol = (v || 1) * k * this.LEVEL; let h = this.held[id];
+    if (!h || h.end < now || h.n !== n) { for (const k in this.held) if (this.held[k].end < now) delete this.held[k]; const s = c.createBufferSource(), g = c.createGain(), p = c.createStereoPanner ? c.createStereoPanner() : null; s.buffer = B.buf; s.loop = true; s.loopStart = 0.15; s.loopEnd = 0.15 + B.L; g.gain.value = 0; s.connect(g); if (p) { g.connect(p); p.connect(this.master); } else g.connect(this.master); s.start(now, 0.15 + Math.random() * B.L * 0.9); h = this.held[id] = { n, s, g, p }; }
+    const q = h.g.gain; q.cancelScheduledValues(now); q.setTargetAtTime(vol, now, 0.045); q.setTargetAtTime(0, now + 0.16, 0.08); if (h.p) h.p.pan.setTargetAtTime(pan, now, 0.05); h.s.playbackRate.setTargetAtTime(rate || 1, now, 0.08); h.s.stop(now + 0.75); h.end = now + 0.6;
+  },
   /* 響度校正：離線算過每個聲音的響度，太小的補上來、太大的壓下去，讓每一種攻擊都聽得到 */
   GAIN: { pant: 3, paw: 2.6, roll: 4, whisper: 4, rattle: 3.5, skitter: 3.4, crackle: 3.2, draw: 3.4, leaves: 2.8, spinaxe: 3, leap: 2.6, chain: 2.6, flap: 2.6, vortex: 2.4, caw: 2.4, bellows: 2.6, creak: 2.4, coins: 2, ravenfly: 2.2, laugh: 2.2, spear: 1.9, thorn: 1.9, unsheathe: 1.8, feather: 1.8, spark: 1.7, hoof: 1.7, snort: 1.7, claw: 1.6, coinboom: 1.6, toss: 1.6, flame: 1.6, shoot: 1.6, slash: 1.7, gust: 1.5, chainout: 1.5, silver: 1.5, heft: 1.5, quill: 1.5, hiss: 1.5, arrowhit: 1.4, bone: 1.4, spinup: 1.4, fairy: 1.4, charge: 1.3, ravenhit: 1.3, moan: 0.7, sing: 0.7, omen: 0.75, anvil: 0.8, axeground: 0.85 },
   at(n, o, v) {
     if (!SAVE.sfx || !this.ctx || !n) return; const c = this.ctx, now = c.currentTime; if (this.last[n] && now - this.last[n] < 0.035) return;
     this.busy = this.busy.filter(t => now - t < 0.13); if (this.busy.length > 9) return;   // 同一瞬間最多疊十個聲音，免得糊成一團
-    let pan = 0, vol = (v || 1) * (this.GAIN[n] || 1); if (o && o.x !== undefined && G.vw) { const x = sX(o.x, o.y), y = sY(o.x, o.y); pan = clamp((x / G.vw - 0.5) * 1.5, -0.75, 0.75); const out = Math.max(0, -x, x - G.vw, -y, y - G.vh) / Math.max(G.vw, G.vh); vol *= clamp(1 - out * 1.6, 0.18, 1); }   // 左右聲道跟著敵人在畫面上的位置
+    const [pan, k] = this.place(o), vol = (v || 1) * k * (this.bank[n] ? 1 : this.GAIN[n] || 1);   // 左右聲道跟著敵人在畫面上的位置
     const g = c.createGain(); g.gain.value = vol; if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(this.master); } else g.connect(this.master);
     this.busy.push(now); this.bus = g; try { this.play(n); } finally { this.bus = null; }
   },
@@ -150,29 +177,50 @@ Sfx.FX = {
   lute() { const f = PENTA[Math.floor(Math.random() * 7)] * 0.75; this.tone(f, 0.3, 'triangle', 0.18); this.tone(f, 0.16, 'sawtooth', 0.05); this.noise(0.02, 0.13, 2600, 1.2); },
   strum() { [196, 247, 294, 392, 494].forEach((f, i) => { this.tone(f, 0.45, 'triangle', 0.12, 0, i * 0.014); this.tone(f, 0.18, 'sawtooth', 0.035, 0, i * 0.014); }); this.noise(0.05, 0.14, 2400, 1); }
 };
-/* 每一種敵人的聲音。w＝起手、s＝出手（可依招式的動作 act 分開寫，_ 是預設）、shot＝射出東西、hit＝落點炸開、vanish＝消失 */
+/* 只有錄音版的聲音，在音效包還沒載好時先用哪個合成音頂著 */
+Sfx.ALT = { fire_start: 'breath', fireblow_start: 'breath', fire_end: 'crackle', fireburst: 'fireball', dragon_big: 'dragon', dragon_claw: 'claw', dragon_land: 'slam', wing: 'flap', tail_whip: 'cleave', greatsword: 'axeground', whipcrack: 'snap', ghostlaugh: 'laughbig', namecall: 'whisper', coach: 'gallop', rade: 'gallop', flutter: 'leaves', horn: 'warcry', mushroom: 'bubble', serpent: 'hissbig', goldrain: 'coins', acid: 'spit', wrestle: 'grunt', fistslam: 'stomp', boulder_lift: 'rumble', gaze_start: 'gaze', lavaeye: 'beast', glasswalk: 'glass', seaspear: 'javelin', poison: 'squelch', fate: 'omen', mancry: 'warcry', bull: 'snort', die_beast: 'growl', die_man: 'grunt', die_ghost: 'moan' };
+/* 每一種敵人的聲音。w＝起手、s＝出手（可依招式的動作 act 分開寫，_ 是預設；也可以是函式）、shot＝射出東西、hit＝落點炸開（可依顏色分）、vanish＝消失、r＝咆哮、d＝倒下、run＝衝刺時的持續聲 */
 const FOE_SND = {
-  sluagh: { w: 'moan', s: 'slash' }, hound: { w: 'growl', s: 'bite' }, hunter: { w: 'draw', shot: 'bow' }, bogman: { w: 'gurgle', s: 'spit', hit: 'squelch' }, fomor: { w: 'giant', s: 'rush' }, banshee: { w: 'wail', shot: 'ghostshot' }, darkman: { w: 'whisper', s: 'stab', vanish: 'vanish' }, stag: { w: 'snort', s: 'gallop' }, elf: { w: 'draw', shot: 'bow' },
-  raider: { w: 'grunt', s: 'axe' }, bull: { w: 'snort', s: 'gallop' }, druid: { w: 'chant', shot: 'spell' }, ogham: { w: 'hum', beam: 'beam' }, redcap: { w: 'cackle', s: 'spear' }, wisp: { w: 'fuse', hit: 'fireball' }, catsith: { w: 'hiss', s: 'leap', land: 'claw' }, kelpie: { w: 'neigh', s: 'splash' }, ember: { w: 'crackle', s: 'flame' }, selkie: { w: 'sing', s: 'bubble', hit: 'geyser' }, shaman: { w: 'chant', shot: 'spell' },
-  dullahan: { w: { _: 'heft', dash: 'snort', cast: 'whisper', throw: 'bone' }, s: { _: 'axe', slam: 'clubhit', dash: 'gallop', cast: 'moan', thrust: 'spear' }, shot: 'ghostshot', hit: 'explode' },
-  queen: { w: { _: 'fairy', dash: 'giggle' }, s: { _: 'fairy', dash: 'gust' }, shot: 'fairy', hit: 'thorn', vanish: 'poof' },
-  crom: { w: { _: 'hissbig', dash: 'beast' }, s: { _: 'chomp', dash: 'rush' }, shot: 'spit', hit: 'rockbreak' },
-  dragon: { w: { _: 'dragon', cast: 'inhale', flap: 'flap', crouch: 'growl' }, s: { _: 'stomp', cast: 'breath', flap: 'gust', sweep: 'claw', back: 'claw', dash: 'rush' }, shot: 'fireball', hit: 'fireball', dive: 'dive' },
-  beowulf: { w: { _: 'heft', cast: 'chant', dash: 'warcry', grab: 'grunt' }, s: { _: 'axe', slam: 'axeground', thrust: 'lunge', dash: 'rush', cast: 'warcry', grab: 'stomp' }, shot: 'spell', hit: 'rockbreak' },
-  balor: { w: { _: 'giant', cast: 'charge' }, s: { _: 'clubhit', sweep: 'axe', cast: 'gaze', throw: 'toss', dash: 'stomp' }, shot: 'fireball', hit: 'fireball' },
-  cethlenn: { w: { _: 'whisper', thrust: 'unsheathe', cast: 'chant' }, s: { _: 'spear', cast: 'glass', slam: 'staff' }, shot: 'spell', hit: 'glass', vanish: 'glass' }
+  sluagh: { w: 'moan', s: 'claw', d: 'die_ghost' }, hound: { w: 'growl', s: 'bite', d: 'die_beast' }, hunter: { w: 'draw', shot: 'bow', d: 'die_man' }, bogman: { w: 'gurgle', s: 'spit', hit: 'squelch', d: 'squelch' }, fomor: { w: 'giant', s: 'rush', run: 'stampede_loop', d: 'die_man' }, banshee: { w: 'wail', shot: 'ghostshot', d: 'die_ghost' }, darkman: { w: 'whisper', s: 'stab', vanish: 'vanish', d: 'die_ghost' }, stag: { w: 'snort', s: 'rush', run: 'gallop_loop', d: 'die_beast' }, elf: { w: 'draw', shot: 'bow', d: 'die_ghost' },
+  raider: { w: 'grunt', s: 'axe', d: 'die_man' }, bull: { w: 'bull', s: 'rush', run: 'stampede_loop', d: 'die_beast' }, druid: { w: 'chant', shot: 'spell', d: 'die_man' }, ogham: { w: 'hum', d: 'rockbreak' }, redcap: { w: 'cackle', s: 'spear', d: 'die_man' }, wisp: { w: 'fuse', hit: 'fireburst' }, catsith: { w: 'hiss', s: 'leap', land: 'claw', d: 'hiss' }, kelpie: { w: 'neigh', s: 'splash', run: 'gallop_loop', d: 'die_beast' }, ember: { w: 'crackle', s: 'flame', d: 'fire_end' }, selkie: { w: 'sing', s: 'bubble', hit: 'geyser', d: 'die_ghost' }, shaman: { w: 'chant', shot: 'spell', d: 'die_man' },
+  dullahan: { w: { _: 'heft', dash: e => e.mounted ? 'neigh' : 'heft', cast: 'whisper', throw: 'ghostlaugh' }, s: { _: 'cleave', slam: 'greatsword', dash: 'rush', cast: 'ghostshot', throw: 'spinaxe' }, shot: 'ghostshot', hit: 'rockbreak', r: 'moan', run: e => e.mounted ? 'stampede_loop' : null },
+  queen: { w: { _: 'fairy' }, s: { _: 'fairy', slam: 'staff', dash: 'gust' }, shot: 'flutter', hit: 'thorn', vanish: 'flutter', r: 'horn' },
+  crom: { w: { _: 'serpent', dash: 'beast' }, s: { _: 'chomp', dash: 'serpent' }, shot: 'acid', hit: 'fireburst', r: 'beast', run: 'burrow_loop' },
+  dragon: { w: { _: 'dragon', cast: 'inhale', flap: 'wing', crouch: 'growl' }, s: { _: 'stomp', cast: null, flap: 'gust', sweep: 'dragon_claw', back: 'dragon_claw', dash: 'rush' }, shot: 'fireball', hit: 'fireburst', dive: 'dive', land: 'dragon_land', r: 'dragon_big' },
+  beowulf: { w: { _: 'heft', slam: 'mancry', cast: 'mancry', dash: 'mancry', grab: 'grunt', heave: 'grunt' }, s: { _: 'cleave', slam: e => e.phase ? 'fistslam' : 'greatsword', thrust: 'lunge', dash: 'rush', cast: 'mancry', grab: 'wrestle', throw: 'toss', heave: 'boulder_lift' }, shot: 'barbs', hit: 'rockbreak', r: 'mancry' },
+  balor: { w: { _: 'giant', cast: 'charge' }, s: { _: 'clubhit', thrust: 'gaze_start', sweep: 'cleave', cast: null, throw: 'toss', dash: 'stomp' }, shot: 'fireball', hit: 'fireburst', vanish: 'glasswalk', r: 'lavaeye' },
+  cethlenn: { w: { _: 'whisper', thrust: 'unsheathe', throw: 'heft', slam: 'fate', cast: 'chant' }, s: { _: 'spear', throw: 'seaspear', slam: 'staff', cast: 'glass', sweep: 'cleave' }, shot: 'seaspear', hit: { _: 'glass', '#8ef0a0': 'poison', '#7fd8e8': 'spearstick' }, vanish: 'glasswalk', r: 'wail' }
 };
-const foeOf = o => o ? FOE_SND[o.kind] : null, byAct = (q, act) => typeof q === 'object' && q ? q[act] || q._ : q;
+/* 小首領與 NPC：衝刺時的持續聲、倒下的聲音（起手與出手寫在 minis.js 的招式裡） */
+const MINI_RUN = { twrch: 'stampede_loop', roth: 'roll_loop', muirdris: 'roll_loop', pucabeast: 'gallop_loop', afanc: 'tide_loop' }, MINI_DIE = { fachan: 'giant', glaistig: 'wail', afanc: 'beast', aillen: 'chord', twrch: 'boar', carman: 'die_ghost', scathach: 'warcry', roth: 'zap', muirdris: 'beast', greenknight: 'laughbig', fintan: 'eagle', bricriu: 'laugh', mimic: 'coins', bard: 'strum', smith: 'die_man', pilgrim: 'die_man', seer: 'caw', ranger: 'warcry', pucabeast: 'neigh' };
+const foeOf = o => o ? FOE_SND[o.kind] : null, byAct = (q, act, e) => { if (q && typeof q === 'object') q = act in q ? q[act] : q._; return typeof q === 'function' ? q(e) : q; };
 /* 每一格檢查：剛換成起手或出手，就播對應的聲音（小首領與 NPC 的聲音寫在各自的招式裡） */
 function foeSounds(e) {
   const an = e.anim || '', j = !!e.jump; if (an === e._sa0 && j === !!e._sj) return; const was = e._sa0, wj = e._sj; e._sa0 = an; e._sj = j; if (e.mini || e.passive) return; const S = foeOf(e); if (!S) return;
   if (wj && !j && S.land) Sfx.at(S.land, e); if (an === was) return; const v = e.boss ? 1 : e.elite ? 0.9 : 0.7;
-  if (an === 'windup') Sfx.at(byAct(S.w, e.act), e, v); else if (an === 'strike' || an === 'whirl') Sfx.at(byAct(S.s, e.act), e, v); else if (an === 'vanish') Sfx.at(S.vanish, e, v); else if (an === 'dive') Sfx.at(S.dive, e, v); else if (an === 'tired') Sfx.at('pant', e, 0.8);
+  if (an === 'windup') Sfx.at(byAct(S.w, e.act, e), e, v); else if (an === 'strike' || an === 'whirl') Sfx.at(byAct(S.s, e.act, e), e, v); else if (an === 'vanish') Sfx.at(S.vanish, e, v); else if (an === 'dive') Sfx.at(S.dive, e, v); else if (an === 'land') Sfx.at(S.land, e, v); else if (an === 'tired') Sfx.at('pant', e, 0.8);
 }
 const foeShot = (e, v) => { const S = foeOf(e); Sfx.at(S && S.shot || 'shoot', e, v || (e.boss ? 1 : 0.8)); };
+const foeRoar = e => { const S = foeOf(e); Sfx.at(e.mini ? (MINI_SET[e.mini.id] || {}).roar || 'roar' : S && S.r || 'roar', e, 1.15); };
+const foeDie = e => { const S = foeOf(e); if (!e.fled) Sfx.at(e.mini ? MINI_DIE[e.mini.id] : S && S.d, e, e.mini || e.boss ? 1.1 : 0.75); };
+/* 持續音效：每一格看看敵人正在做什麼。噴火有起火聲、跟著火焰長短走的燃燒聲、收尾聲；三顆頭一起噴就疊三層 */
+function foeLoops() {
+  for (const e of G.enemies) {
+    if (e.dead || e.passive || e.state === 'spawn') continue; const id = e._sid || (e._sid = 's' + (foeLoops.n = (foeLoops.n || 0) + 1)), mi = e.mini && e.mini.id, br = e.breath > 0 ? Math.min(3, e.breath) : 0;
+    if (br !== (e._sbr || 0)) { const blow = mi ? 'fireblow_start' : 'fire_start'; if (br && !e._sbr) { Sfx.at(blow, e, 1.2); if (!mi) Sfx.at('dragon', e, 0.7); } else if (!br) Sfx.at('fire_end', e, mi ? 0.7 : 1); e._sbr = br; }
+    for (let i = 0; i < br; i++) Sfx.hold(id + 'f' + i, mi ? 'fireblow_loop' : 'fire_loop', e, 1.25 / Math.sqrt(br), mi ? 1 : [0.94, 1.12, 0.82][i]);
+    if ((e.z || 0) > 40) Sfx.hold(id + 'w', 'wind_loop', e, 0.9, e.kind === 'dragon' ? 0.85 : 1.2);
+    if (e.anim === 'whirl') Sfx.hold(id + 'r', mi === 'muirdris' ? 'roll_loop' : 'spin_loop', e, 1, 1.1);
+    else if (e.mode === 'dir' && (e.dspeed || 0) > 420 && !e.jump) { const S = foeOf(e), n = mi ? MINI_RUN[mi] : S && (typeof S.run === 'function' ? S.run(e) : S.run); if (n) Sfx.hold(id + 'r', n, e, e.boss || mi ? 1 : 0.75, 1.05); }
+    if (e.kind === 'crom') { if (e.anim === 'vanish') Sfx.hold(id + 'b', 'burrow_loop', e, 1.1); else if (e.mode === 'serpent') Sfx.hold(id + 'b', 'slither_loop', e, 0.8); }
+    if (mi === 'afanc' && e.anim === 'vanish') Sfx.hold(id + 'b', 'bubble_loop', e, 1.1);
+    const lz = e.lasers && e.lasers.warm <= 0; if (lz && !e._slz) Sfx.at('gaze_start', e, 1.2); e._slz = lz; if (lz) Sfx.hold(id + 'l', 'gaze_loop', e, 0.9);
+  }
+  let z = null, zd = 520; const P = G.P; for (const q of G.zones) if (q.from === 'e' && q.kind === 'lava') { const d = Math.hypot(q.x - P.x, q.y - P.y); if (d < zd) { zd = d; z = q; } } if (z) Sfx.hold('lava', 'burn_loop', z, 0.9 * (1 - zd / 620));   // 地上還在燒的熔岩
+}
 /* 預警引爆時的聲音：看是誰放的、是哪一種元素 */
-const EL_SND = { water: 'geyser', flame: 'fireball', thorn: 'thorn', glass: 'glass', rock: 'rockbreak' };
+const EL_SND = { water: 'geyser', flame: 'fireburst', thorn: 'thorn', glass: 'glass', rock: 'rockbreak' };
 function teleSnd(t) {
-  if (t.snd) return t.snd; if (t.fx === 'snd') return 'chord'; if (t.fx === 'none') return null; if (t.act === 'flap') return 'gust'; const o = t.owner || t.by || null, S = foeOf(o); if (o && o.mini || !o && G.mini && !G.boss) return EL_SND[BFX.elOf(o || G.mini).sp] || 'rockbreak';
-  return S && S.hit || (!o && G.boss && foeOf(G.boss) && foeOf(G.boss).hit) || 'explode';
+  if (t.snd !== undefined) return t.snd; if (t.fx === 'snd') return 'chord'; if (t.fx === 'none') return null; if (t.act === 'flap') return 'gust'; const o = t.owner || t.by || null, S = foeOf(o); if (o && o.mini || !o && G.mini && !G.boss) return EL_SND[BFX.elOf(o || G.mini).sp] || 'rockbreak';
+  return byAct(S && S.hit || (!o && G.boss && foeOf(G.boss) && foeOf(G.boss).hit), t.color) || 'explode';
 }

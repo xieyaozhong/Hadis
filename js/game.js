@@ -47,7 +47,7 @@ function npcHit(e, slot, o) {                               // 被主角打：�
 }
 function provokeNpc(e) {
   const D = e.npc, room = G.room; e.dead = true; e.passive = false; if (!window.BT) room.npcFight = true; room.objs = room.objs.filter(o => o.npc !== e && !(D.merchant && o.kind === 'merchant')); if (D.merchant) { room.shop = null; room.solids = room.solids.filter(o => o.kind !== 'merchant'); }
-  const h = spawnEnemy(D.kind, e.x, e.y, { elite: true, mini: D }); h.st = 0.6; if (PX.on) PX.warm({ kind: D.kind, mini: D }); Sfx.play('roar'); shake(10); flashScreen(D.color, 0.35, 0.45); boomFx(e.x, e.y, 160, D.color); burst(e.x, e.y, 24, D.color, { s1: 360 });
+  const h = spawnEnemy(D.kind, e.x, e.y, { elite: true, mini: D }); h.st = 0.6; if (PX.on) PX.warm({ kind: D.kind, mini: D }); foeRoar(h); shake(10); flashScreen(D.color, 0.35, 0.45); boomFx(e.x, e.y, 160, D.color); burst(e.x, e.y, 24, D.color, { s1: 360 });
 }
 function npcLoot(e) {
   const D = e.mini, out = D.loot() || {}; if (out.notice) notice(out.notice, D.color); Sfx.play('boon');
@@ -564,7 +564,7 @@ function killEnemy(e) {
   const col = e.boss ? '#ffd76a' : '#9fffd8';
   burst(e.x, e.y, e.boss ? 70 : 16, col, { s1: e.boss ? 480 : 240, l1: e.boss ? 1.4 : 0.7, g: e.boss ? 200 : 300 });
   burst(e.x, e.y, 6, '#1a1a22', { glow: false, z1: 8 }); ringFx(e.x, e.y, e.r * 3, col, 0.3);
-  Sfx.play('kill');
+  Sfx.play('kill'); foeDie(e);
   if (e.mini && e.mini.loot) { after(1.2, () => npcLoot(e)); fateAdd('provoke'); } else if (e.mini && !e.fled) { if (e.mini.id === 'mimic') fateSet('mimic'); else fateMini(e.mini.id); }
   if (e.mini) { say(e, e.mini.say[2]); flashScreen(e.mini.color, 0.3, 0.45); G.slowT = Math.max(G.slowT, 0.8); shake(14); buzz([30, 40, 90]); notice(e.mini.name + ' 倒下了', '#ffd76a'); burst(e.x, e.y, 36, e.mini.color, { s1: 420, l1: 1 }); if (G.mini === e) G.mini = null; }
   if (e.def.deathLava && !e.fled && !e.fell) G.zones.push({ from: 'e', kind: 'lava', x: e.x, y: e.y, r: e.def.deathLava, dur: 4.5, t: 0, tick: 0.5, acc: 0 });   // 餘燼屍倒下的地方留一灘熔岩
@@ -630,7 +630,7 @@ function updateTeles(dt) {
         if (t.type === 'line' && !t.beam && t.owner && (t.owner.boss || t.owner.mini)) Sfx.at(teleSnd(t), t.owner, 0.6);
         BFX.impact(t);                                      // 地裂、岩刺、碎石與鏡頭的反應（bossfx.js）
         if (t.type === 'cone' && !(t.owner && (t.owner.boss || t.owner.mini))) G.slashes.push({ x: t.x, y: t.y, ang: t.ang, range: t.r, arc: t.half * 2, t: 0, dur: 0.22, color: t.color || '#ff5a4a', dir: 1 });   // 扇形打下去時的一道弧光
-        if (t.beam && t.prop) { if (!(t.owner && t.owner.mini)) Sfx.at('beam', t.owner || t); } else if (t.beam) { G.slashes.push({ x: t.x, y: t.y, ang: t.ang, range: t.len, line: true, width: t.w, t: 0, dur: 0.3, color: t.color || '#c9a0ff', beam: true }); Sfx.play('beam'); }
+        if (t.beam && !t.prop) { G.slashes.push({ x: t.x, y: t.y, ang: t.ang, range: t.len, line: true, width: t.w, t: 0, dur: 0.3, color: t.color || '#c9a0ff', beam: true }); Sfx.at('beam', t.owner || t); }
       }
       if (t.onDone) t.onDone(t);
     }
@@ -972,7 +972,7 @@ function update(rawDt) {
   G.timers = G.timers.filter(t => !t.done);
   updatePlayer(dt);
   if (G.state !== 'play') return;
-  updateEnemies(dt); updateProjs(dt); updateTeles(dt); updateZones(dt); updateHaz(dt); updateTerrain(dt);
+  updateEnemies(dt); foeLoops(); updateProjs(dt); updateTeles(dt); updateZones(dt); updateHaz(dt); updateTerrain(dt);
   G.enemies = G.enemies.filter(e => !e.dead);
   updateRoom(dt);
   // 特效

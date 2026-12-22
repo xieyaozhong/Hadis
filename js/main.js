@@ -94,5 +94,6 @@
   }
   if ('serviceWorker' in navigator && !window.BT && location.protocol.startsWith('http')) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => { }));   // 離線可玩
   applyStyle(); Story.init(); UI.menu();
+  window.addEventListener('load', () => setTimeout(() => Sfx.load(), 1200));   // 畫面先出來，再在背景載入音效包
   requestAnimationFrame(frame);
 })();

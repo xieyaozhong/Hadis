@@ -70,7 +70,7 @@ const Sfx = {
       const comp = this.ctx.createDynamicsCompressor(); this.master.connect(comp); comp.connect(this.ctx.destination);
       const n = this.ctx.sampleRate; this.nbuf = this.ctx.createBuffer(1, n, n);
       const d = this.nbuf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
-      Music.start();
+      Music.start(); if (this.load) this.load();
     } catch (e) { this.ctx = null; }
   },
   tone(f, dur, type = 'sine', vol = 0.2, slide = 0, delay = 0, dest) {
@@ -91,7 +91,7 @@ const Sfx = {
   last: {},
   play(n) {
     if (!SAVE.sfx || !this.ctx) return;
-    const now = this.ctx.currentTime; if (this.last[n] && now - this.last[n] < 0.035) return; this.last[n] = now;
+    const now = this.ctx.currentTime; if (this.last[n] && now - this.last[n] < 0.035) return; this.last[n] = now; if (this.samp && this.samp(n)) return;   // 音效包裡有就用錄音，沒有才即時合成
     switch (n) {
       case 'slash': this.noise(0.13, 0.22, 2600, 0.7, 'bandpass', 0, -1800); break;
       case 'swA': this.noise(0.12, 0.22, 2400, 0.8, 'bandpass', 0, -1600); break;                                                  // 連段三種揮砍聲：一聲比一聲沉
@@ -144,7 +144,7 @@ const Sfx = {
       case 'defy': [220, 277, 330, 440, 554].forEach((f, i) => this.tone(f, 0.6, 'sawtooth', 0.09, 0, i * 0.06)); break;
       case 'death': this.tone(220, 1.4, 'sawtooth', 0.22, -170); this.noise(1.2, 0.2, 300, 0.6, 'lowpass', 0, -200); break;
       case 'win': [392, 523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.9, 'triangle', 0.12, 0, i * 0.12)); break;
-      default: if (this.FX && this.FX[n]) this.FX[n].call(this);   // 敵人的聲音在 foesfx.js
+      default: if (this.FX && this.FX[n]) this.FX[n].call(this); else if (this.ALT && this.ALT[n]) this.play(this.ALT[n]);   // 敵人的聲音在 foesfx.js
     }
   }
 };
