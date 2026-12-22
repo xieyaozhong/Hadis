@@ -15,8 +15,9 @@ function spawnEnemy(kind, x, y, o = {}) {
   if (o.elite) e.armor = e.maxArmor = d.hp * run.hpScale * 1.2; else if (d.guard) e.armor = e.maxArmor = d.hp * hs * d.guard;   // 掠襲者自帶一層護甲
   if (o.fast) e.st = 0.45;
   if (o.mini) {                                              // 小首領：有名字、有血條、不會被打斷
-    const M = e.mini = o.mini; e.def = Object.assign({}, d, { name: M.name, heavy: true, gold: 30, fly: d.fly || M.id === 'aibell' }); e.hp = e.maxHp = Math.round(MINI_HP * (M.hp || 1) * run.hpScale * [1, 0.92, 0.75][b]);   // 後兩層的小首領不要比正首領還耐打 e.armor = e.maxArmor = Math.round(e.maxHp * 0.2); e.r = M.r || d.r * 1.5; e.st = 1.2;
-    e.speed = (M.speed || d.speed) * [1, 1.1, 1.2][b]; e.keep = M.keep || 260; e.D = (M.dmg || 10) * e.dmgMul / 1.25; e.phase = 0;
+    const M = e.mini = o.mini; e.def = Object.assign({}, d, { name: M.name, heavy: true, gold: 30, fly: d.fly || M.id === 'aibell' }); e.hp = e.maxHp = Math.round(MINI_HP * (M.hp || 1) * run.hpScale * [0.87, 0.8, 0.65][b]);   // 後兩層的小首領不要比正首領還耐打
+    e.armor = e.maxArmor = Math.round(e.maxHp * 0.2); e.r = M.r || d.r * 1.5; e.st = 1.2;
+    e.speed = (M.speed || d.speed) * [1, 1.1, 1.2][b]; e.keep = M.keep || 260; e.D = (M.dmg || 10) * e.dmgMul / [1.25, 1.35, 1.45][b]; e.phase = 0;
     geisEnemy(e, o); e.script = AI.mini(e); G.mini = e; banner(M.name, M.title, M.color, 2.4); Sfx.play('roar'); G.enemies.push(e); after(1.3, () => { if (!e.dead) say(e, M.say[0]); }); return e;
   }
   e.script = AI[d.ai](e); geisEnemy(e, o);
@@ -256,11 +257,11 @@ const MINI_AI = {
     for (;;) {
       yield* miniPhase(e); const ph = e.phase;
       e.mode = 'chase'; e.anim = null; yield rand(0.4, 0.8) * (ph ? 0.6 : 1); const r = Math.random(), d = dist(e, G.P);
-      if (d < 280 && r < 0.4) for (let i = 0; i < 4 + ph * 2; i++) { e.mode = 'still'; e.facing = angTo(e, G.P); e.anim = 'windup'; addTele({ type: 'line', x: e.x, y: e.y, ang: e.facing, len: 260, w: 46, delay: i ? 0.22 : 0.4, dmg: D, owner: e, color: C }); yield i ? 0.22 : 0.4; e.anim = 'strike'; e.kx += Math.cos(e.facing) * 280; e.ky += Math.sin(e.facing) * 280; Sfx.play('slash'); yield 0.12; }
-      else if (r < 0.68) yield* mJump(e, { dmg: D * 1.3, r: 130, dur: 0.5, wind: 0.4, lead: 0.3, land: () => { addTele({ type: 'ring', x: e.x, y: e.y, r: 300, r0: 140, delay: 0.38, dmg: D, owner: e, color: C, boom: true }); if (ph) addTele({ type: 'ring', x: e.x, y: e.y, r: 450, r0: 290, delay: 0.76, dmg: D, owner: e, color: C, boom: true, quiet: true }); } });
+      if (d < 280 && r < 0.4) for (let i = 0; i < 3 + ph * 2; i++) { e.mode = 'still'; e.facing = angTo(e, G.P); e.anim = 'windup'; addTele({ type: 'line', x: e.x, y: e.y, ang: e.facing, len: 260, w: 46, delay: i ? 0.3 : 0.45, dmg: D, owner: e, color: C }); yield i ? 0.3 : 0.45; e.anim = 'strike'; e.kx += Math.cos(e.facing) * 280; e.ky += Math.sin(e.facing) * 280; Sfx.play('slash'); yield 0.12; }
+      else if (r < 0.68) yield* mJump(e, { dmg: D * 1.3, r: 130, dur: 0.5, wind: 0.4, lead: 0.3, land: () => { addTele({ type: 'ring', x: e.x, y: e.y, r: 300, r0: 140, delay: 0.5, dmg: D * 0.85, owner: e, color: C, boom: true }); if (ph) addTele({ type: 'ring', x: e.x, y: e.y, r: 450, r0: 290, delay: 0.95, dmg: D * 0.85, owner: e, color: C, boom: true, quiet: true }); } });
       else for (let k = 0; k < 1 + ph; k++) { e.mode = 'still'; e.anim = 'windup'; const P = G.P, tx = clamp(P.x + P.vx * 0.4, 50, room.W - 50), ty = clamp(P.y + P.vy * 0.4, 50, room.H - 50), a = e.facing = Math.atan2(ty - e.y, tx - e.x), L = Math.hypot(tx - e.x, ty - e.y);
         addTele({ type: 'line', x: e.x, y: e.y, ang: a, len: L, w: 30, delay: 0.6, dmg: D * 1.2, owner: e, color: C }); yield 0.6; e.anim = 'strike'; Sfx.play('shoot'); shoot(e, a, 1100, D, { kind: 'javelin', color: C, r: 10, life: L / 1100 });
-        addTele({ type: 'circle', x: tx, y: ty, r: 90, delay: L / 1100 + 0.05, dmg: D, color: C, boom: true, quiet: true, onDone() { const o = { x: tx, y: ty, r: 6 }; nova(o, 10 + ph * 6, 260, D * 0.7, C, rand(TAU)); } }); yield 0.5; }
+        addTele({ type: 'circle', x: tx, y: ty, r: 90, delay: L / 1100 + 0.05, dmg: D, color: C, boom: true, quiet: true, onDone() { const o = { x: tx, y: ty, r: 6 }; nova(o, 8 + ph * 4, 240, D * 0.6, C, rand(TAU)); } }); yield 0.5; }
     }
   },
   /* 羅斯．拉瑪赫：滾動連撞（每次撞完立刻轉向）、雷擊、火輻螺旋；二階段滾過的地方著火，還會放出旋轉的雷光十字 */

@@ -798,7 +798,7 @@ function makeWaves(elite) {
   const run = G.run, b = run.biome, n = run.roomNo, pool = BIOME_POOL[b], waves = [];
   const nW = n <= 1 ? 2 : (n >= 4 ? 3 : randi(2, 3));
   for (let w = 0; w < nW; w++) {
-    let budget = [3.3, 4.7, 6][b] + n * 0.6 + w * 0.5 + gv('horde') * 1.3; const list = [];
+    let budget = [3.3, 4.7, 6][b] + n * 0.6 + w * 0.5 + gv('horde') * 1.3; if (elite && w === nW - 1) budget *= [0.7, 0.55, 0.45][b]; const list = [];   // 小首領那一波少帶一些隨從，讓戰鬥專注在他身上
     for (let g = 0; budget > 0.5 && list.length < 9 && g < 60; g++) {
       const k = pick(pool), c = ENEMIES[k].cost; if (c > budget + 0.4) continue;
       if (b === 0 && n < 3 && k === 'fomor') continue;

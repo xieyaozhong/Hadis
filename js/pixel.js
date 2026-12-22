@@ -117,7 +117,11 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
       cael: { H: 24, leg: 6, hair: 'spiky', c: { skin: '#f2c9a0', skin2: '#d9a57c', hair: '#eef58a', top: '#3f8a52', top2: '#2c6a3c', bot: '#6a5238', shoe: '#3a2c20', trim: GOLD, eye: '#1b2a3a' },
         ex(g) { g.R(GOLD, g.bl + 1, g.bt, g.bw - 2, 1); g.R(g.C.top2, g.bl + 2, g.bt + 2, 1, g.bodyH - 5); g.R(g.C.top2, g.bl + 5, g.bt + 2, 1, g.bodyH - 5); g.R(WOAD, g.hx + g.hw - 4, g.ht + g.hh - 2, 2, 1); g.R(WOAD, g.ax, g.bt + 4, 2, 1); } },
       // 鹿角獵手：兜帽下是骷髏臉，頭頂一對鹿角
-      hunter: { H: 25, leg: 6, hair: 'hood', up: 10, c: { skin: BONE, skin2: '#bdb59c', hair: '#2f4a36', top: '#35543c', top2: '#24382a', bot: '#3a3026', shoe: '#241c16', cloak: '#24382a', trim: '#8a6a3a', arm: '#35543c' },
+sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#12302c', armLen: 6, c: { skin: '#c9e6d6', skin2: '#8fb8a8', top: '#24443f', top2: '#17302c', bot: '#9cc4b4', shoe: '#6f9688', cloak: '#3d6f66', arm: '#a9cfbf', eye: '#7dffe0' },
+        ex: g => { const { R, bl, bt, bw, bodyH, hx, ht, hw, run, ph, i } = g; for (let j = 1; j < bodyH - 3; j += 2) R('#c9e6d6', bl + 2, bt + j, bw - 3, 1); R('#8fb8a8', bl + (bw >> 1), bt + 1, 1, bodyH - 3);   // 肋骨與脊椎
+          for (let q = 0; q < bw; q++) R(q % 3 ? '#3d6f66' : '#2c544d', bl + q - (run ? 1 : 0), bt + bodyH - 2, 1, 2 + ((q * 5 + (run ? ph : i)) % 3)); R('#0c1f1c', hx + 2, ht + 2, 2, 3); R('#0c1f1c', hx + hw - 3, ht + 2, 2, 3); R('#7dffe0', hx + 3, ht + 3, 1, 1); R('#7dffe0', hx + hw - 2, ht + 3, 1, 1); for (let q = 3; q < hw; q += 2) R('#0c1f1c', hx + q, ht + 6, 1, 1);   // 眼窩裡的冷光、牙縫
+          R('#3d6f66', hx - 1, ht - 1, hw - 1, 2); R('#2c544d', hx - 2 - (run ? 1 : 0), ht + 1, 2, 5 + (run ? ph & 1 : 0)); } },   // 斯魯亞亡魂：露著肋骨、披著爛裹屍布的亡者
+            hunter: { H: 25, leg: 6, hair: 'hood', up: 10, c: { skin: BONE, skin2: '#bdb59c', hair: '#2f4a36', top: '#35543c', top2: '#24382a', bot: '#3a3026', shoe: '#241c16', cloak: '#24382a', trim: '#8a6a3a', arm: '#35543c' },
         ex(g) { const a = '#d8c89a'; for (const sx of [g.hx + 1, g.hx + g.hw - 3]) { g.R(a, sx, g.ht - 8, 1, 7); g.R(a, sx - 1, g.ht - 7, 1, 1); g.R(a, sx + 1, g.ht - 5, 1, 1); g.R(a, sx - 1, g.ht - 9, 3, 1); } g.R(INK, g.hx + g.hw - 6, g.ht + 2, 2, 3); g.R(INK, g.hx + g.hw - 3, g.ht + 2, 2, 3); g.R('#ffd76a', g.hx + g.hw - 5, g.ht + 3, 1, 1); g.R('#ffd76a', g.hx + g.hw - 2, g.ht + 3, 1, 1); g.R(INK, g.hx + g.hw - 5, g.ht + g.hh - 1, 1, 1); g.R(INK, g.hx + g.hw - 3, g.ht + g.hh - 1, 1, 1); } },
       // 沼屍：泥炭鞣過的深褐皮膚，脖子上還掛著獻祭的繩索
       bogman: { H: 21, bw: 9, hw: 7, hh: 6, leg: 5, belt: 0, c: { skin: '#6a4a30', skin2: '#4a3220', top: '#5a3f28', top2: '#3a2818', bot: '#3a2818', arm: '#6a4a30', eye: '#e8d8a0' },
@@ -228,7 +232,7 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
 
   /* ---------- 角色對照表（b：有待機／奔跑兩套動作；a：只有一套；q：程式繪製的四足） ---------- */
   const S = {
-    player: { q: 'cael' }, sluagh: { b: 'skelet', w: 'weapon_rusty_sword' }, hunter: { q: 'hunter', w: 'weapon_bow', aim: true }, bogman: { q: 'bogman' }, fomor: { q: 'fomor', w: 'weapon_mace' },
+    player: { q: 'cael' }, sluagh: { q: 'sluagh', w: 'weapon_rusty_sword', alpha: 0.95 }, hunter: { q: 'hunter', w: 'weapon_bow', aim: true }, bogman: { q: 'bogman' }, fomor: { q: 'fomor', w: 'weapon_mace' },
     banshee: { q: 'banshee', alpha: 0.82, float: 4 }, darkman: { q: 'darkman', w: 'weapon_knife' }, elf: { q: 'elf', w: 'weapon_bow', aim: true }, lepre: { q: 'lepre', coin: true }, raider: { q: 'raider', w: 'weapon_axe' },
     druid: { q: 'druid', w: 'weapon_green_magic_staff' }, balor: { q: 'balor', s: 2, w: 'weapon_big_hammer' }, dullahan: { q: 'dullahan', s: 2, w: 'weapon_knight_sword' }, puca: { q: 'puca' },
     hound: { q: 'hound' }, stag: { q: 'stag' }, bull: { q: 'bull' },
@@ -280,7 +284,7 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
     const al = (ghost ? ghost.a : e.alpha) * (cfg.alpha || 1) * (sp ? Math.min(1, k * 2) : 1); if (wu) x += Math.round(Math.sin(t * 46));
     const lift = (cfg.float ? cfg.float + Math.round(Math.sin(t * 2.4 + e.t) * 1.5) : 0) + Math.round((ghost ? ghost.z || 0 : jumpK(e)) * 14), sq = ghost ? ghost.sq : 1;
     if (!ghost && e.trail) e.trail.forEach((p, i) => drawEnemy(c, Object.assign(Object.create(e), { x: p.x, y: p.y, facing: p.facing, trail: null }), t, { a: 0.1 + i * 0.05, sq: 1, z: p.z }));   // 衝刺／跳躍的殘影
-    if (!sp && !ghost) shadow(c, x, y, Math.max(3, e.r * K * (PB.kinds[e.kind] || PB.hasMini(e) ? 1.25 : 0.9) * (1 - jumpK(e) * 0.45)));
+    if (!sp && !ghost && e.alpha > 0.15) shadow(c, x, y, Math.max(3, e.r * K * (PB.kinds[e.kind] || PB.hasMini(e) ? 1.25 : 0.9) * (1 - jumpK(e) * 0.45)));
     let squash = 1; if (!ghost && e.jump) { const q = (e.t - e.jump.t0) / e.jump.dur; squash = q < 0.3 ? 1.16 : q > 0.78 ? 1.06 : 1; } else if (!ghost && e.landT && G.t - e.landT < 0.14) squash = 0.8;   // 起跳拉長、落地壓扁
     const lean = !ghost && e.dashing ? (flip ? -0.22 : 0.22) : 0, warp = (squash !== 1 || lean) && e.kind !== 'wisp' && e.kind !== 'ogham' && e.steedT === undefined;   // 衝刺時身體往前傾
     if (warp) { c.save(); c.transform(1 / Math.sqrt(squash), 0, -lean, squash, x - x / Math.sqrt(squash) + lean * y, y - squash * y); }

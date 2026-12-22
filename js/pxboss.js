@@ -646,24 +646,62 @@ const PB = (function () {
 
   /* ---------- 快取與繪製 ---------- */
   const cache = {}, get = (key, make) => { let v = cache[key]; if (!v) { v = cache[key] = make(); v.w = null; } return v; }, white = s => s.w || (s.w = mask(s));
+  /* ---------- 動態層 ----------
+     每名首領身上有兩根彈簧：lean（上半身往前後甩）與 sq（壓低／拉高），武器角度另有一根。姿勢切換時給彈簧一個衝量，
+     畫的時候把圖一條一條橫切、依高度位移，看起來就像身體真的有重量：蓄力往後坐、出手往前甩、收招盪回來、挨打會晃。 */
+  let M = null, AL = 1;                                      // AL：這一次畫的整體透明度（殘影、消失時武器與光暈要一起變淡）
+  function motion(e, t, x, y, flip, H) {
+    const m = e._m || (e._m = { L: 0, vL: 0, S: 1, vS: 0, r: undefined, vr: 0, t: G.t, an: '', at: G.t, dir: 0, st: 0, px: e.x, py: e.y, fl: 0 }), dir = flip ? -1 : 1, A = H / 90, an = e.anim || '';
+    let dt = clamp(G.t - m.t, 0, 0.05); m.t = G.t; const dx = e.x - m.px, dy = e.y - m.py, d = Math.hypot(dx, dy); m.px = e.x; m.py = e.y; if (d < 80) m.st += d / 26; const sp = dt > 0 && d < 80 ? Math.min(1, d / dt / 320) : 0; m.sp = (m.sp || 0) + (sp - (m.sp || 0)) * Math.min(1, dt * 10);
+    if (an !== m.an) {                                       // 換姿勢：給一個衝量
+      if (an === 'strike' || an === 'whirl') { m.vL += 190 * dir * A; m.vS -= 2.6; m.smear = G.t; } else if (an === 'windup') { m.vL -= 70 * dir * A; m.vS -= 1.6; } else if (an === 'roar') { m.vS += 3.4; m.vL -= 60 * dir * A; } m.an = an; m.at = G.t;
+    }
+    if (m.dir && m.dir !== dir) { m.r = m.r === undefined ? undefined : -m.r; m.vr = -m.vr * 0.3; m.vL += 60 * dir * A; } m.dir = dir;
+    if (e.hitT > 0 && !(m.hit > G.t)) { m.hit = G.t + 0.16; m.vL += Math.cos(e.hitAng || 0) * 60 * A; m.vS -= 0.5; }   // 挨打晃一下
+    if (e.landT && e.landT !== m.land) { m.land = e.landT; m.vS -= 5; }
+    const q = G.t - m.at; let left = 9; if (an === 'windup') for (const o of G.teles) if (o.owner === e && !o.done) left = Math.min(left, o.delay - o.t);
+    const gather = clamp(q / 0.35, 0, 1), tL = an === 'windup' ? -7 * dir * gather : an === 'strike' ? (q < 0.22 ? 8 : 4) * dir : an === 'roar' ? -3 * dir + Math.sin(t * 40) * 1.2 : m.sp * (e.mode === 'dir' ? 9 : 4) * Math.sign(dx || dir) + Math.sin(t * 1.7 + (e.t || 0)) * 0.9, tS = an === 'windup' ? 1 - 0.055 * gather : an === 'roar' ? 1.045 + Math.sin(t * 34) * 0.012 : 1 + Math.sin(t * 2.3) * 0.013 + m.sp * Math.abs(Math.sin(m.st * 1.4)) * 0.03;
+    for (let i = 0; i < 2; i++) { const h = dt / 2; m.vL += ((tL * A - m.L) * 210 - m.vL * 15) * h; m.L += m.vL * h; m.vS += ((tS - m.S) * 300 - m.vS * 17) * h; m.S += m.vS * h; } m.L = clamp(m.L, -16 * A, 18 * A); m.S = clamp(m.S, 0.84, 1.14);
+    m.left = left; m.jit = left < 0.22 ? Math.round(Math.sin(t * 75)) : 0; m.x = x; m.y = y; m.H = H; m.dt = dt; m.al = 1; m.dirn = dir; return m;
+  }
+  const bend = (m, h) => { const u = clamp(h / m.H, 0, 1.35); return m.L * u * Math.sqrt(u) + m.jit; };
   function blit(c, s, x, y, flip, al, clip, fl) {
-    const src = fl ? white(s) : s, h = clip < 1 ? Math.max(1, Math.ceil(s.height * clip)) : s.height; c.globalAlpha = al;
-    if (flip) { c.save(); c.translate(x, 0); c.scale(-1, 1); c.drawImage(src, 0, 0, s.width, h, -(s.width >> 1), y - s.height + 5 + (s.height - h), s.width, h); c.restore(); } else c.drawImage(src, 0, 0, s.width, h, x - (s.width >> 1), y - s.height + 5 + (s.height - h), s.width, h);
+    const src = fl ? white(s) : s, h = clip < 1 ? Math.max(1, Math.ceil(s.height * clip)) : s.height, m = M; c.globalAlpha = al; if (m) m.al = al;
+    if (flip) { c.save(); c.translate(x, 0); c.scale(-1, 1); x = 0; } const w2 = s.width >> 1, f = flip ? -1 : 1;
+    if (!m || clip < 1) c.drawImage(src, 0, 0, s.width, h, x - w2, y - s.height + 5 + (s.height - h), s.width, h);
+    else { const B = 4, foot = y + 5; for (let a = 0; a < s.height; a += B) { const n = Math.min(B, s.height - a), y0 = foot - Math.round(a * m.S), y1 = foot - Math.round((a + n) * m.S); if (y0 > y1) c.drawImage(src, 0, s.height - a - n, s.width, n, x - w2 + f * Math.round(bend(m, a + n / 2)), y1, s.width, y0 - y1); } }   // 由腳往上一條一條畫
+    if (flip) c.restore(); c.globalAlpha = 1;
+  }
+  /* 武器：握點跟著身體彎，角度用彈簧追，揮得快時留下殘影與一道弧光 */
+  function wield(c, spr, x, y, rot, fl) {
+    const m = M, im = fl ? white(spr) : spr, put = (r, a) => { c.save(); c.globalAlpha *= a; c.translate(x, y); c.rotate(r); c.drawImage(im, -(spr.width >> 1), -(spr.height >> 1)); c.restore(); };
+    if (!m) { c.globalAlpha = AL; put(rot, 1); c.globalAlpha = 1; return; }
+    const h = m.y - y; x += Math.round(bend(m, h)); y = Math.round(m.y - h * m.S); c.globalAlpha = m.al; if (m.al < 0.06) { c.globalAlpha = 1; return; }
+    if (m.an !== 'whirl') { const k = m.an === 'strike' ? 1500 : m.an === 'windup' ? 150 : 190, z = m.an === 'strike' ? 52 : m.an === 'windup' ? 19 : 21; if (m.r === undefined || Math.abs(rot - m.r) > 7) { m.r = rot; m.vr = 0; } for (let i = 0; i < 4; i++) { const q = m.dt / 4; m.vr += ((rot - m.r) * k - m.vr * z) * q; m.r += m.vr * q; } rot = m.r + m.L * 0.012; } else m.vr = 22;
+    if (Math.abs(m.vr) > 7) {
+      const R1 = spr.height * 0.47, span = clamp(m.vr * 0.075, -1.9, 1.9), n = Math.ceil(Math.abs(span) * R1 / 1.6); c.save(); c.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < n; i++) { const u = i / n, a = rot - span * u - Math.PI / 2, w = (1 - u) * 11; c.globalAlpha = m.al * 0.5 * (1 - u) * (1 - u); c.fillStyle = m.fx || '#ffe9c8'; for (let r = R1 - w; r <= R1; r += 1.5) c.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r), 2, 2); } c.restore();
+      c.globalAlpha = m.al; for (const [g, a] of [[0.045, 0.22], [0.022, 0.4]]) put(rot - m.vr * g, a);
+    }
+    c.globalAlpha = m.al; put(rot, 1);
+    if (m.left < 0.18 && m.an === 'windup') {                // 出手前一刻，武器尖端閃一道十字光
+      const n = Math.round(9 * Math.sin((1 - m.left / 0.18) * Math.PI)) + 2, R1 = spr.height * 0.44, X = Math.round(x + Math.cos(rot - Math.PI / 2) * R1), Y = Math.round(y + Math.sin(rot - Math.PI / 2) * R1); c.fillStyle = '#ffffff'; c.fillRect(X - n, Y, n * 2 + 1, 1); c.fillRect(X, Y - n, 1, n * 2 + 1); c.fillStyle = m.fx || '#fff3c0'; c.fillRect(X - 2, Y - 2, 5, 5); c.fillStyle = '#ffffff'; c.fillRect(X - 1, Y - 1, 3, 3);
+    }
     c.globalAlpha = 1;
   }
-  function wield(c, spr, x, y, rot, fl) { c.save(); c.translate(x, y); c.rotate(rot); c.drawImage(fl ? white(spr) : spr, -(spr.width >> 1), -(spr.height >> 1)); c.restore(); }
-  const glow = (c, x, y, r, col) => { c.globalCompositeOperation = 'lighter'; c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.globalCompositeOperation = 'source-over'; };
+  const glow = (c, x, y, r, col) => { if (M && M.al !== undefined) { const h = M.y - y; x += Math.round(bend(M, h)); y = Math.round(M.y - h * M.S); } const ga = c.globalAlpha; c.globalAlpha = ga * AL; c.globalCompositeOperation = 'lighter'; c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.globalCompositeOperation = 'source-over'; c.globalAlpha = ga; };
+  const FX = { dullahan: '#9dffb0', beowulf: '#ffe9b0', balor: '#ff9a5a', cethlenn: '#c8a8ff', queen: '#c8ffe8' };
   const api = { kinds: { dullahan: 1, balor: 1, dragon: 1, queen: 1, beowulf: 1, cethlenn: 1 }, top: e => e.kind === 'cethlenn' ? 90 : e.kind === 'beowulf' ? 78 : e.kind === 'dragon' ? 100 : e.kind === 'balor' ? 96 : e.kind === 'queen' ? 92 : e.mounted ? 88 : 62 };
   Object.assign(api, MINI_API);
   /* e：敵人（或死亡殘影的快照）；(x,y)＝腳底的畫布座標；k＝從地面升起的比例 */
-  api.draw = function (c, e, t, x, y, flip, fl, al, k, ghost) {
-    const wu = e.anim === 'windup', stk = e.anim === 'strike', mv = e.moving || (stk && e.mode === 'dir'), dir = flip ? -1 : 1, f4 = n => Math.floor((t + (e.t || 0)) * n) % 4, clip = ghost ? ghost.sq : k;
+  const draw0 = api.drawRaw = function (c, e, t, x, y, flip, fl, al, k, ghost) {
+    const wu = e.anim === 'windup' || (e.anim === 'roar' && ['dullahan', 'balor', 'dragon'].includes(e.kind)), stk = e.anim === 'strike', mv = e.moving || (stk && e.mode === 'dir'), dir = flip ? -1 : 1, f4 = n => Math.floor((t + (e.t || 0)) * n) % 4, clip = ghost ? ghost.sq : k;
     if (e.kind === 'dullahan') {
       const pose = wu ? 'wind' : stk && !mv ? 'strike' : mv ? 'run' : 'idle', rot = dir * (wu ? -0.5 : stk && !mv ? 2.0 : 0.25);
       if (e.steedT !== undefined && !e.mounted && !ghost) { const rise = clamp((G.t - (e._s0 || (e._s0 = G.t))) / 1.1, 0.05, 1), hs = get('hs' + f4(3), () => stack(112, 104, part => { horse(part, f4(3), false); })), hx = PX.ox + Math.round(e.sx * PX.K), hy = PX.oy + Math.round(e.sy * PX.K); blit(c, hs, hx, hy, flip, 1, rise, false); }
       let s;
       if (e.mounted) { const run = e.moving || e.mode === 'dir', f = f4(run ? 11 : 3), rp = wu ? 'wind' : stk && !run ? 'strike' : 'idle'; s = get('dr' + f + rp + (run ? 1 : 0), () => dullahanRide(f, rp, run)); }
-      else { const f = f4(mv ? 9 : 3); s = get('df' + f + pose, () => dullahanFoot(pose === 'wind' || pose === 'strike' ? 0 : f, pose)); }
+      else { const f = f4(mv ? 9 : 3); s = get('df' + f + pose, () => dullahanFoot(f, pose)); }
       if (!ghost && k >= 1) { glow(c, x - dir * 14, y - 16 + (e.mounted ? -21 : 0), 9, 'rgba(120,255,150,0.16)'); glow(c, x, y - 52 + (e.mounted ? -21 : 0), 11, 'rgba(120,255,150,0.2)'); }
       const h = s.meta.hand, back = wu;
       if (back && clip >= 1) wield(c, SWORD, x + dir * h[0], y + h[1], rot, fl);
@@ -725,12 +763,15 @@ const PB = (function () {
     const c = mk(260, 260).getContext('2d'), out = [];
     const flags = e0.kind === 'cethlenn' ? [{ last: 'sweep' }, { last: 'mark' }, {}] : e0.kind === 'dullahan' ? [{ mounted: true }, { mounted: false }] : [{}];
     for (const phase of [0, 1]) for (const fl of flags) for (const anim of [null, 'windup', 'strike', 'roar']) for (const moving of [false, true]) for (let i = 0; i < 6; i++) {
-      const e = Object.assign({ x: 0, y: 0, r: 30, t: 0, alpha: 1, facing: 0, mode: moving ? 'dir' : 'still', armor: 0, hp: 1, maxHp: 1 }, e0, fl, { phase, anim, moving });
+      const e = Object.assign({ x: 0, y: 0, r: 30, t: 0, alpha: 1, facing: 0, mode: moving ? 'dir' : 'still', armor: 0, hp: 1, maxHp: 1 }, e0, fl, { phase, anim, moving, warm: true });
       out.push(() => { const o = [PX.ox, PX.oy]; try { (e.mini ? api.drawMini : api.draw).call(api, c, e, i * 0.115, 130, 200, false, false, 1, 1, null); } catch (err) { /* 少了欄位就算了，之後照常現畫 */ } c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; PX.ox = o[0]; PX.oy = o[1]; });
     }
     return out;
   };
   api.cacheSize = () => Object.keys(cache).length;
+  const live = (e, k, ghost) => !ghost && k >= 1 && e.x !== undefined && !e.warm;
+  api.draw = function (c, e, t, x, y, flip, fl, al, k, ghost) { M = live(e, k, ghost) ? motion(e, t, x, y, flip, api.top(e)) : null; AL = al; if (M) { M.fx = FX[e.kind]; M.al = al; } try { draw0(c, e, t, x, y, flip, fl, al, k, ghost); } finally { M = null; AL = 1; } };
+  const mini0 = api.drawMini; api.drawMini = function (c, e, t, x, y, flip, fl, al, k, ghost) { M = live(e, k, ghost) ? motion(e, t, x, y, flip, api.miniTop(e)) : null; AL = al; if (M) { M.fx = e.mini.color; M.al = al; } try { mini0(c, e, t, x, y, flip, fl, al, k, ghost); } finally { M = null; AL = 1; } };
   api.crom = function (c, e, t, P2, shadow) {
     const fl = e.flash > 0, wu = e.anim === 'windup', list = e.segs.map((s, i) => ({ s, i })).sort((p, q) => p.s.y - q.s.y);
     for (const { s, i } of list) { const [x, y] = P2(s.x, s.y), r = Math.max(5, Math.round(s.r * PX.K)), sp = get('cs' + r + (i & 1), () => cromSeg(r, i & 1)); shadow(c, x, y, r); blit(c, sp, x, y - Math.round(Math.sin(t * 4 + i * 0.7)), false, 1, 1, fl); }
