@@ -601,7 +601,14 @@ function addChill(e, n) {
 }
 
 /* ===== 預警區／持續區／彈幕 ===== */
-function addTele(t) { t.t = 0; t.from = t.from || 'e'; G.teles.push(t); if (t.from === 'e' && !t.quiet) Sfx.play('tele'); return t; }
+/* 首領的身體該擺哪一種招式：由預警的形狀推出來（也可以用 act 指定）。圓在自己腳下＝重劈、扇形＝橫掃（連續兩次就換反手）、衝撞路線＝衝撞、其他直線＝突刺 */
+function teleAct(o, t) {
+  const self = Math.hypot(t.x - o.x, t.y - o.y) < 34;
+  if (t.act) o.act = t.act; else if (o.anim === 'roar' || t.act === 0) return; else if (t.type === 'cone') o.act = o.kind === 'dragon' ? 'cast' : o.act === 'sweep' ? 'back' : 'sweep';
+  else if (t.type === 'line') { if (t.visual) o.act = 'dash'; else if (self) o.act = 'thrust'; else o.act = o.act || 'cast'; } else if (self) o.act = 'slam'; else o.act = o.act || 'cast';
+  if (t.type === 'cone') o.swing = o.act === 'back' ? -1 : 1;
+}
+function addTele(t) { t.t = 0; t.from = t.from || 'e'; if (t.from === 'e' && t.owner && (t.owner.boss || t.owner.mini)) teleAct(t.owner, t); G.teles.push(t); if (t.from === 'e' && !t.quiet) Sfx.play('tele'); return t; }
 function cancelTeles(e) { for (const t of G.teles) if (t.owner === e) t.cancel = true; }
 function playerInTele(t) {
   const P = G.P, d = Math.hypot(P.x - t.x, P.y - t.y), pr = P.r * 0.6;
@@ -620,8 +627,9 @@ function updateTeles(dt) {
       if (t.from === 'e' && t.dmg && !t.visual) {
         if (playerInTele(t)) hurtPlayer(t.dmg, t.type === 'line' ? t.owner : t);
         if (t.type === 'circle' || t.type === 'ring') { ringFx(t.x, t.y, t.r, t.color || '#ff5a4a', 0.3, true); if (t.boom) { if (!t.quiet || (G.booms || []).length < 6) Sfx.play('explode'); burst(t.x, t.y, 14, t.color || '#ff8a4a', { s1: 300 }); shake(5); boomFx(t.x, t.y, t.type === 'ring' ? t.r * 0.8 : t.r, t.color || '#ff8a4a'); } }
-        if (t.type === 'cone') G.slashes.push({ x: t.x, y: t.y, ang: t.ang, range: t.r, arc: t.half * 2, t: 0, dur: 0.22, color: t.color || '#ff5a4a', dir: 1 });   // 扇形打下去時的一道弧光
-        if (t.beam) { G.slashes.push({ x: t.x, y: t.y, ang: t.ang, range: t.len, line: true, width: t.w, t: 0, dur: 0.3, color: t.color || '#c9a0ff', beam: true }); Sfx.play('beam'); }
+        BFX.impact(t);                                      // 地裂、岩刺、碎石與鏡頭的反應（bossfx.js）
+        if (t.type === 'cone' && !(t.owner && (t.owner.boss || t.owner.mini))) G.slashes.push({ x: t.x, y: t.y, ang: t.ang, range: t.r, arc: t.half * 2, t: 0, dur: 0.22, color: t.color || '#ff5a4a', dir: 1 });   // 扇形打下去時的一道弧光
+        if (t.beam && t.prop) Sfx.play('beam'); else if (t.beam) { G.slashes.push({ x: t.x, y: t.y, ang: t.ang, range: t.len, line: true, width: t.w, t: 0, dur: 0.3, color: t.color || '#c9a0ff', beam: true }); Sfx.play('beam'); }
       }
       if (t.onDone) t.onDone(t);
     }
@@ -715,7 +723,7 @@ function startRun() {
   enterRoom({ type: 'combat', reward: { type: 'boon', god: kd && kd.g === 'god' ? kw : pick(MAIN_GODS) } });
   if (kd) after(1.2, () => notice('佩戴信物：' + kd.name, '#8fe0c8'));
 }
-function resetLists() { G.enemies = []; G.projs = []; G.teles = []; G.zones = []; G.parts = []; G.texts = []; G.slashes = []; G.hits = []; G.cuts = []; G.arrows = []; G.cracks = []; G.prints = []; G.coins = []; G.hounds = []; G.meteors = []; G.ranger = null; G.says = []; G.booms = []; G.bolts = []; G.lobs = []; G.rings = []; G.timers = []; G.interact = null; G.boss = G.mini = null; }
+function resetLists() { BFX.reset(); G.enemies = []; G.projs = []; G.teles = []; G.zones = []; G.parts = []; G.texts = []; G.slashes = []; G.hits = []; G.cuts = []; G.arrows = []; G.cracks = []; G.prints = []; G.coins = []; G.hounds = []; G.meteors = []; G.ranger = null; G.says = []; G.booms = []; G.bolts = []; G.lobs = []; G.rings = []; G.timers = []; G.interact = null; G.boss = G.mini = null; }
 function enterRoom(d) {
   cpSave(d); const run = G.run, P = G.P;
   if (d.nextBiome) { run.biome++; run.roomNo = 0; }
@@ -945,7 +953,7 @@ function updateRoom(dt) {
 
 /* ===== 主更新 ===== */
 function update(rawDt) {
-  G.t += rawDt;
+  G.t += rawDt; G.rawDt = rawDt;
   const f = G.fade;
   if (f.dir) { f.a += f.dir * rawDt * 3.2; if (f.a >= 1) { f.a = 1; f.dir = -1; const fn = f.fn; f.fn = null; if (fn) fn(); } else if (f.a <= 0) { f.a = 0; f.dir = 0; } }
   if (G.banner) { G.banner.t += rawDt; if (G.banner.t > G.banner.dur) G.banner = null; }
@@ -972,7 +980,7 @@ function update(rawDt) {
   for (const t of G.texts) { t.t += dt; t.z += 70 * dt; t.x += t.vx * dt; } G.texts = G.texts.filter(t => t.t < 0.8);
   for (const s of G.slashes) s.t += dt; G.slashes = G.slashes.filter(s => s.t < s.dur);
   for (const s of G.cuts) s.t += dt; G.cuts = G.cuts.filter(s => s.t < s.dur);
-  updateArrows(dt); updateRanger(dt); motionFx(dt); updateEvents(dt); updateTrials(dt);
+  updateArrows(dt); updateRanger(dt); motionFx(dt); BFX.update(dt); updateEvents(dt); updateTrials(dt);
   for (const k of G.cracks || []) k.t += dt; if (G.cracks) G.cracks = G.cracks.filter(k => k.t < k.dur);
   for (const h of G.hits) h.t += dt; G.hits = G.hits.filter(h => h.t < h.dur);
   if (G.booms) { for (const b of G.booms) b.t += dt; G.booms = G.booms.filter(b => b.t < 1.4); }
@@ -983,6 +991,6 @@ function update(rawDt) {
   for (const r of G.rings) r.t += dt; G.rings = G.rings.filter(r => r.t < r.dur);
   // 鏡頭
   const P = G.P, la = mouseAim() ? 0 : 40;
-  const tx = isoX(P.x + Math.cos(P.moveAng) * la, P.y + Math.sin(P.moveAng) * la), ty = isoY(P.x, P.y) - 40 + (G.vh > G.vw ? G.vh * 0.07 / G.Z : 0);
+  const tx = isoX(P.x + Math.cos(P.moveAng) * la, P.y + Math.sin(P.moveAng) * la), sky = G.boss && !G.boss.dead && G.boss.z > 20 ? Math.min(G.boss.z, 200) * 0.7 : 0, ty = isoY(P.x, P.y) - 40 + (G.vh > G.vw ? G.vh * 0.07 / G.Z : 0) - sky;   // 首領飛上天時，鏡頭往上帶，才看得到牠在哪
   const k = 1 - Math.exp(-7 * rawDt); G.cam.x = lerp(G.cam.x, tx, k); G.cam.y = lerp(G.cam.y, ty, k);
 }

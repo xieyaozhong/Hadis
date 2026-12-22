@@ -569,6 +569,7 @@ function drawHUD(t) {
     const bw = Math.min(vw * 0.7, 520) * (mini ? 0.72 : 1), by = top + 86 * u + (vw > 700 ? -70 * u : 0);
     bar(c, vw / 2 - bw / 2, by, bw, (mini ? 8 : 11) * u, boss.hp / boss.maxHp, mini ? '#ffb03a' : boss.phase ? '#ff7a1a' : '#ff5a3a');
     text(c, boss.def.name, vw / 2, by - 13 * u, 15 * u, '#ffe9d0', 'center', 900);
+    BFX.drawName(c, vw / 2, by + 30 * u, u);             // 正在出的招式
   }
   // 小首領頭上的台詞泡泡
   for (const s of G.says || []) {
@@ -669,5 +670,6 @@ function render() {
     if (hf > 0.01) { const h = c.createRadialGradient(G.vw / 2, G.vh / 2, Math.min(G.vw, G.vh) * 0.3, G.vw / 2, G.vh / 2, Math.max(G.vw, G.vh) * 0.7); h.addColorStop(0, 'rgba(255,0,0,0)'); h.addColorStop(1, `rgba(255,20,20,${hf})`); c.fillStyle = h; c.fillRect(0, 0, G.vw, G.vh); }
     drawHUD(t);
   } else if (g3) toTop();
+  BFX.applyZoom(G.rawDt || 1 / 60);
   if (G.fade.a > 0) { setScreen(); ctx.fillStyle = `rgba(3,2,6,${G.fade.a})`; ctx.fillRect(0, 0, G.vw, G.vh); }
 }

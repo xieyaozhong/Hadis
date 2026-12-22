@@ -6,7 +6,8 @@ const PB = (function () {
   const INK = '#15101c', mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   /* 畫筆：原點在腳底中央，y 向上為負；所有形狀都不做反鋸齒 */
   function pen(w, h, dx, dy) {
-    const c = mk(w, h), x = c.getContext('2d'), ox = (w >> 1) + (dx || 0), oy = h - 5 + (dy || 0), R = Math.round;
+    const c = mk(w, h), x0 = c.getContext('2d', { willReadFrequently: true }), ox = (w >> 1) + (dx || 0), oy = h - 5 + (dy || 0), R = Math.round, bb = c.bb = [w, h, 0, 0];
+    const x = { set fillStyle(v) { x0.fillStyle = v; }, fillRect(a, b, m, n) { x0.fillRect(a, b, m, n); if (a < bb[0]) bb[0] = a; if (b < bb[1]) bb[1] = b; if (a + m > bb[2]) bb[2] = a + m; if (b + n > bb[3]) bb[3] = b + n; }, clearRect(a, b, m, n) { x0.clearRect(a, b, m, n); } };   // 記下畫到的範圍，受光與描邊只處理那一塊
     const p = { c,
       r(X, Y, W, H, col) { x.fillStyle = col; x.fillRect(ox + R(X), oy + R(Y), R(W), R(H)); return p; },
       d(X, Y, col) { return p.r(X, Y, 1, 1, col); },
@@ -22,13 +23,14 @@ const PB = (function () {
   }
   /* 受光與描邊：左上邊緣提亮、右下邊緣壓暗，第二圈用棋盤格過渡 */
   function finish(c, o) {
-    o = o || {}; const x = c.getContext('2d'), w = c.width, h = c.height, im = x.getImageData(0, 0, w, h), p = im.data, src = new Uint8ClampedArray(p);
+    o = o || {}; const b = c.bb || [0, 0, c.width, c.height], bx = Math.max(0, b[0] - 2), by = Math.max(0, b[1] - 2), x = c.getContext('2d'), w = Math.min(c.width, b[2] + 2) - bx, h = Math.min(c.height, b[3] + 2) - by; if (w <= 0 || h <= 0) return c;
+    const im = x.getImageData(bx, by, w, h), p = im.data, src = new Uint8ClampedArray(p);
     const S = (i, j) => i >= 0 && j >= 0 && i < w && j < h && src[(j * w + i) * 4 + 3] > 128, mul = (i, j, k) => { const q = (j * w + i) * 4, a = k > 1 ? 16 : 0; p[q] = src[q] * k + a; p[q + 1] = src[q + 1] * k + a; p[q + 2] = src[q + 2] * k + a * 0.8; };
     if (!o.flat) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { if (!S(i, j)) continue;
       const dk = !S(i + 1, j) || !S(i, j + 1), lit = !S(i - 1, j) || !S(i, j - 1), dk2 = !S(i + 2, j) || !S(i, j + 2) || !S(i + 1, j + 1), lit2 = !S(i - 2, j) || !S(i, j - 2) || !S(i - 1, j - 1);
       if (dk) mul(i, j, 0.6); else if (lit) mul(i, j, 1.32); else if (dk2 && (i + j) % 2) mul(i, j, 0.78); else if (lit2 && (i + j) % 2 === 0) mul(i, j, 1.15); }
-    x.putImageData(im, 0, 0);
-    if (!o.noLine) { const add = []; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (!S(i, j) && (S(i - 1, j) || S(i + 1, j) || S(i, j - 1) || S(i, j + 1))) add.push(i, j); x.fillStyle = o.line || INK; for (let k = 0; k < add.length; k += 2) x.fillRect(add[k], add[k + 1], 1, 1); }
+    x.putImageData(im, bx, by);
+    if (!o.noLine) { const add = []; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (!S(i, j) && (S(i - 1, j) || S(i + 1, j) || S(i, j - 1) || S(i, j + 1))) add.push(i, j); x.fillStyle = o.line || INK; for (let k = 0; k < add.length; k += 2) x.fillRect(bx + add[k], by + add[k + 1], 1, 1); }
     return c;
   }
   function stack(W, H, build) {                             // build(part)：part(畫法, 選項, 位移x, 位移y) 依序疊上去
@@ -43,11 +45,14 @@ const PB = (function () {
   /* ---------- 無頭騎士杜拉漢 ---------- */
   function soulFire(q, x, y, f) { q.e(x, y - 4 - (f & 1), 3.6, 5.5, G1).e(x + 0.5, y - 3, 2.3, 3.8, G2).e(x + 0.5, y - 2, 1, 2, G3).d(x - 2 + f % 3, y - 11 - f, G2).d(x + 3 - (f & 1), y - 9 - (f * 2) % 5, G1).d(x + 1, y - 12 - (f * 3) % 4, G1); }
   /* 上半身（站立與騎乘共用）：pose 決定持劍手的位置，回傳手的座標 */
-  function knightTop(part, f, pose, B, dx, dy) {
-    const hand = pose === 'wind' ? [9, -52] : pose === 'strike' ? [18, -27] : [13, -26 + (f & 1)];
-    part(q => { q.e(-11, -37 + B, 3, 5, A1).p([[-13, -34 + B], [-9, -34 + B], [-12, -26 + B], [-16, -27 + B]], A1).e(-14, -25 + B, 2.6, 2.6, A3); }, null, dx, dy);              // 提頭的那隻手
-    part(q => { q.l(-14, -23 + B, -14, -20 + B, '#2a2630').l(-13, -23 + B, -12, -20 + B, '#2a2630').e(-14, -15 + B, 4.6, 4.8, '#cdd6b8').r(-17, -13 + B, 7, 2, '#a9b496').r(-17, -20 + B, 7, 2, '#3a3440'); }, null, dx, dy);   // 自己的頭
-    part(q => { q.r(-16, -16 + B, 2, 2, G2).r(-13, -16 + B, 2, 2, G2).r(-17, -12 + B, 6, 1, INK).d(-16, -12 + B, BONE).d(-14, -12 + B, BONE).d(-12, -12 + B, BONE); }, FLAT, dx, dy);
+  function knightTop(part, f, p, B, dx, dy) {               // p：姿勢參數（hf 持劍手、hh 提頭的手、nh 頭正飛在外面）
+    const hand = p.hf, hh = p.hh, limb = (q, sx, sy, h, c, out) => { const ex = (sx + h[0]) / 2 + out, ey = (sy + h[1]) / 2 + (h[1] < sy - 8 ? 0 : 3); q.l(sx, sy, ex, ey, c, 6).l(ex, ey, h[0], h[1], c, 5); };
+    part(q => { q.e(-11, -37 + B, 3, 5, A1); limb(q, -11, -36 + B, [hh[0], hh[1] + B], A1, -2); q.e(hh[0], hh[1] + B, 2.6, 2.6, A3); }, null, dx, dy);              // 提頭的那隻手
+    if (!p.nh) {
+      const X = hh[0], Y = hh[1] + 25;
+      part(q => { q.l(X, Y - 23 + B, X, Y - 20 + B, '#2a2630').l(X + 1, Y - 23 + B, X + 2, Y - 20 + B, '#2a2630').e(X, Y - 15 + B, 4.6, 4.8, '#cdd6b8').r(X - 3, Y - 13 + B, 7, 2, '#a9b496').r(X - 3, Y - 20 + B, 7, 2, '#3a3440'); }, null, dx, dy);   // 自己的頭
+      part(q => { q.r(X - 2, Y - 16 + B, 2, 2, G2).r(X + 1, Y - 16 + B, 2, 2, G2).r(X - 3, Y - 12 + B, 6, 1, INK).d(X - 2, Y - 12 + B, BONE).d(X, Y - 12 + B, BONE).d(X + 2, Y - 12 + B, BONE); }, FLAT, dx, dy);
+    }
     part(q => {                                             // 胸甲
       q.p([[-10, -43 + B], [10, -43 + B], [11, -35 + B], [7, -25 + B], [-6, -25 + B], [-11, -35 + B]], A1).l(-9, -42 + B, 9, -42 + B, TR).l(1, -41 + B, 2, -27 + B, A3).l(-7, -33 + B, -4, -27 + B, A2).l(8, -33 + B, 5, -27 + B, A2).l(-6, -38 + B, 6, -38 + B, A2);
     }, null, dx, dy);
@@ -56,17 +61,17 @@ const PB = (function () {
     part(q => { q.e(0, -45 + B, 6, 3, '#1c1828').l(-6, -46 + B, 6, -46 + B, TR).e(0, -46 + B, 4, 1.5, '#07050a'); }, null, dx, dy);     // 空蕩蕩的領口
     part(q => soulFire(q, 0, -46 + B, f), GLOW, dx, dy);                                                                                // 頸口的鬼火
     part(q => { q.e(-10, -42 + B, 5, 4, A2).p([[-13, -45 + B], [-11, -52 + B], [-9, -45 + B]], A3); }, null, dx, dy);                   // 後肩甲
-    part(q => { const h = hand; q.e(11, -37 + B, 3.5, 5, A2); if (pose === 'wind') q.p([[9, -40 + B], [13, -40 + B], [h[0] + 2, h[1] + 4], [h[0] - 2, h[1] + 4]], A2); else q.p([[9, -34 + B], [14, -34 + B], [h[0] + 2, h[1] - 1 + B], [h[0] - 2, h[1] + B]], A2); q.e(h[0], h[1] + B, 3, 3, A3).d(h[0] - 1, h[1] - 1 + B, TR); }, null, dx, dy);   // 持劍手
+    part(q => { const h = hand; q.e(11, -37 + B, 3.5, 5, A2); limb(q, 11, -37 + B, [h[0], h[1] + B], A2, h[0] < 4 ? 3 : 1); q.e(h[0], h[1] + B, 3, 3, A3).d(h[0] - 1, h[1] - 1 + B, TR); }, null, dx, dy);   // 持劍手
     part(q => { q.e(10, -42 + B, 6, 5, A3).l(5, -40 + B, 15, -40 + B, TR).p([[8, -46 + B], [11, -54 + B], [13, -46 + B]], A3).p([[13, -45 + B], [16, -50 + B], [16, -44 + B]], A2).d(10, -43 + B, G2); }, null, dx, dy);   // 前肩甲與尖刺
     return [hand[0] + (dx || 0), hand[1] + B + (dy || 0)];
   }
-  function dullahanFoot(f, pose) {
+  function dullahanFoot(f, pose, p) {
     return stack(76, 80, (part, meta) => {
-      const run = pose === 'run', B = run ? f & 1 : f === 1 || f === 2 ? 1 : 0, wv = Math.round(Math.sin(f * Math.PI / 2) * 2), st = run ? [-4, 0, 4, 0][f] : 0;
-      part(q => { q.p([[-11, -43 + B], [5, -43 + B], [3, -22 + B], [-2, -8 + wv], [-9, -3 - wv], [-17, -7 + wv], [-21, -20], [-16, -36 + B]], RED).l(-12, -38 + B, -15, -9, RED2).l(-6, -36 + B, -8, -7, RED2).l(-17, -30, -19, -12, RED2).cut(-13, -5, 2, 3).cut(-7, -5, 1, 3).cut(-19, -9, 1, 3); });   // 破爛的血紅披風
+      const run = pose === 'run', B = p.dn + (run ? f & 1 : f === 1 || f === 2 ? 1 : 0), wv = Math.round(Math.sin(f * Math.PI / 2) * 2), st = run ? [-4, 0, 4, 0][f] : p.st, cp = p.cp;
+      part(q => { q.p([[-11, -43 + B], [5, -43 + B], [3, -22 + B], [-2 - cp, -8 + wv - cp * 0.6], [-9 - cp * 1.3, -3 - wv - cp], [-17 - cp * 1.3, -7 + wv - cp], [-21 - cp, -20 - cp * 0.5], [-16, -36 + B]], RED).l(-12, -38 + B, -15, -9, RED2).l(-6, -36 + B, -8, -7, RED2).l(-17, -30, -19, -12, RED2).cut(-13, -5, 2, 3).cut(-7, -5, 1, 3).cut(-19, -9, 1, 3); });   // 破爛的血紅披風
       const leg = (q, x0, s, dark) => { const c1 = dark ? '#1f1a2c' : A1, c2 = dark ? A2 : A3; q.p([[x0 - 3, -22 + B], [x0 + 4, -22 + B], [x0 + 4 + s, -11], [x0 - 2 + s, -11]], c1).p([[x0 - 2 + s, -11], [x0 + 4 + s, -11], [x0 + 4 + s * 1.6, -2], [x0 - 2 + s * 1.6, -2]], c1).e(x0 + 1 + s, -11.5, 3, 2.6, c2).r(x0 - 3 + s * 1.6, -3, 8, 3, c1).r(x0 + 4 + s * 1.6, -2, 3, 2, c2).l(x0 - 1 + s * 1.3, -8, x0 + 3 + s * 1.3, -8, c2); };
       part(q => leg(q, -5, -st, true)); part(q => leg(q, 3, st, false));
-      meta.hand = knightTop(part, f, pose, B, 0, 0); meta.top = 60;
+      meta.hand = knightTop(part, f, p, B, 0, 0); meta.top = 60;
     });
   }
   /* 戰馬：黑馬披甲，鬃毛、尾巴與蹄子燒著綠火 */
@@ -89,13 +94,13 @@ const PB = (function () {
     part(q => { fire(q, pb, 15, -24 + B); fire(q, pb, -15, -25 + B); fire(q, pa, 12, -24 + B); fire(q, pa, -18, -25 + B); }, FLAT);                                     // 蹄火
     return B;
   }
-  function dullahanRide(f, pose, run) {
+  function dullahanRide(f, p, run) {
     return stack(112, 104, (part, meta) => {
       const wv = Math.round(Math.sin(f * Math.PI / 2) * 2);
       const B = horse(part, f, run), dx = -2, dy = -21 + B;
       part(q => { q.p([[-11, -43], [4, -43], [1, -27], [-9, -22 + wv], [-20, -24 - wv], [-30, -31 + wv], [-24, -40]], RED).l(-9, -39, -20, -26, RED2).l(-15, -38, -27, -31, RED2).cut(-21, -25, 2, 2).cut(-13, -23, 1, 2); }, null, dx, dy);   // 向後飄的披風
       part(q => { q.p([[-3, -22], [4, -22], [8, -9], [2, -8]], A1).p([[2, -9], [8, -9], [8, 0], [3, 0]], A1).e(5, -9, 3, 2.6, A3).r(2, -1, 8, 3, A1).r(8, 0, 3, 2, A3).l(1, 2, 11, 2, '#6a5238'); }, null, dx, dy);   // 跨在馬側的腿與馬鐙
-      const h = knightTop(part, f, pose, 0, dx, dy); meta.hand = h; meta.top = 84;
+      const h = knightTop(part, f, p, Math.round(p.dn * 0.5), dx, dy); meta.hand = h; meta.top = 84;
     });
   }
   /* 杜拉漢的巨劍：黑鐵劍身、綠色符文溝、骨質護手（握把在畫布中心） */
@@ -104,10 +109,11 @@ const PB = (function () {
 
   /* ---------- 邪眼巴羅爾 ---------- */
   const SK = '#7d5c6e', SK2 = '#5e4354', SK3 = '#96758a', IRON = '#4a4654', FUR = '#3a2a22';
-  function balor(f, pose, lid) {                            // lid：0 閉、1 半開、2 全開
+  function balor(f, pose, lid, p) {                            // lid：0 閉、1 半開、2 全開
     return stack(120, 112, (part, meta) => {
-      const walk = pose === 'walk', B = walk ? f & 1 : f === 1 || f === 2 ? 1 : 0, st = walk ? [-4, 0, 4, 0][f] : 0, up = pose === 'wind' ? 1 : 0;
-      part(q => { q.p([[-20, -62 + B], [-26, -52 + B], [-28, -36 + B], [-22, -34 + B], [-18, -50 + B]], SK2).e(-25, -33 + B, 5, 5, SK2).r(-29, -41 + B, 8, 4, IRON); });                       // 後臂
+      const walk = pose === 'walk', B = p.dn + (walk ? f & 1 : f === 1 || f === 2 ? 1 : 0), st = walk ? [-4, 0, 4, 0][f] : p.st;
+      const limb = (q, sx, sy, h, c, out, th) => { const ex = (sx + h[0]) / 2 + out, ey = (sy + h[1]) / 2 + (h[1] < sy - 12 ? 2 : 5); q.l(sx, sy, ex, ey, c, th).e(ex, ey, th / 2, th / 2, c).l(ex, ey, h[0], h[1], c, th - 1); return [ex + (h[0] - ex) * 0.62, ey + (h[1] - ey) * 0.62]; };
+      part(q => { const h = [p.hb[0], p.hb[1] + B], w = limb(q, -20, -57 + B, h, SK2, h[0] < -20 ? -4 : -1, 10); q.e(h[0], h[1], 5, 5, SK2).e(w[0], w[1], 5, 4, IRON); });                       // 後臂
       const leg = (q, x0, s, c) => { q.p([[x0 - 6, -26 + B], [x0 + 6, -26 + B], [x0 + 6 + s, -12], [x0 - 5 + s, -12]], c).p([[x0 - 5 + s, -12], [x0 + 6 + s, -12], [x0 + 6 + s * 1.5, -2], [x0 - 5 + s * 1.5, -2]], c).r(x0 - 6 + s * 1.5, -3, 14, 3, '#2a1a22').r(x0 - 5 + s, -15, 11, 3, IRON).p([[x0 + 1 + s, -15], [x0 + 3 + s, -20], [x0 + 5 + s, -15]], BONE); };
       part(q => leg(q, -9, -st, SK2)); part(q => leg(q, 8, st, SK));
       part(q => { q.p([[-17, -32 + B], [17, -32 + B], [20, -18 + B], [12, -14 + B], [4, -19 + B], [-4, -13 + B], [-12, -18 + B], [-19, -16 + B]], FUR).l(-16, -22 + B, -14, -16 + B, '#5a4232').l(-6, -24 + B, -5, -15 + B, '#5a4232').l(6, -24 + B, 7, -17 + B, '#5a4232').l(15, -23 + B, 16, -17 + B, '#5a4232'); });   // 獸皮腰布
@@ -116,14 +122,14 @@ const PB = (function () {
       part(q => { q.r(-19, -33 + B, 38, 4, GOLD2).l(-19, -33 + B, 18, -33 + B, GOLD).r(-4, -35 + B, 8, 8, BONE).r(-3, -33 + B, 2, 2, INK).r(1, -33 + B, 2, 2, INK).r(-2, -29 + B, 4, 1, INK); });                // 金腰帶與骷髏扣
       part(q => { q.p([[-11, -80 + B], [-16, -86 + B], [-25, -88 + B], [-29, -82 + B], [-24, -84 + B], [-18, -80 + B], [-13, -74 + B]], '#d8cfb8').p([[11, -80 + B], [16, -86 + B], [25, -88 + B], [29, -82 + B], [24, -84 + B], [18, -80 + B], [13, -74 + B]], '#d8cfb8'); });   // 彎角
       part(q => { q.e(0, -72 + B, 13, 11, SK).e(0, -64 + B, 10, 6, SK).l(-10, -77 + B, 10, -77 + B, SK3).l(-9, -67 + B, -5, -65 + B, SK2).l(9, -67 + B, 5, -65 + B, SK2).d(-1, -66 + B, SK2).d(1, -66 + B, SK2); });   // 頭
-      part(q => { q.r(-7, -63 + B, 14, 3, INK).d(-6, -63 + B, BONE).d(-3, -63 + B, BONE).d(0, -63 + B, BONE).d(3, -63 + B, BONE).d(5, -63 + B, BONE).r(-7, -65 + B, 2, 4, BONE).r(6, -65 + B, 2, 4, BONE); }, FLAT);   // 嘴與獠牙
+      part(q => { q.r(-7, -63 + B, 14, 3 + p.jw, INK); if (p.jw > 2) q.r(-4, -61 + B + (p.jw >> 1), 9, p.jw >> 1, '#8a1a20'); q.d(-6, -63 + B, BONE).d(-3, -63 + B, BONE).d(0, -63 + B, BONE).d(3, -63 + B, BONE).d(5, -63 + B, BONE).r(-7, -65 + B, 2, 4, BONE).r(6, -65 + B, 2, 4, BONE); }, FLAT);   // 嘴與獠牙
       part(q => { q.p([[-7, -60 + B], [7, -60 + B], [5, -52 + B], [2, -46 + B + (f & 1)], [0, -52 + B], [-2, -46 + B + (f & 1)], [-5, -52 + B]], '#241a2c').r(-3, -50 + B, 2, 1, GOLD).r(1, -50 + B, 2, 1, GOLD); });   // 編成辮子的鬍鬚與金環
       part(q => {                                           // 邪眼：平時由沉重的眼皮蓋著，眼皮上穿著金環
         if (lid === 0) q.e(0, -73 + B, 8, 5, SK2).l(-8, -72 + B, 8, -72 + B, INK).l(-6, -70 + B, 6, -70 + B, '#3a2430').r(-1, -70 + B, 3, 3, GOLD).d(0, -69 + B, SK2);
         else { const o = lid === 2 ? 5 : 3; q.e(0, -73 + B, 8, o, '#fff2c8').e(0, -73 + B, o + 0.5, o, '#ff8a1a').e(0, -73 + B, o - 1.5, o - 1, '#ff3a0a').r(-1, -73 + B - o + 1, 2, o * 2 - 1, INK).d(-2, -75 + B, '#fff8e0').l(-8, -73 + B - o, 8, -73 + B - o, SK2).d(-6, -71 + B, '#c8402a').d(6, -74 + B, '#c8402a'); }
       }, lid ? { flat: true, line: INK } : null);
       part(q => { q.r(-13, -80 + B, 26, 3, IRON).l(-13, -80 + B, 12, -80 + B, '#7a7688'); for (let i = -11; i <= 9; i += 5) q.p([[i, -80 + B], [i + 1, -86 + B], [i + 3, -80 + B]], IRON); q.r(-1, -80 + B, 3, 2, RED); });   // 鐵冠
-      part(q => { const hx = up ? 30 : 27, hy = up ? -74 : -34 + (f & 1); if (up) q.p([[17, -62 + B], [24, -60 + B], [hx + 4, hy + 6], [hx - 4, hy + 6]], SK); else q.p([[17, -60 + B], [25, -58 + B], [hx + 5, hy - 2 + B], [hx - 4, hy + B]], SK); q.e(21, -57 + B, 7, 7, SK3).e(hx, hy + B, 6, 6, SK).r(hx - 6, hy + (up ? 7 : -10) + B, 12, 5, GOLD2).l(hx - 6, hy + (up ? 7 : -10) + B, hx + 5, hy + (up ? 7 : -10) + B, GOLD); meta.hand = [hx, hy + B]; });   // 前臂與金護腕
+      part(q => { const h = [p.hf[0], p.hf[1] + B]; q.e(21, -57 + B, 7, 7, SK3); const w = limb(q, 21, -57 + B, h, SK, h[0] < 14 ? 5 : 3, 10); q.e(h[0], h[1], 6, 6, SK).e(w[0], w[1], 6, 5, GOLD2).e(w[0] - 1, w[1] - 1, 4, 3, GOLD); meta.hand = h; });   // 前臂與金護腕
       part(q => { q.e(22, -62 + B, 8, 6, IRON).p([[17, -66 + B], [19, -75 + B], [22, -67 + B]], BONE).p([[23, -67 + B], [27, -74 + B], [28, -65 + B]], BONE).l(15, -60 + B, 29, -60 + B, '#7a7688'); });   // 肩甲與骨刺
       meta.top = 92; meta.eye = [0, 73 - B];
     });
@@ -195,16 +201,16 @@ const PB = (function () {
     q.l(w[0], w[1], t1[0], t1[1], c2).l(w[0], w[1], t2[0], t2[1], c2).l(w[0], w[1], t3[0], t3[1], c2).l(w[0], w[1], t4[0], t4[1], c2).l(rx, ry, w[0], w[1], c2, 3);
     q.p([[w[0] - 1, w[1]], [w[0] + 1, w[1] - 7], [w[0] + 3, w[1]]], HN).d(t1[0], t1[1], HN).d(t2[0], t2[1], HN).d(t3[0], t3[1], HN);
   }
-  function dragon(f, pose, awake) {                         // pose：idle、walk、breath（蓄力與噴火）、fly（飛起俯衝）；awake：另外兩顆頭醒了沒
-    return stack(176, 128, (part, meta) => {
-      const walk = pose === 'walk', fly = pose === 'fly', br = pose === 'breath', B = walk ? f & 1 : f === 1 || f === 2 ? 1 : 0, sw = Math.round(Math.sin(f * Math.PI / 2) * 3), st = walk ? [-4, 0, 4, 0][f] : 0, nod = [0, 1, 0, -1][f];
-      const fl = fly ? [-16, 8, -16, 8][f] : [-6, 0, 8, 0][f], tk = fly ? 5 : 0, open = br ? 6 : 1, so = br && awake ? 4 : 1;
+  function dragon(f, pose, awake, p) {                      // pose：walk 或其他；p：姿勢參數（hM/hC/hA 三顆頭、fl 翅膀高低、op 張嘴、tk 收腳、dn 壓低、tl 尾巴）；awake：另外兩顆頭醒了沒
+    return stack(176, 152, (part, meta) => {
+      const walk = pose === 'walk', br = p.op > 3.5, B = Math.round(p.dn) + (walk ? f & 1 : f === 1 || f === 2 ? 1 : 0), sw = Math.round(Math.sin(f * Math.PI / 2) * 3 + p.tl), st = walk ? [-4, 0, 4, 0][f] : p.st, nod = [0, 1, 0, -1][f];
+      const fl = p.fl + (p.fv ? 0 : [-6, 0, 8, 0][f]), tk = Math.round(p.tk), open = Math.round(p.op), so = awake ? Math.max(1, Math.round(p.op * 0.66)) : 1;
       part(q => wing(q, 20, -47 + B, fl + 6, '#5e1410', WM, '#4a0e0c'));                                  // 另一側的翅膀
       part(q => { let tx = 0, ty = 0; for (let i = 0; i < 10; i++) { tx = -28 - i * 5.2; ty = -22 + i * 1.1 - (i > 5 ? (i - 5) * 4.5 : 0) + sw * i / 9 + B; const r = 10 - i * 0.85; if (i % 2 === 1 && i < 9) q.p([[tx - 2, ty - r * 0.7], [tx - 1, ty - r * 0.8 - 6 + i * 0.3], [tx + 2, ty - r * 0.7]], HN); q.e(tx, ty, r, r * 0.85, R1); if (i < 8) q.r(tx - 3, ty + r * 0.85 - 2, 6, 2, i % 2 ? BE2 : BE); } q.p([[tx + 2, ty], [tx - 9, ty - 8], [tx - 5, ty], [tx - 9, ty + 7]], R3).l(tx, ty, tx - 8, ty, HN); });   // 尾巴與尾鰭
       const hind = (q, x0, s, c) => { q.e(x0, -19 + B - tk, 10, 11, c).l(x0 + 4, -11 + B - tk, x0 - 3 + s, -6 - tk, c, 6).r(x0 - 6 + s, -5 - tk, 13, 5, c).p([[x0 + 7 + s, -5 - tk], [x0 + 11 + s, -1 - tk], [x0 + 7 + s, -1 - tk]], HN).r(x0 + 2 + s, -2 - tk, 2, 2, HN).r(x0 - 3 + s, -2 - tk, 2, 2, HN); };
       const fore = (q, x0, s, c) => { q.e(x0, -19 + B - tk, 7, 9, c).l(x0 - 1, -12 + B - tk, x0 + 2 + s, -6 - tk, c, 5).r(x0 - 2 + s, -5 - tk, 11, 5, c).p([[x0 + 9 + s, -5 - tk], [x0 + 13 + s, -1 - tk], [x0 + 9 + s, -1 - tk]], HN).r(x0 + 5 + s, -2 - tk, 2, 2, HN).r(x0 + 1 + s, -2 - tk, 2, 2, HN); };
       part(q => { hind(q, -26, -st, R2); fore(q, 8, st, R2); });
-      const hA = [0, -86 + B + nod], hC = br ? [52, -33 + B] : [54, -41 + B - nod], hM = br ? [50, -54 + B] : [44, -70 + B + nod];
+      const hA = [p.hA[0], p.hA[1] + B + nod], hC = [p.hC[0], p.hC[1] + B - nod], hM = [p.hM[0], p.hM[1] + B + nod], mc = [12 + clamp((p.hM[0] - 44) * 0.5, -10, 7), -68 + B + clamp((p.hM[1] + 70) * 0.4, -10, 14)];
       part(q => { drNeck(q, bez([4, -40 + B], [-14, -62 + B], [hA[0] - 4, hA[1] + 4], 12), 11, 6, R2, BE2, '#8a5a1e'); drHead(q, hA[0], hA[1], 0.8, so > 1 ? 3 : 1, R2); });   // 後頸與後首
       part(q => drFace(q, hA[0], hA[1], 0.8, so > 1 ? 3 : 1, br && awake, awake), FLAT);
       part(q => {                                                                                         // 軀幹與鱗片
@@ -212,11 +218,12 @@ const PB = (function () {
         for (let gy = -37, k = 0; gy <= -15; gy += 4, k++) for (let gx = -27 + (k & 1) * 3; gx <= 22; gx += 6) { const u = (gx + 6) / 24, v = (gy + 26) / 14; if (u * u + v * v > 0.72) continue; q.d(gx, gy + B, RS).d(gx + 1, gy + 1 + B, RS).d(gx + 2, gy + B, RS); if (v < -0.05 && u < 0.45) q.d(gx + 1, gy - 1 + B, R3); }
       });
       part(q => { q.p([[-26, -17 + B], [16, -20 + B], [28, -32 + B], [24, -16 + B], [-18, -10 + B]], BE); for (let i = -22; i <= 20; i += 5) q.l(i, -18 + B, i + 1, -11 + B, BE2); });   // 腹甲
+      if (p.gl > 0.3) part(q => { q.e(14, -24 + B, 9 * p.gl, 6 * p.gl, '#ff8a2a').e(15, -24 + B, 6 * p.gl, 4 * p.gl, '#ffd76a').e(16, -24 + B, 3 * p.gl, 2 * p.gl, '#fff6d0'); q.l(20, -32 + B, mc[0] + 6, mc[1] + 14, '#ff9a3c', 2); }, FLAT);   // 吸氣時胸口與喉嚨透出火光
       part(q => { for (let i = 0; i < 6; i++) { const bx = -30 + i * 8, by = -36 + B - Math.sin(i / 5 * Math.PI) * 4; q.p([[bx - 3, by], [bx - 1, by - 9], [bx + 3, by]], HN); } });           // 背棘
       part(q => { hind(q, -18, st, R1); fore(q, 16, -st, R1); });
       part(q => { drNeck(q, bez([20, -27 + B], [42, -17 + B], [hC[0] - 5, hC[1] + 2], 12), 11, 6, R1, BE, BE2); drHead(q, hC[0], hC[1], 0.85, so, R1); });   // 前頸與前首
       part(q => drFace(q, hC[0], hC[1], 0.85, so, br && awake, awake), FLAT);
-      part(q => { drNeck(q, bez([14, -36 + B], [br ? 18 : 12, br ? -62 + B : -68 + B], [hM[0] - 6, hM[1] + 3], 14), 13, 7, R1, BE, BE2); drHead(q, hM[0], hM[1], 1, open, R1); });   // 主頸與主首
+      part(q => { drNeck(q, bez([14, -36 + B], mc, [hM[0] - 6, hM[1] + 3], 14), 13, 7, R1, BE, BE2); drHead(q, hM[0], hM[1], 1, open, R1); });   // 主頸與主首
       part(q => drFace(q, hM[0], hM[1], 1, open, br, true), FLAT);
       part(q => wing(q, -4, -40 + B, fl, WM, WM2, '#74161a'));                                             // 靠近觀者的翅膀
       part(q => { for (let i = 0; i < 4; i++) q.d(-50 + i * 13 + (f * 5) % 9, -8 - ((f * 7 + i * 5) % 12), i % 2 ? F2 : F1); if (br) { q.d(hM[0] + 21, hM[1] + 3, F3).d(hM[0] + 23, hM[1] + 6, F2); if (awake) q.d(hC[0] + 19, hC[1] + 3, F2).d(hA[0] + 17, hA[1] + 3, F2); } }, FLAT);   // 火星
@@ -226,10 +233,10 @@ const PB = (function () {
 
   /* ---------- 貝武夫：野豬盔、鎖子甲、熊皮披風的耶阿特老王 ---------- */
   const BS = '#d8a47c', BS2 = '#b07e58', BM = '#7f8ea3', BM2 = '#5d6b80', BM3 = '#b4c2d6', BT = '#2f4a7a', BF = '#4a3524', BF2 = '#6e5236', BW = '#e4e8ec', BW2 = '#aab2bc', BL = '#4a321e', BG = '#f4cf5a', BG2 = '#c9973a', BH = '#8894a8', BP = '#5a4630', BP2 = '#3e3020', BWD = '#7a5a3a';
-  function beowulf(f, pose, armed) {                        // pose：idle、run、wind（蓄力）、strike（揮擊／擒抱）、bash（盾衝）、leap（躍起）；armed：劍還在不在
+  function beowulf(f, pose, armed, p) {                     // pose：run、bash（盾衝）、leap（躍起）或其他；p：姿勢參數（hf/hb 前後手、ln 前傾、dn 壓低、st 跨步）；armed：劍還在不在
     return stack(108, 104, (part, meta) => {
-      const run = pose === 'run' || pose === 'bash', leap = pose === 'leap', wind = pose === 'wind', strike = pose === 'strike', bash = pose === 'bash';
-      const B = run ? f & 1 : leap ? -1 : f === 1 || f === 2 ? 1 : 0, wv = Math.round(Math.sin(f * Math.PI / 2) * 2), st = run ? [-5, 0, 5, 0][f] : strike ? 4 : wind ? -2 : 0, tk = leap ? 5 : 0, lean = bash || strike ? 2 : wind ? -1 : 0;
+      const run = pose === 'run' || pose === 'bash', leap = pose === 'leap', bash = pose === 'bash';
+      const B = Math.round(p.dn) + (run ? f & 1 : leap ? -1 : f === 1 || f === 2 ? 1 : 0), wv = Math.round(Math.sin(f * Math.PI / 2) * 2), st = run ? [-5, 0, 5, 0][f] : p.st, tk = leap ? 5 : 0, lean = p.ln;
       part(q => {                                                                                          // 熊皮披風：下襬參差，躍起與衝刺時往後揚
         const fly = leap || bash ? 6 : 0;
         q.p([[-12 + lean, -48 + B], [6 + lean, -48 + B], [4, -27 + B], [-2 - fly, -11 + wv - fly], [-9 - fly, -6 - wv - fly], [-17 - fly, -9 + wv - fly], [-22 - fly, -23 - fly * 0.5], [-18, -41 + B]], BF);
@@ -244,8 +251,7 @@ const PB = (function () {
       };
       part(q => leg(q, -6, -st, true)); part(q => leg(q, 4, st, false));
       const shield = (q, x, y) => { q.e(x, y, 10, 11, BH).e(x, y, 8, 9, BWD).p([[x, y - 9], [x + 8, y], [x, y]], '#8a2a22').p([[x, y + 9], [x - 8, y], [x, y]], '#8a2a22').l(x - 7, y, x + 7, y, '#4a3524').l(x, y - 8, x, y + 8, '#4a3524').e(x, y, 3, 3, BM3).d(x - 1, y - 1, '#ffffff'); };
-      const hb = armed ? (bash ? [17, -36] : [-14, -31]) : leap ? [0, -63] : strike ? [20, -34] : wind ? [-12, -38] : [9, -38 + (f & 1)];   // 後手（持盾或空拳）
-      const hf = armed ? (wind ? [9, -56] : strike ? [22, -30] : leap ? [7, -61] : bash ? [-8, -30] : [17, -27 + (f & 1)]) : leap ? [9, -63] : strike ? [25, -42] : wind ? [0, -48] : [16, -42 - (f & 1)];   // 前手（持劍或空拳）
+      const hb = armed && bash ? [17, -36] : leap && !armed ? [0, -63] : p.hb, hf = armed && bash ? [-8, -30] : p.hf;   // 後手（持盾或空拳）、前手（持劍或空拳）
       const arm = (q, sx, sy, h, dark) => {                                                                // 粗壯的上臂與前臂、金臂環、皮護腕、拳頭
         const c = dark ? BS2 : BS, up = h[1] < sy - 8, ex = (sx + h[0]) / 2 + (up ? 4 : 2), ey = (sy + h[1]) / 2 + (up ? 1 : 3), wx = ex + (h[0] - ex) * 0.5, wy = ey + (h[1] - ey) * 0.5, vx = ex + (h[0] - ex) * 0.85, vy = ey + (h[1] - ey) * 0.85, rx = sx + (ex - sx) * 0.55, ry = sy + (ey - sy) * 0.55;
         q.l(sx, sy, ex, ey, c, 7).l(ex, ey, h[0], h[1], c, 6).l(wx, wy, vx, vy, BL, 6).e(h[0], h[1], 3.6, 3.6, c).r(rx - 4, ry - 1, 8, 2, BG);
@@ -276,16 +282,16 @@ const PB = (function () {
 
   /* ---------- 凱思琳：蒙眼的佛摩爾預言王后 ---------- */
   const CS = '#b9d4d8', CS2 = '#8fb0b8', CH = '#1f2e3a', CH2 = '#3a566a', CR = '#263a5e', CR2 = '#3f5f8e', CR3 = '#1a2844', CM = '#2f7a78', CM2 = '#49a39c', CK = '#16323a', CK2 = '#24525c', CB = '#c9973a', CN = '#e8dcc0', CV = '#6a1f4a';
-  function cethlenn(f, pose, ph) {                          // pose：idle、walk、wind（舉槍）、throw（擲出／橫掃）、cast（施法）；ph：0 蒙眼、1 揭下眼罩
+  function cethlenn(f, pose, ph, p) {                       // pose：walk 或其他；p：姿勢參數（hf/hb 前後手、ln 前傾、sp 披風揚起、cs 掌上的光）；ph：0 蒙眼、1 揭下眼罩
     return stack(128, 120, (part, meta) => {
-      const walk = pose === 'walk', wind = pose === 'wind', thr = pose === 'throw', cast = pose === 'cast', B = walk ? f & 1 : f === 1 || f === 2 ? 1 : 0, sw = [0, 1, 0, -1][f], lean = thr ? 2 : wind ? -2 : 0, sp = ph ? 7 : cast ? 3 : 0;
+      const walk = pose === 'walk', cast = p.cs > 0.5, B = walk ? f & 1 : f === 1 || f === 2 ? 1 : 0, sw = [0, 1, 0, -1][f], lean = p.ln, sp = Math.max(ph ? 7 : 0, p.sp);
       part(q => {                                                                                          // 海藻般的深色披風：下襬裂成幾條，施法與第二階段時向兩側揚起
         q.p([[-11 + lean, -59 + B], [9 + lean, -59 + B], [12, -32], [19 + sp, -9 - sp + sw], [14 + sp, -2 - sp], [9, -10], [3, -1 + sw], [-3, -10], [-9, -1 - sw], [-15 - sp, -10 - sp * 0.4], [-21 - sp, -2 - sw - sp], [-27 - sp, -11 - sp + sw], [-28 - sp, -27 - sp * 0.5], [-21, -47 + B]], CK);
         for (let i = 0; i < 7; i++) q.l(-19 + i * 6, -46 + B + (i % 2) * 4, -24 + i * 7 - (i < 3 ? sp : i > 4 ? -sp : 0), -13 + (i % 2) * 6 - sp * 0.6, CK2);
       });
       part(q => { for (let i = -2; i <= 2; i++) q.p([[lean + i * 3 - 2, -58 + B], [lean + i * 6.5, -79 + B + Math.abs(i) * 3.5], [lean + i * 3 + 2, -58 + B]], i % 2 ? CM : CM2); }, null);   // 頸後立起的扇貝高領
       part(q => { for (let i = 0; i < 3; i++) { const x0 = -9 - i * 2 + lean, y0 = -57 + B + i; q.l(x0, y0, x0 - 7, y0 - 21, '#d8c8a0').p([[x0 - 8, y0 - 21], [x0 - 8, y0 - 27], [x0 - 5, y0 - 21]], CB); } q.p([[-13 + lean, -59 + B], [-6 + lean, -61 + B], [-4 + lean, -44 + B], [-11 + lean, -42 + B]], '#4a321e').l(-12 + lean, -53 + B, -5 + lean, -55 + B, CB); });   // 背上的箭筒與備用標槍
-      const hb = cast ? [-16, -68] : wind ? [17, -55] : thr ? [-13, -46] : [-12, -42 + (f & 1)], hf = cast ? [15, -70] : wind ? [-7, -64] : thr ? [20, -54] : [14, -44 - (f & 1)];
+      const hb = p.hb, hf = p.hf;
       const arm = (q, sx, sy, h, dark) => { const c = dark ? CS2 : CS, ex = (sx + h[0]) / 2 + (h[1] < sy - 6 ? (h[0] > sx ? 2 : -2) : 1), ey = (sy + h[1]) / 2 + (h[1] < sy - 6 ? 1 : 2); q.l(sx, sy, ex, ey, c, 4).l(ex, ey, h[0], h[1], c, 3).l(ex + (h[0] - ex) * 0.4, ey + (h[1] - ey) * 0.4, ex + (h[0] - ex) * 0.8, ey + (h[1] - ey) * 0.8, CB, 3).e(h[0], h[1], 2.4, 2.4, c); };   // 細長的手臂與青銅護腕
       part(q => arm(q, -7 + lean, -56 + B, [hb[0], hb[1] + B], true));                                     // 後手
       part(q => {                                                                                          // 深海藍長袍：兩側魚鱗紋，中間一幅淺色前襟；下襬是一圈浪形的青銅邊
@@ -332,9 +338,9 @@ const PB = (function () {
     for (let i = 2; i < n - 2; i++) for (const k of [0.3, 0.7]) q.d(rx + (sh[i][0] + (sh[i + 1][0] - sh[i][0]) * k) * sx * 0.91, ry + (sh[i][1] + (sh[i + 1][1] - sh[i][1]) * k) * 0.91, '#ffffff');
     const ex = rx + t[0] * sx * 0.68, ey = ry + t[1] * 0.68; q.e(ex, ey, 3, 3, W.s).e(ex, ey, 1.5, 1.5, W.c).d(ex, ey - 1, '#ffffff');
   }
-  function queen(f, pose, ph) {                             // pose：idle、cast（舉杖施法）；ph：0 白晝、1 暮色
+  function queen(f, ph, p) {                                // p：姿勢參數（fh/fe 持杖的手與肘、bh/be 後手與肘、wg 翅膀張開多少）；ph：0 白晝、1 暮色
     return stack(136, 124, (part, meta) => {
-      const cast = pose === 'cast', W = QW[ph], fs = [1, 0.84, 0.6, 0.84][f] * (cast ? 1.06 : 1), sw = [0, 1, 0, -1][f], WO = { flat: true, line: W.l, alpha: 0.9 }, twk = (q, x, y, big) => { q.d(x, y, '#ffffff'); if (big) q.d(x - 1, y, W.b).d(x + 1, y, W.b).d(x, y - 1, W.b).d(x, y + 1, W.b); };
+      const W = QW[ph], fs = [1, 0.84, 0.6, 0.84][f] * p.wg, sw = [0, 1, 0, -1][f], WO = { flat: true, line: W.l, alpha: 0.9 }, twk = (q, x, y, big) => { q.d(x, y, '#ffffff'); if (big) q.d(x - 1, y, W.b).d(x + 1, y, W.b).d(x, y - 1, W.b).d(x, y + 1, W.b); };
       part(q => { fwing(q, 0, -51, -0.72 * fs, W, true); fwing(q, 0, -47, -0.66 * fs, W, false); }, WO);                // 另一側的翅膀
       part(q => { fwing(q, -3, -51, fs, W, true); fwing(q, -3, -47, 0.94 * fs, W, false); }, WO);                        // 靠近觀者的翅膀
       part(q => { q.p([[-6, -43], [-13, -39], [-22 + sw, -27], [-27 + sw * 2, -13], [-20 + sw, -22], [-12, -33]], W.b).p([[5, -43], [12, -38], [19 - sw, -26], [22 - sw * 2, -15], [16 - sw, -24], [9, -34]], W.b); }, { flat: true, line: W.l, alpha: 0.75 });   // 腰間飄起的薄紗
@@ -350,7 +356,7 @@ const PB = (function () {
         for (let i = -13; i <= 14; i += 2) q.d(i, -12 + (Math.abs(i) > 9 ? 1 : 0), QO);
         for (const d of [[-9, -24], [10, -26], [-11, -17], [12, -17], [6, -33], [-7, -35]]) q.d(d[0], d[1], (d[0] + f) % 2 ? '#ffffff' : '#bff7ff');
       }, FLAT);
-      const bh = cast ? [-18, -64] : [-11, -41], be = cast ? [-12, -56] : [-9, -48], fh = cast ? [16, -67] : [13, -45], fe = cast ? [11, -59] : [9, -49];
+      const bh = p.bh, be = p.be, fh = p.fh, fe = p.fe;
       part(q => { q.p([[be[0] - 2, be[1] - 1], [be[0] + 3, be[1]], [be[0] + 2, be[1] + 15 + sw], [be[0] - 1, be[1] + 10], [be[0] - 5, be[1] + 12]], QG); q.l(-6, -55, be[0], be[1], QS, 2).l(be[0], be[1], bh[0], bh[1], QS, 2).r(bh[0] - 1, bh[1] - 1, 2, 2, QS); });   // 後手與垂袖
       part(q => { q.p([[-6, -57], [6, -57], [7, -50], [5, -43], [-5, -43], [-7, -50]], QG).p([[-3, -57], [4, -57], [1, -50]], QS).l(-4, -50, -5, -44, QG2).l(5, -50, 5, -44, QG2).r(-6, -44, 12, 2, QO).r(-1, -44, 3, 3, QO).d(0, -43, '#7af0c0').l(1, -41, 2, -33, QO).d(2, -32, QO2).r(-1, -59, 4, 3, QS).r(-3, -57, 7, 1, QO); });   // 上身、金頸環與腰帶
       part(q => { q.e(1, -64, 6, 6.2, QS); });                                                                             // 臉
@@ -641,9 +647,9 @@ const PB = (function () {
     const s = get('mn' + e.mini.id + f + pose + ph, () => A.frame(f, pose, ph)), lift = ghost ? Math.round((ghost.z || 0) * 34) : Math.round(jumpK(e) * 34 + (A.float ? A.float + Math.sin(t * 2.6 + (e.t || 0)) * 2 : 0)), Y = y - lift, live = clip >= 1 && !ghost, h = s.meta.hand;
     if (live && ph) glow(c, x, Y - A.top * 0.5, A.top * 0.45, rgba(e.mini.color, 0.16));
     const rot = A.wep ? (e.anim === 'whirl' ? t * 22 : dir * A.rot[pose]) : 0, behind = A.wep && A.back && A.back[pose];
-    if (behind && live) wield(c, A.wep, x + dir * h[0], Y + h[1], rot, fl);
+    if (behind && live) wield(c, A.wep, x + dir * h[0], Y + h[1], rot, fl, e);
     blit(c, s, x, Y, flip, al, clip, fl);
-    if (A.wep && !behind && live) wield(c, A.wep, x + dir * h[0], Y + h[1], rot, fl);
+    if (A.wep && !behind && live) wield(c, A.wep, x + dir * h[0], Y + h[1], rot, fl, e);
     if (!live) return;
     if (e.mini.id === 'fachan' && (wu || ph)) glow(c, x + dir * s.meta.eye[0], Y + s.meta.eye[1], wu ? 7 : 4, 'rgba(255,220,120,0.4)');
     if (e.mini.id === 'carman') glow(c, x + dir * s.meta.palm[0], Y + s.meta.palm[1], wu ? 8 : 4, ph ? 'rgba(220,160,255,0.4)' : 'rgba(180,255,140,0.35)');
@@ -656,6 +662,57 @@ const PB = (function () {
     return cv;
   };
 
+  /* ---------- 姿勢表 ----------
+     每種招式各有一組「起手 W」與「出手 S」：slam 重劈、sweep 正手橫掃、back 反手上挑、thrust 突刺、dash 衝撞、cast 施法、throw 投擲、roar 咆哮……
+     兩個姿勢之間會補間，手臂、重心、翅膀都是一格一格移過去。rot 是武器角度（0 朝上、正值朝前倒），bk 代表武器畫在身後 */
+  const PS = {
+    dullahan: { _: { hf: [13, -26], hh: [-14, -25], dn: 0, st: 0, cp: 0, rot: 0.25, bk: 0, nh: 0 }, idle: {}, tired: { hf: [18, -18], dn: 4, rot: 2.75 },
+      slamW: { hf: [4, -61], dn: -1, st: -2, cp: 1, rot: -0.85, bk: 1 }, slamS: { hf: [20, -17], dn: 5, st: 4, cp: 8, rot: 2.45 }, sweepW: { hf: [-3, -45], dn: 1, st: -3, rot: -1.9, bk: 1 }, sweepS: { hf: [20, -32], dn: 1, st: 3, cp: 6, rot: 2.1 },
+      backW: { hf: [9, -22], dn: 2, st: 2, rot: 2.9 }, backS: { hf: [17, -52], dn: -1, st: 3, cp: 5, rot: -0.5 }, dashW: { hf: [-1, -42], dn: 3, st: -4, rot: -1.2, bk: 1 }, dashS: { hf: [20, -36], dn: 2, cp: 9, rot: 1.45 },
+      castW: { hf: [5, -58], dn: 0, rot: -0.6, bk: 1 }, castS: { hf: [20, -36], dn: 1, st: 2, cp: 4, rot: 1.75 }, throwW: { hf: [15, -30], hh: [-17, -46], dn: 1, st: -3, rot: 0.6 }, throwS: { hf: [12, -24], hh: [15, -44], dn: 1, st: 4, cp: 6, rot: 0.4, nh: 1 }, roar: { hf: [12, -62], hh: [-19, -46], dn: -1, cp: 5, rot: 0.08 } },
+    balor: { _: { hf: [27, -34], hb: [-25, -33], dn: 0, st: 0, jw: 0, rot: 0.35, bk: 0, eye: 0 }, idle: {}, tired: { hf: [32, -20], hb: [-22, -26], dn: 6, jw: 2, rot: 2.6 },
+      slamW: { hf: [9, -93], hb: [-9, -91], dn: -2, st: -3, jw: 3, rot: -0.7, bk: 1 }, slamS: { hf: [33, -18], hb: [18, -20], dn: 8, st: 5, jw: 1, rot: 2.4 }, sweepW: { hf: [-6, -58], hb: [-27, -46], dn: 1, st: -4, rot: -2.0, bk: 1 }, sweepS: { hf: [35, -38], hb: [-28, -40], dn: 2, st: 5, jw: 2, rot: 2.15 },
+      backW: { hf: [16, -28], dn: 3, st: 3, rot: 3.0 }, backS: { hf: [32, -68], hb: [-28, -36], dn: 0, st: 4, jw: 2, rot: -0.4 }, thrustW: { hf: [4, -46], hb: [-20, -44], dn: 3, st: -5, rot: 1.25 }, thrustS: { hf: [40, -44], hb: [-30, -38], dn: 2, st: 7, jw: 3, rot: 1.57 },
+      castW: { hf: [31, -42], hb: [-33, -58], dn: 1, st: 0, jw: 2, rot: 0.3, eye: 2 }, castS: { hf: [33, -48], hb: [-36, -64], dn: -1, jw: 4, rot: 0.5, eye: 2 }, roar: { hf: [34, -74], hb: [-35, -74], dn: -2, jw: 5, rot: 0.55, eye: 1 } },
+    beoA: { _: { hf: [17, -27], hb: [-14, -31], ln: 0, dn: 0, st: 0, rot: 0.25, bk: 0 }, idle: {}, tired: { hf: [20, -18], ln: 3, dn: 5, st: 3, rot: 2.7 },
+      slamW: { hf: [3, -67], ln: -3, dn: -1, st: -4, rot: -0.85, bk: 1 }, slamS: { hf: [23, -18], ln: 6, dn: 6, st: 7, rot: 2.45 }, sweepW: { hf: [-9, -46], ln: -3, dn: 1, st: -4, rot: -2.1, bk: 1 }, sweepS: { hf: [22, -33], ln: 4, dn: 1, st: 6, rot: 2.25 },
+      backW: { hf: [7, -23], ln: 0, dn: 3, st: 4, rot: 2.95 }, backS: { hf: [18, -56], ln: 3, dn: -1, st: 6, rot: -0.5 }, dashW: { hf: [-9, -34], ln: -4, dn: 4, st: -5, rot: -2.1, bk: 1 }, dashS: { hf: [-8, -30], ln: 3, rot: -2.2, bk: 1 },
+      castW: { hf: [8, -60], ln: -1, st: -2, rot: -0.5, bk: 1 }, castS: { hf: [22, -34], ln: 3, dn: 1, st: 4, rot: 2.0 }, throwW: { hf: [-11, -57], ln: -4, dn: 1, st: -5, rot: -1.9, bk: 1 }, throwS: { hf: [25, -45], ln: 6, dn: 2, st: 8, rot: 1.6 }, roar: { hf: [14, -68], hb: [-17, -42], ln: -1, dn: -1, rot: 0.12, bk: 1 }, leap: { hf: [7, -61], ln: -1, rot: -0.7, bk: 1 }, plunge: { hf: [20, -52], ln: 5, rot: 1.2 } },
+    beoU: { _: { hf: [16, -42], hb: [9, -38], ln: 0, dn: 0, st: 0, rot: 0, bk: 0 }, idle: {}, tired: { hf: [17, -22], hb: [6, -20], ln: 5, dn: 7, st: 4 },
+      slamW: { hf: [8, -68], hb: [-5, -67], ln: -4, dn: -2, st: -4 }, slamS: { hf: [21, -10], hb: [10, -9], ln: 7, dn: 9, st: 7 }, dashW: { hf: [-3, -47], hb: [-14, -40], ln: -5, dn: 6, st: -6 }, dashS: { hf: [26, -45], hb: [21, -35], ln: 7, dn: 2 }, sweepW: { hf: [-6, -46], hb: [-12, -36], ln: -4, dn: 2, st: -4 }, sweepS: { hf: [25, -36], hb: [-6, -36], ln: 5, dn: 2, st: 6 },
+      castW: { hf: [5, -52], hb: [-9, -46], ln: -3, dn: 3, st: -4 }, castS: { hf: [24, -42], hb: [2, -36], ln: 5, dn: 2, st: 6 }, heaveW: { hf: [20, -8], hb: [7, -8], ln: 7, dn: 10, st: 5 }, heaveS: { hf: [9, -69], hb: [-8, -69], ln: -3, dn: 0, st: -3 }, throwW: { hf: [4, -70], hb: [-10, -68], ln: -6, dn: 1, st: -5 }, throwS: { hf: [24, -48], hb: [15, -45], ln: 8, dn: 3, st: 8 }, grabW: { hf: [-2, -52], hb: [-13, -50], ln: -5, dn: 5, st: -6 }, grabS: { hf: [24, -34], hb: [22, -26], ln: 8, dn: 5, st: 8 }, roar: { hf: [17, -64], hb: [-17, -62], ln: -2, dn: -1 }, leap: { hf: [9, -63], hb: [0, -63], ln: -1 }, plunge: { hf: [20, -50], hb: [12, -48], ln: 6 } },
+    cethlenn: { _: { hf: [14, -44], hb: [-12, -42], ln: 0, sp: 0, cs: 0, rot: 0.1, bk: 0, nw: 0 }, idle: {}, tired: { hf: [16, -38], ln: 3, rot: 0.4 },
+      throwW: { hb: [17, -55], hf: [-8, -65], ln: -3, sp: 1, rot: 1.42, bk: 1 }, throwS: { hb: [-14, -46], hf: [21, -53], ln: 4, sp: 3, rot: 2.1, nw: 1 }, sweepW: { hb: [3, -48], hf: [-13, -51], ln: -3, rot: -2.3, bk: 1 }, sweepS: { hb: [9, -44], hf: [21, -47], ln: 4, sp: 5, rot: 2.2 }, backW: { hb: [6, -42], hf: [14, -36], ln: 1, rot: 2.8 }, backS: { hb: [-6, -46], hf: [17, -62], ln: 2, sp: 4, rot: -0.5 },
+      castW: { hb: [-16, -68], hf: [15, -70], sp: 3, cs: 1, rot: -0.08 }, castS: { hb: [14, -58], hf: [18, -60], ln: 3, sp: 6, cs: 1, rot: 0.9 }, slamW: { hb: [-10, -66], hf: [9, -76], ln: -1, sp: 2, cs: 1, rot: 0 }, slamS: { hb: [-15, -40], hf: [15, -42], ln: 2, sp: 8, rot: 0.02 }, roar: { hb: [-20, -72], hf: [17, -74], ln: -1, sp: 8, cs: 1, rot: 0 } },
+    queen: { _: { bh: [-11, -41], be: [-9, -48], fh: [13, -45], fe: [9, -49], wg: 1, rot: 0.12, bk: 0, up: 0 }, idle: {}, tired: { fh: [15, -42], rot: 0.35, wg: 0.8 },
+      castW: { bh: [-18, -64], be: [-12, -56], fh: [11, -70], fe: [9, -59], wg: 1.06, rot: -0.45, up: 3 }, castS: { bh: [-19, -50], be: [-12, -51], fh: [22, -57], fe: [13, -54], wg: 1.12, rot: 1.05 }, slamW: { bh: [-15, -66], be: [-11, -57], fh: [12, -78], fe: [10, -63], wg: 1.12, rot: 0, up: 9 }, slamS: { bh: [-20, -44], be: [-13, -47], fh: [16, -44], fe: [11, -48], wg: 0.9, rot: 0.04, up: -4 },
+      sweepW: { bh: [-10, -46], be: [-9, -50], fh: [2, -62], fe: [8, -57], rot: -1.3 }, sweepS: { bh: [-20, -52], be: [-13, -52], fh: [23, -50], fe: [14, -51], wg: 1.1, rot: 1.6 }, roar: { bh: [-21, -70], be: [-13, -59], fh: [18, -72], fe: [12, -60], wg: 1.2, rot: 0.1, up: 7 } },
+    dragon: { _: { hM: [44, -70], hC: [54, -41], hA: [0, -86], fl: 0, fv: 0, op: 1, tk: 0, dn: 0, st: 0, tl: 0, gl: 0 }, idle: {}, tired: { hM: [52, -44], hC: [54, -30], hA: [10, -66], op: 2, dn: 5, fl: 8 },
+      castW: { hM: [28, -86], hC: [44, -58], hA: [-8, -93], fl: -16, op: 2, dn: -1, gl: 1 }, castS: { hM: [55, -50], hC: [55, -31], hA: [8, -84], fl: 4, op: 7, dn: 2, st: 2 }, flapW: { hM: [38, -80], hC: [50, -50], hA: [-4, -92], fl: -30, fv: 1, op: 2, dn: -2 }, flapS: { hM: [50, -62], hC: [55, -36], hA: [4, -82], fl: 20, fv: 1, op: 4, dn: 3 },
+      slamW: { hM: [38, -74], hC: [50, -46], hA: [-4, -88], fl: -10, op: 2, dn: 3, tl: 9, st: -3 }, slamS: { hM: [48, -64], hC: [54, -38], hA: [2, -84], fl: -4, op: 5, dn: 1, tl: -9, st: 3 }, crouchW: { hM: [50, -54], hC: [55, -36], hA: [6, -76], fl: -28, fv: 1, dn: 8, op: 2 },
+      fly0: { fl: -28, fv: 1, tk: 6, hM: [48, -64], hC: [56, -44], hA: [4, -80] }, fly1: { fl: -6, fv: 1, tk: 7, dn: -2, hM: [48, -65], hC: [56, -45], hA: [4, -81] }, fly2: { fl: 20, fv: 1, tk: 7, dn: -4, hM: [48, -66], hC: [56, -46], hA: [4, -82] }, fly3: { fl: 2, fv: 1, tk: 6, dn: -1, hM: [48, -65], hC: [56, -45], hA: [4, -81] },
+      hover: { fl: -20, fv: 1, tk: 4, hM: [50, -58], hC: [55, -38], hA: [8, -86], op: 6, gl: 1 }, dive: { fl: -40, fv: 1, tk: 9, dn: 2, hM: [58, -38], hC: [58, -26], hA: [14, -64], op: 7, gl: 1, tl: -6 }, land: { fl: 16, fv: 1, dn: 9, hM: [52, -46], hC: [55, -30], hA: [10, -70], op: 5, st: 4 }, roar: { hM: [34, -92], hC: [46, -68], hA: [-12, -98], fl: -24, fv: 1, op: 8, dn: -2 } }
+  };
+  const PF = {}, poseP = (kd, id) => PF[kd + id] || (PF[kd + id] = Object.assign({}, PS[kd]._, PS[kd][id])), mixV = (a, b, k) => Array.isArray(a) ? a.map((v, i) => Math.round(v + (b[i] - v) * k)) : a + (b - a) * k;
+  const mixP = (a, b, k) => { const o = {}; for (const q in a) { o[q] = mixV(a[q], b[q], k); if (['dn', 'ln', 'st', 'jw', 'cp', 'sp', 'fl', 'tk', 'tl', 'op'].includes(q)) o[q] = Math.round(o[q]); } return o; };
+  const FALL = { throw: 'cast', heave: 'slam', grab: 'dash', thrust: 'sweep', back: 'sweep', sweep: 'cast', slam: 'cast', dash: 'cast', flap: 'slam', crouch: 'slam' };   // 沒有專屬姿勢時退回相近的一種
+  function poseId(e, kd) {                                   // 現在該擺什麼姿勢
+    const an = e.anim, T = PS[kd]; if (!an || an === 'hurt') return 'idle'; if (an === 'whirl') return T.sweepS ? 'sweepS' : 'idle'; if (T[an]) return an; if (an !== 'windup' && an !== 'strike') return 'idle';
+    let a = e.act || 'cast'; const sx = an === 'windup' && !(M && M.pre) ? 'W' : 'S'; for (let i = 0; i < 4 && !T[a + sx]; i++) { if (sx === 'S' && T[a]) return a; a = FALL[a] || 'cast'; } return T[a + sx] ? a + sx : 'idle';
+  }
+  const still = (w, kd, on, id) => on && w.mid ? { key: id, p: poseP(kd, id) } : w;   // 走動或騰空時不補間，直接用那個姿勢
+  const PAIR = {}, pairsOf = kd => {                        // 哪些姿勢之間有補間：起手→出手、出手→收招／下一次起手、喘氣、咆哮……
+    if (PAIR[kd]) return PAIR[kd]; const T = PS[kd], S = new Set(), add = (a, b) => { if (T[a] && T[b]) S.add(a + '>' + b); };
+    for (const id of Object.keys(T)) { if (id === '_' || id === 'idle' || /^fly/.test(id)) continue; add(id, 'idle'); if (/W$/.test(id)) { const sx = id.slice(0, -1) + 'S'; add('idle', id); add(id, sx); add(sx, id); } if (/^(slam|sweep|back|throw|cast|thrust|grab|flap)S$/.test(id)) add(id, 'tired'); }
+    for (const [a, b] of [['idle', 'roar'], ['sweepS', 'backW'], ['backS', 'slamW'], ['backS', 'castW'], ['castS', 'backW'], ['castS', 'sweepW'], ['sweepS', 'castW'], ['heaveS', 'throwW'], ['throwS', 'roar'], ['hover', 'dive'], ['dive', 'land'], ['land', 'tired'], ['idle', 'tired'], ['roar', 'sweepS'], ['leap', 'plunge'], ['plunge', 'slamS']]) add(a, b);
+    return PAIR[kd] = S;
+  };
+  function tween(e, kd, id) {                                // 姿勢之間補間：蓄力慢慢拉滿、出手極快、收招放鬆
+    if (!M) return { key: id, p: poseP(kd, id) }; const q = e._pq && e._pq.kd === kd ? e._pq : (e._pq = { kd, id, from: id, t0: -9, d: 0.01 });
+    if (id !== q.id) { q.from = (G.t - q.t0) / q.d < 0.45 ? q.from : q.id; q.id = id; q.t0 = G.t; q.d = /S$|^dive|^land|^plunge/.test(id) ? 0.09 : /W$/.test(id) ? 0.22 : /^fly/.test(id) ? 0.05 : 0.24; }
+    const k = (G.t - q.t0) / q.d; if (k >= 1 || q.from === q.id || !pairsOf(kd).has(q.from + '>' + id)) return { key: id, p: poseP(kd, id) }; const n = k < 0.5 ? 1 : 2; return { key: q.from + '>' + id + n, mid: 1, p: mixP(poseP(kd, q.from), poseP(kd, id), n / 3) };
+  }
+
   /* ---------- 快取與繪製 ---------- */
   const cache = {}, get = (key, make) => { let v = cache[key]; if (!v) { v = cache[key] = make(); v.w = null; } return v; }, white = s => s.w || (s.w = mask(s));
   /* ---------- 動態層 ----------
@@ -663,38 +720,44 @@ const PB = (function () {
      畫的時候把圖一條一條橫切、依高度位移，看起來就像身體真的有重量：蓄力往後坐、出手往前甩、收招盪回來、挨打會晃。 */
   let M = null, AL = 1;                                      // AL：這一次畫的整體透明度（殘影、消失時武器與光暈要一起變淡）
   function motion(e, t, x, y, flip, H) {
-    const m = e._m || (e._m = { L: 0, vL: 0, S: 1, vS: 0, r: undefined, vr: 0, t: G.t, an: '', at: G.t, dir: 0, st: 0, px: e.x, py: e.y, fl: 0 }), dir = flip ? -1 : 1, A = H / 90, an = e.anim || '';
+    const m = e._m || (e._m = { L: 0, vL: 0, S: 1, vS: 0, r: undefined, vr: 0, up: 0, tl: 0, pu: e.pulse, t: G.t, an: '', at: G.t, dir: 0, st: 0, px: e.x, py: e.y, fl: 0 }), dir = flip ? -1 : 1, A = H / 90, an = e.anim || '';
     let dt = clamp(G.t - m.t, 0, 0.05); m.t = G.t; const dx = e.x - m.px, dy = e.y - m.py, d = Math.hypot(dx, dy); m.px = e.x; m.py = e.y; if (d < 80) m.st += d / 26; const sp = dt > 0 && d < 80 ? Math.min(1, d / dt / 320) : 0; m.sp = (m.sp || 0) + (sp - (m.sp || 0)) * Math.min(1, dt * 10);
     if (an !== m.an) {                                       // 換姿勢：給一個衝量
-      if (an === 'strike' || an === 'whirl') { m.vL += 190 * dir * A; m.vS -= 2.6; m.smear = G.t; } else if (an === 'windup') { m.vL -= 70 * dir * A; m.vS -= 1.6; } else if (an === 'roar') { m.vS += 3.4; m.vL -= 60 * dir * A; } m.an = an; m.at = G.t;
+      const ac = e.act; if (an === 'strike' || an === 'whirl') { m.vL += (ac === 'back' ? 90 : ac === 'slam' ? 130 : 190) * dir * A; m.vS += ac === 'back' ? 2.4 : ac === 'slam' ? -5.2 : -2.6; m.smear = G.t; } else if (an === 'dive') { m.vL += 120 * dir * A; } else if (an === 'land') { m.vS -= 7; } else if (an === 'windup') { m.vL -= 70 * dir * A; m.vS -= 1.6; } else if (an === 'roar') { m.vS += 3.4; m.vL -= 60 * dir * A; } m.an = an; m.at = G.t;
     }
     if (m.dir && m.dir !== dir) { m.r = m.r === undefined ? undefined : -m.r; m.vr = -m.vr * 0.3; m.vL += 60 * dir * A; } m.dir = dir;
     if (e.hitT > 0 && !(m.hit > G.t)) { m.hit = G.t + 0.16; m.vL += Math.cos(e.hitAng || 0) * 60 * A; m.vS -= 0.5; }   // 挨打晃一下
+    if (e.pulse !== m.pu) { m.pu = e.pulse; m.vL -= 120 * dir * A; m.vS -= 2.4; }   // 連續施放時，每一發都有後座力
     if (e.landT && e.landT !== m.land) { m.land = e.landT; m.vS -= 5; }
     const q = G.t - m.at; let left = 9; if (an === 'windup') for (const o of G.teles) if (o.owner === e && !o.done) left = Math.min(left, o.delay - o.t);
-    const gather = clamp(q / 0.35, 0, 1), tL = an === 'windup' ? -7 * dir * gather : an === 'strike' ? (q < 0.22 ? 8 : 4) * dir : an === 'roar' ? -3 * dir + Math.sin(t * 40) * 1.2 : m.sp * (e.mode === 'dir' ? 9 : 4) * Math.sign(dx || dir) + Math.sin(t * 1.7 + (e.t || 0)) * 0.9, tS = an === 'windup' ? 1 - 0.055 * gather : an === 'roar' ? 1.045 + Math.sin(t * 34) * 0.012 : 1 + Math.sin(t * 2.3) * 0.013 + m.sp * Math.abs(Math.sin(m.st * 1.4)) * 0.03;
+    m.pre = left < 0.085 && ['slam', 'sweep', 'back', 'thrust', 'flap', 'grab'].includes(e.act);   // 武器要比傷害早一點點落下，看起來才是「砸到了，地才裂」
+    const gather = clamp(q / 0.35, 0, 1), tL = an === 'windup' ? (e.act === 'dash' ? -11 : e.act === 'back' ? 3 : -7) * dir * gather : an === 'tired' ? 6 * dir : an === 'strike' ? (q < 0.22 ? 8 : 4) * dir : an === 'roar' ? -3 * dir + Math.sin(t * 40) * 1.2 : m.sp * (e.mode === 'dir' ? 9 : 4) * Math.sign(dx || dir) + Math.sin(t * 1.7 + (e.t || 0)) * 0.9, tS = an === 'windup' ? 1 - (e.act === 'dash' ? 0.1 : e.act === 'slam' && left < 0.24 ? -0.05 : 0.055) * gather : an === 'tired' ? 0.965 + Math.sin(t * 9) * 0.022 : an === 'roar' ? 1.045 + Math.sin(t * 34) * 0.012 : 1 + Math.sin(t * 2.3) * 0.013 + m.sp * Math.abs(Math.sin(m.st * 1.4)) * 0.03;
     for (let i = 0; i < 2; i++) { const h = dt / 2; m.vL += ((tL * A - m.L) * 210 - m.vL * 15) * h; m.L += m.vL * h; m.vS += ((tS - m.S) * 300 - m.vS * 17) * h; m.S += m.vS * h; } m.L = clamp(m.L, -16 * A, 18 * A); m.S = clamp(m.S, 0.84, 1.14);
+    if (an === 'windup' && e.act === 'slam' && left < 0.3 && !m.pre) m.up = Math.max(m.up, (e.kind === 'balor' || e.kind === 'dragon' ? 9 : 15) * A * Math.sin((0.3 - left) / 0.3 * Math.PI * 0.66)); else m.up *= Math.exp(-dt * 48);   // 重劈：最後一刻躍起，再整個人砸下去
+    const tT = e.kind === 'dullahan' && e.mounted ? (an === 'windup' && e.act === 'dash' ? -0.36 * gather : an === 'windup' && e.act === 'slam' ? -0.3 * gather : an === 'roar' ? -0.3 : 0) : e.kind === 'dragon' ? (an === 'dive' ? 0.5 : an === 'windup' && (e.act === 'cast' || e.act === 'flap') ? -0.12 * gather : an === 'roar' ? -0.16 : an === 'hover' ? -0.18 : 0) : 0; m.tl += (tT - m.tl) * Math.min(1, dt * (an === 'strike' || an === 'dive' ? 26 : 11)); if (Math.abs(m.tl) < 0.02 && !tT) m.tl = 0;   // 戰馬人立、火龍昂首與俯衝：整個身體繞著後腳轉
+    e._tip = [x - PX.ox, y - PX.oy - Math.round(H * 0.62)];
     m.left = left; m.jit = left < 0.22 ? Math.round(Math.sin(t * 75)) : 0; m.x = x; m.y = y; m.H = H; m.dt = dt; m.al = 1; m.dirn = dir; return m;
   }
   const bend = (m, h) => { const u = clamp(h / m.H, 0, 1.35); return m.L * u * Math.sqrt(u) + m.jit; };
   function blit(c, s, x, y, flip, al, clip, fl) {
     const src = fl ? white(s) : s, h = clip < 1 ? Math.max(1, Math.ceil(s.height * clip)) : s.height, m = M; c.globalAlpha = al; if (m) m.al = al;
     if (flip) { c.save(); c.translate(x, 0); c.scale(-1, 1); x = 0; } const w2 = s.width >> 1, f = flip ? -1 : 1;
-    if (!m || clip < 1) c.drawImage(src, 0, 0, s.width, h, x - w2, y - s.height + 5 + (s.height - h), s.width, h);
+    if (!m || clip < 1 || m.tl) c.drawImage(src, 0, 0, s.width, h, x - w2, y - s.height + 5 + (s.height - h), s.width, h);
     else { const B = 4, foot = y + 5; for (let a = 0; a < s.height; a += B) { const n = Math.min(B, s.height - a), y0 = foot - Math.round(a * m.S), y1 = foot - Math.round((a + n) * m.S); if (y0 > y1) c.drawImage(src, 0, s.height - a - n, s.width, n, x - w2 + f * Math.round(bend(m, a + n / 2)), y1, s.width, y0 - y1); } }   // 由腳往上一條一條畫
     if (flip) c.restore(); c.globalAlpha = 1;
   }
   /* 武器：握點跟著身體彎，角度用彈簧追，揮得快時留下殘影與一道弧光 */
-  function wield(c, spr, x, y, rot, fl) {
-    const m = M, im = fl ? white(spr) : spr, put = (r, a) => { c.save(); c.globalAlpha *= a; c.translate(x, y); c.rotate(r); c.drawImage(im, -(spr.width >> 1), -(spr.height >> 1)); c.restore(); };
+  function wield(c, spr, x, y, rot, fl, e) {
+    if (e && e.noWep > G.t) return; const m = M, im = fl ? white(spr) : spr, put = (r, a) => { c.save(); c.globalAlpha *= a; c.translate(x, y); c.rotate(r); c.drawImage(im, -(spr.width >> 1), -(spr.height >> 1)); c.restore(); };
     if (!m) { c.globalAlpha = AL; put(rot, 1); c.globalAlpha = 1; return; }
     const h = m.y - y; x += Math.round(bend(m, h)); y = Math.round(m.y - h * m.S); c.globalAlpha = m.al; if (m.al < 0.06) { c.globalAlpha = 1; return; }
-    if (m.an !== 'whirl') { const k = m.an === 'strike' ? 1500 : m.an === 'windup' ? 150 : 190, z = m.an === 'strike' ? 52 : m.an === 'windup' ? 19 : 21; if (m.r === undefined || Math.abs(rot - m.r) > 7) { m.r = rot; m.vr = 0; } for (let i = 0; i < 4; i++) { const q = m.dt / 4; m.vr += ((rot - m.r) * k - m.vr * z) * q; m.r += m.vr * q; } rot = m.r + m.L * 0.012; } else m.vr = 22;
+    if (m.an !== 'whirl') { const st = m.an === 'strike' || m.pre, k = st ? 2600 : m.an === 'windup' ? 150 : 190, z = st ? 66 : m.an === 'windup' ? 19 : 21; if (m.r === undefined || Math.abs(rot - m.r) > 7) { m.r = rot; m.vr = 0; } for (let i = 0; i < 4; i++) { const q = m.dt / 4; m.vr += ((rot - m.r) * k - m.vr * z) * q; m.r += m.vr * q; } rot = m.r + m.L * 0.012; } else m.vr = 22;
     if (Math.abs(m.vr) > 7) {
       const R1 = spr.height * 0.47, span = clamp(m.vr * 0.075, -1.9, 1.9), n = Math.ceil(Math.abs(span) * R1 / 1.6); c.save(); c.globalCompositeOperation = 'lighter';
       for (let i = 0; i < n; i++) { const u = i / n, a = rot - span * u - Math.PI / 2, w = (1 - u) * 11; c.globalAlpha = m.al * 0.5 * (1 - u) * (1 - u); c.fillStyle = m.fx || '#ffe9c8'; for (let r = R1 - w; r <= R1; r += 1.5) c.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r), 2, 2); } c.restore();
       c.globalAlpha = m.al; for (const [g, a] of [[0.045, 0.22], [0.022, 0.4]]) put(rot - m.vr * g, a);
     }
+    if (e) e._tip = [Math.round(x + Math.cos(rot - Math.PI / 2) * spr.height * 0.42) - PX.ox, Math.round(y + Math.sin(rot - Math.PI / 2) * spr.height * 0.42) - PX.oy];   // 武器尖端在哪：蓄力的光點往這裡吸
     c.globalAlpha = m.al; put(rot, 1);
     if (m.left < 0.18 && m.an === 'windup') {                // 出手前一刻，武器尖端閃一道十字光
       const n = Math.round(9 * Math.sin((1 - m.left / 0.18) * Math.PI)) + 2, R1 = spr.height * 0.44, X = Math.round(x + Math.cos(rot - Math.PI / 2) * R1), Y = Math.round(y + Math.sin(rot - Math.PI / 2) * R1); c.fillStyle = '#ffffff'; c.fillRect(X - n, Y, n * 2 + 1, 1); c.fillRect(X, Y - n, 1, n * 2 + 1); c.fillStyle = m.fx || '#fff3c0'; c.fillRect(X - 2, Y - 2, 5, 5); c.fillStyle = '#ffffff'; c.fillRect(X - 1, Y - 1, 3, 3);
@@ -707,84 +770,114 @@ const PB = (function () {
   Object.assign(api, MINI_API);
   /* e：敵人（或死亡殘影的快照）；(x,y)＝腳底的畫布座標；k＝從地面升起的比例 */
   const draw0 = api.drawRaw = function (c, e, t, x, y, flip, fl, al, k, ghost) {
-    const wu = e.anim === 'windup' || (e.anim === 'roar' && ['dullahan', 'balor', 'dragon'].includes(e.kind)), stk = e.anim === 'strike', mv = e.moving || (stk && e.mode === 'dir'), dir = flip ? -1 : 1, f4 = n => Math.floor((t + (e.t || 0)) * n) % 4, clip = ghost ? ghost.sq : k;
+    const wu = e.anim === 'windup', stk = e.anim === 'strike', mv = e.moving || (stk && e.mode === 'dir'), dir = flip ? -1 : 1, f4 = n => Math.floor((t + (e.t || 0)) * n) % 4, clip = ghost ? ghost.sq : k, live = clip >= 1, now = live && !ghost, K = PX.K;
+    const hold = f4(4) & 2;                                  // 擺著姿勢時，披風與鬍鬚仍在動
     if (e.kind === 'dullahan') {
-      const pose = wu ? 'wind' : stk && !mv ? 'strike' : mv ? 'run' : 'idle', rot = dir * (wu ? -0.5 : stk && !mv ? 2.0 : 0.25);
-      if (e.steedT !== undefined && !e.mounted && !ghost) { const rise = clamp((G.t - (e._s0 || (e._s0 = G.t))) / 1.1, 0.05, 1), hs = get('hs' + f4(3), () => stack(112, 104, part => { horse(part, f4(3), false); })), hx = PX.ox + Math.round(e.sx * PX.K), hy = PX.oy + Math.round(e.sy * PX.K); blit(c, hs, hx, hy, flip, 1, rise, false); }
-      let s;
-      if (e.mounted) { const run = e.moving || e.mode === 'dir', f = f4(run ? 11 : 3), rp = wu ? 'wind' : stk && !run ? 'strike' : 'idle'; s = get('dr' + f + rp + (run ? 1 : 0), () => dullahanRide(f, rp, run)); }
-      else { const f = f4(mv ? 9 : 3); s = get('df' + f + pose, () => dullahanFoot(f, pose)); }
-      if (!ghost && k >= 1) { glow(c, x - dir * 14, y - 16 + (e.mounted ? -21 : 0), 9, 'rgba(120,255,150,0.16)'); glow(c, x, y - 52 + (e.mounted ? -21 : 0), 11, 'rgba(120,255,150,0.2)'); }
-      const h = s.meta.hand, back = wu;
-      if (back && clip >= 1) wield(c, SWORD, x + dir * h[0], y + h[1], rot, fl);
+      if (e.steedT !== undefined && !e.mounted && !ghost) { const rise = clamp((G.t - (e._s0 || (e._s0 = G.t))) / 1.1, 0.05, 1), hs = api.horseSpr(f4(3), true), hx = PX.ox + Math.round(e.sx * K), hy = PX.oy + Math.round(e.sy * K); blit(c, hs, hx, hy, flip, 1, rise, false); }
+      const id = poseId(e, 'dullahan'), run = e.moving || e.mode === 'dir', w = still(tween(e, 'dullahan', id), 'dullahan', run, id), idle = id === 'idle', nh = e.noWep > G.t ? 1 : 0, q = nh === w.p.nh ? w.p : Object.assign({}, w.p, { nh }); let s;
+      if (e.mounted) { const f = run ? f4(11) : w.mid ? 0 : idle ? f4(3) : hold; s = get('dr' + f + w.key + (run ? 1 : 0) + nh, () => dullahanRide(f, q, run)); }
+      else { const f = mv ? f4(9) : w.mid ? 0 : idle ? f4(3) : hold; s = get('df' + f + w.key + (mv ? 1 : 0) + nh, () => dullahanFoot(f, mv ? 'run' : id, q)); }
+      if (now) glow(c, x, y - 52 + (e.mounted ? -21 : 0), 11, 'rgba(120,255,150,0.2)');
+      const h = s.meta.hand, rot = e.anim === 'whirl' ? dir * t * 20 : dir * w.p.rot, sw = !(e.noSword > G.t), back = w.p.bk > 0.5, keep = e.noWep; e.noWep = 0;
+      if (back && live && sw) wield(c, SWORD, x + dir * h[0], y + h[1], rot, fl, e);
       blit(c, s, x, y, flip, al, clip, fl);
-      if (!back && clip >= 1) wield(c, SWORD, x + dir * h[0], y + h[1], rot, fl);
+      if (!back && live && sw) wield(c, SWORD, x + dir * h[0], y + h[1], rot, fl, e); e.noWep = keep;
       return;
     }
     if (e.kind === 'cethlenn') {
-      const ph = e.phase ? 1 : 0, roar = e.anim === 'roar', sweep = e.last === 'sweep', mk = e.last === 'mark', pose = roar || (wu && mk) ? 'cast' : wu ? 'wind' : stk ? 'throw' : mv ? 'walk' : 'idle', f = pose === 'wind' || pose === 'throw' ? 0 : f4(pose === 'walk' ? 8 : 3);
-      const s = get('ce' + f + pose + ph, () => cethlenn(f, pose, ph)), h = s.meta.hand, live = clip >= 1, held = !(pose === 'throw' && !sweep && !mk), rot = dir * (pose === 'cast' ? -0.08 : pose === 'wind' ? (sweep ? -2.3 : 1.42) : pose === 'throw' ? 2.1 : 0.1), back = pose === 'wind';
-      if (live && !ghost && ph) glow(c, x, y - 44, 28, 'rgba(170,120,255,0.12)');
-      if (held && back && live) { c.globalAlpha = al; wield(c, JAVELIN, x + dir * h[0], y + h[1], rot, fl); c.globalAlpha = 1; }
+      const ph = e.phase ? 1 : 0, id = poseId(e, 'cethlenn'), w = tween(e, 'cethlenn', id), walk = mv && id === 'idle', f = walk ? f4(8) : w.mid ? 0 : id === 'idle' ? f4(3) : hold, s = get('ce' + f + (walk ? 'walk' : w.key) + ph, () => cethlenn(f, walk ? 'walk' : id, ph, w.p)), h = s.meta.hand, held = w.p.nw < 0.5, rot = dir * w.p.rot, back = w.p.bk > 0.5;
+      if (now && ph) glow(c, x, y - 44, 28, 'rgba(170,120,255,0.12)');
+      if (held && back && live) wield(c, JAVELIN, x + dir * h[0], y + h[1], rot, fl, e);
       blit(c, s, x, y, flip, al, clip, fl);
-      if (held && !back && live) { c.globalAlpha = al; wield(c, JAVELIN, x + dir * h[0], y + h[1], rot, fl); c.globalAlpha = 1; }
-      if (live && !ghost) { if (ph) glow(c, x + dir * s.meta.eye[0], y + s.meta.eye[1], 5 + Math.sin(t * 9), 'rgba(200,160,255,0.45)'); if (pose === 'cast') glow(c, x + dir * s.meta.palm[0], y + s.meta.palm[1], 8 + Math.sin(t * 16) * 1.5, ph ? 'rgba(200,160,255,0.4)' : 'rgba(150,240,220,0.4)'); }
+      if (held && !back && live) wield(c, JAVELIN, x + dir * h[0], y + h[1], rot, fl, e);
+      if (now) { if (ph) glow(c, x + dir * s.meta.eye[0], y + s.meta.eye[1], 5 + Math.sin(t * 9), 'rgba(200,160,255,0.45)'); if (w.p.cs > 0.5) { glow(c, x + dir * s.meta.palm[0], y + s.meta.palm[1], 8 + Math.sin(t * 16) * 1.5, ph ? 'rgba(200,160,255,0.4)' : 'rgba(150,240,220,0.4)'); e._tip = [x + dir * s.meta.palm[0] - PX.ox, y + s.meta.palm[1] - PX.oy]; } }
       return;
     }
     if (e.kind === 'beowulf') {
-      const armed = e.phase ? 0 : 1, up = ghost ? Math.round((ghost.z || 0) * 44) : Math.round(jumpK(e) * 44), air = ghost ? (ghost.z || 0) > 0.05 : up > 2, roar = e.anim === 'roar', pose = air ? 'leap' : wu || roar ? 'wind' : stk && mv ? (armed ? 'bash' : 'strike') : stk ? 'strike' : mv ? 'run' : 'idle';
-      const f = pose === 'wind' || pose === 'strike' || pose === 'leap' ? 0 : f4(pose === 'idle' ? 3 : 10), s = get('bw' + f + pose + armed, () => beowulf(f, pose, armed)), h = s.meta.hand, rot = dir * (air ? -0.35 : wu || roar ? -0.55 : pose === 'bash' ? -2.2 : stk ? 2.0 : 0.25), back = wu || roar || air || pose === 'bash', live = clip >= 1;
-      if (armed && back && live) wield(c, GSWORD, x + dir * h[0], y - up + h[1], rot, fl);
+      const armed = e.phase ? 0 : 1, kd = armed ? 'beoA' : 'beoU', jk = ghost ? ghost.z || 0 : jumpK(e), up = Math.round(jk * 58), air = ghost ? jk > 0.05 : !!e.jump, late = air && !ghost && (e.t - e.jump.t0) / e.jump.dur > 0.6, bash = armed && !air && stk && mv;
+      const id = air ? (late ? 'plunge' : 'leap') : poseId(e, kd), run = mv && !air && (id === 'idle' || (stk && !armed)), w = still(tween(e, kd, id), kd, run || air, id), look = air ? 'leap' : bash ? 'bash' : run ? 'run' : 'x', f = air || (w.mid && !bash) ? 0 : run || bash ? f4(10) : id === 'idle' ? f4(3) : hold;
+      const s = get('bw' + f + look + (look === 'bash' ? '' : w.key) + armed, () => beowulf(f, look, armed, w.p)), h = s.meta.hand, rot = dir * w.p.rot, back = w.p.bk > 0.5;
+      if (armed && back && live) wield(c, GSWORD, x + dir * h[0], y - up + h[1], rot, fl, e);
       blit(c, s, x, y - up, flip, al, clip, fl);
-      if (armed && !back && live) wield(c, GSWORD, x + dir * h[0], y - up + h[1], rot, fl);
-      if (!armed && live && !ghost && (wu || stk)) glow(c, x + dir * h[0], y - up + h[1], 6, 'rgba(255,215,106,0.28)');   // 空手時拳頭上的金光
+      if (armed && !back && live) wield(c, GSWORD, x + dir * h[0], y - up + h[1], rot, fl, e);
+      if (!armed && now) { if (wu || stk) glow(c, x + dir * h[0], y - up + h[1], 6 + (wu ? Math.sin(t * 24) * 1.5 : 0), 'rgba(255,215,106,0.3)'); e._tip = [x + dir * h[0] - PX.ox, y - up + h[1] - PX.oy]; }   // 空手時拳頭上的金光
       return;
     }
     if (e.kind === 'queen') {
-      const ph = e.phase ? 1 : 0, cast = wu || stk || e.anim === 'roar', f = f4(cast ? 10 : 6), pose = cast ? 'cast' : 'idle', s = get('q' + f + pose + ph, () => queen(f, pose, ph)), h = s.meta.hand;
-      const bob = ghost ? 0 : 5 + Math.round(Math.sin(t * 2.3 + (e.t || 0)) * 2), rot = dir * (wu ? -0.3 : stk ? 0.85 : cast ? -0.05 : 0.12), hx = x + dir * h[0], hy = y - bob + h[1], tx = hx + Math.sin(rot) * 42, ty = hy - Math.cos(rot) * 42, live = !ghost && clip >= 1;
-      if (live) glow(c, x, y - bob - 46, 26 + ph * 4, ph ? 'rgba(170,120,255,0.13)' : 'rgba(150,255,210,0.12)');
+      const ph = e.phase ? 1 : 0, id = poseId(e, 'queen'), w = tween(e, 'queen', id), f = w.mid ? 0 : f4(id === 'idle' ? 6 : 10), s = get('q' + f + w.key + ph, () => queen(f, ph, w.p)), h = s.meta.hand;
+      const m = M; if (m) m.fly = (m.fly || 0) + (w.p.up - (m.fly || 0)) * Math.min(1, m.dt * (id === 'slamS' ? 26 : 9)); const bob = ghost ? 0 : 5 + Math.round(Math.sin(t * 2.3 + (e.t || 0)) * 2 + (m ? m.fly : 0)), rot = dir * w.p.rot, hx = x + dir * h[0], hy = y - bob + h[1], tx = hx + Math.sin(rot) * 42, ty = hy - Math.cos(rot) * 42;
+      if (now) glow(c, x, y - bob - 46, 26 + ph * 4, ph ? 'rgba(170,120,255,0.13)' : 'rgba(150,255,210,0.12)');
       blit(c, s, x, y - bob, flip, al, clip, fl);
-      if (clip >= 1) { c.globalAlpha = al; wield(c, STAFF, hx, hy, rot, fl); c.globalAlpha = 1; }
-      if (live) {                                             // 杖頂的光與飄落的光點
-        glow(c, tx, ty, cast ? 8 + Math.sin(t * 18) * 1.5 : 4, ph ? 'rgba(220,170,255,0.4)' : 'rgba(190,255,220,0.4)');
+      if (live) wield(c, STAFF, hx, hy, rot, fl, e);
+      if (now) {                                              // 杖頂的光與飄落的光點
+        glow(c, tx, ty, id !== 'idle' ? 8 + Math.sin(t * 18) * 1.5 : 4, ph ? 'rgba(220,170,255,0.4)' : 'rgba(190,255,220,0.4)');
         for (let i = 0; i < 6; i++) { const u = (t * 0.5 + i * 0.37) % 1; c.globalAlpha = al * (1 - u); c.fillStyle = i % 2 ? '#ffffff' : ph ? '#e0b8ff' : '#bfffe0'; c.fillRect(Math.round(x + Math.sin(i * 2.4 + t) * 22 - dir * 6), Math.round(y - bob - 70 + u * 62), 1, 1); }
         c.globalAlpha = 1;
       }
       return;
     }
     if (e.kind === 'dragon') {
-      const up = ghost ? 0 : Math.round((1 - clamp(e.alpha, 0, 1)) * 70), pose = up > 3 ? 'fly' : wu || e.breath ? 'breath' : mv ? 'walk' : 'idle', f = f4(pose === 'fly' ? 8 : mv ? 7 : 3), aw = e.phase ? 1 : 0, s = get('dg' + f + pose + aw, () => dragon(f, pose, aw)), m = s.meta.mouth, mx = x + dir * m[0], my = y + m[1] - up;
-      if ((wu || e.breath) && !ghost) glow(c, mx, my, e.breath ? 13 : 8, 'rgba(255,150,40,0.3)');
-      blit(c, s, x, y - up, flip, ghost ? al : Math.max(al, 0.55), clip, fl);
+      const van = ghost ? 0 : Math.round((1 - clamp(e.alpha, 0, 1)) * 70), up = van + Math.round((e.z || 0) * K), air = e.anim === 'fly' || van > 3, id = air ? 'fly' + f4(e.flapR || 7) : e.breath ? 'castS' : poseId(e, 'dragon'), w = tween(e, 'dragon', id), walk = mv && id === 'idle', f = air || (w.mid && !walk) ? 0 : walk ? f4(7) : id === 'idle' ? f4(3) : hold, aw = e.phase ? 1 : 0;
+      const s = get('dg' + f + (walk ? 'walk' : w.key) + aw, () => dragon(f, walk ? 'walk' : id, aw, w.p)), m = s.meta.mouth, mx = x + dir * m[0], my = y + m[1] - up;
+      if ((w.p.gl > 0.3 || e.breath) && !ghost) { glow(c, mx, my, e.breath ? 13 : 6 + w.p.gl * 4 + Math.sin(t * 26), 'rgba(255,150,40,0.3)'); }
+      blit(c, s, x, y - up, flip, ghost || e.z > 12 ? al : Math.max(al, 0.55), clip, fl); if (now) e._tip = [mx - PX.ox, my - PX.oy];
       if (e.breath && !ghost) {                               // 火息：從口中噴出、落到地面的扇形預警範圍裡，一團團由小變大的像素火焰
-        const a = scrAng(e.facing), cs = Math.cos(a), sn = Math.sin(a), L = 470 * PX.K, sp = Math.tan(0.33), hx = mx - x, hy = my - y;
+        for (const off of e.breath === 3 ? [-0.75, 0, 0.75] : e.breath === 2 ? [-0.37, 0.37] : [0]) { const a = scrAng(e.facing) + off, cs = Math.cos(a), sn = Math.sin(a), L = 470 * K, sp = Math.tan(0.33), hx = mx - x, hy = my - y;
         for (let i = 0; i < 96; i++) { const u = (i * 0.618 + t * 2.1) % 1, ln = ((i * 7919) % 97) / 48 - 1 + Math.sin(t * 7 + i) * 0.12, d = u * L, lift = Math.pow(1 - Math.min(1, u / 0.42), 2), j = ln * d * sp, w = Math.round(3 + u * 9), heat = (1 - u) * (1 - Math.abs(ln) * 0.55) + (i % 5 === 0 ? 0.15 : 0), px = Math.round(x + cs * d - sn * j + hx * lift), py = Math.round(y + sn * d + cs * j + hy * lift);
-          c.fillStyle = heat > 0.72 ? F3 : heat > 0.45 ? F2 : heat > 0.2 ? F1 : '#a8281c'; c.globalAlpha = heat > 0.2 ? 1 : 0.6; c.fillRect(px - (w >> 1), py - (w >> 1), w, w); }
+          c.fillStyle = heat > 0.72 ? F3 : heat > 0.45 ? F2 : heat > 0.2 ? F1 : '#a8281c'; c.globalAlpha = heat > 0.2 ? 1 : 0.6; c.fillRect(px - (w >> 1), py - (w >> 1), w, w); } }
         c.globalAlpha = 1;
       }
       return;
     }
-    const lid = e.lasers ? 2 : wu || e.phase ? (wu ? 2 : 1) : 0, pose = wu ? 'wind' : mv ? 'walk' : 'idle', f = pose === 'wind' ? 0 : f4(mv ? 7 : 2.5), s = get('b' + f + pose + lid, () => balor(f, pose, lid)), h = s.meta.hand;
+    const id = poseId(e, 'balor'), w = tween(e, 'balor', id), walk = mv && id === 'idle', lid = e.lasers ? 2 : Math.max(Math.round(w.p.eye), e.phase ? 1 : 0), f = walk ? f4(7) : w.mid ? 0 : id === 'idle' ? f4(2.5) : hold, s = get('b' + f + (walk ? 'walk' : w.key) + lid, () => balor(f, walk ? 'walk' : id, lid, w.p)), h = s.meta.hand, rot = dir * w.p.rot, back = w.p.bk > 0.5;
     if (lid && !ghost) glow(c, x, y - s.meta.eye[1], lid === 2 ? 16 + Math.sin(t * 20) * 2 : 9, lid === 2 ? 'rgba(255,150,40,0.3)' : 'rgba(255,90,20,0.2)');
+    if (back && live) wield(c, MAUL, x + dir * h[0], y + h[1], rot, fl, e);
     blit(c, s, x, y, flip, al, clip, fl);
-    if (clip >= 1) wield(c, MAUL, x + dir * h[0], y + h[1], dir * (wu ? -0.9 : stk ? 2.1 : 0.35), fl);
+    if (!back && live) wield(c, MAUL, x + dir * h[0], y + h[1], rot, fl, e);
+    if (now && w.p.eye > 0.5) e._tip = [x - PX.ox, y - s.meta.eye[1] - PX.oy];
   };
+  /* 給 bossfx.js 用的零件：飛出去的武器、跑過去的馬、臨時要畫的小東西 */
+  api.wep = { SWORD, MAUL, GSWORD, JAVELIN, STAFF };
+  api.horseSpr = (f, stand) => get('hs' + f + (stand ? 0 : 1), () => stack(112, 104, part => { horse(part, f, !stand); }));
+  api.make = (w, h, ...fns) => stack(w, h, part => { for (const fn of fns) part(fn); });
+  let HEAD = null; api.headSpr = () => HEAD || (HEAD = stack(26, 30, part => { part(q => { q.e(0, -9, 6, 6.5, '#cdd6b8').r(-4, -5, 9, 3, '#a9b496').r(-4, -16, 9, 3, '#3a3440'); }); part(q => { q.r(-4, -11, 3, 3, G2).r(2, -11, 3, 3, G2).r(-4, -5, 9, 2, INK).d(-3, -5, BONE).d(-1, -5, BONE).d(1, -5, BONE).d(3, -5, BONE); }, FLAT); }));
   /* 預先畫好：首領與小首領的每個姿勢第一次出現時要現場畫，會頓一下。趁營火房或前幾波敵人時，每幀先畫一張放進快取 */
   api.warmList = function (e0) {
     if (e0.kind === 'crom') return cromWarm();
     const c = mk(260, 260).getContext('2d'), out = [];
-    const flags = e0.kind === 'cethlenn' ? [{ last: 'sweep' }, { last: 'mark' }, {}] : e0.kind === 'dullahan' ? [{ mounted: true }, { mounted: false }] : [{}];
+    if (!e0.mini && api.kinds[e0.kind]) {                    // 首領：姿勢表裡的每個姿勢，加上姿勢之間的補間格
+const TR = kd => ({ ids: Object.keys(PS[kd]).filter(k => k !== '_'), pairs: [...pairsOf(kd)].map(q => q.split('>')) });
+      const each = (kd, make, idleF) => { const { ids, pairs } = TR(kd); for (const id of ids) for (const f of id === 'idle' ? [0, 1, 2, 3] : /^fly/.test(id) ? [0] : idleF) out.push(() => make(id, poseP(kd, id), f)); for (const [a, b] of pairs) for (const n of [1, 2]) out.push(() => make(a + '>' + b + n, mixP(poseP(kd, a), poseP(kd, b), n / 3), 0)); };
+      const H2 = [0, 2], k0 = e0.kind;
+      if (k0 === 'dullahan') { each(k0, (key, p, f) => get('df' + f + key + '00', () => dullahanFoot(f, key, p)), H2); for (let f = 0; f < 4; f++) out.push(() => get('df' + f + 'idle10', () => dullahanFoot(f, 'run', poseP(k0, 'idle')))); each(k0, (key, p, f) => get('dr' + f + key + '00', () => dullahanRide(f, p, false)), H2); for (let f = 0; f < 4; f++) for (const id of ['idle', 'dashS']) out.push(() => get('dr' + f + id + '10', () => dullahanRide(f, poseP(k0, id), true))); for (let f = 0; f < 4; f++) { out.push(() => api.horseSpr(f, true)); out.push(() => api.horseSpr(f)); out.push(() => get('df' + f + 'dashS10', () => dullahanFoot(f, 'run', poseP(k0, 'dashS')))); } for (const id of ['throwS', 'idle']) for (const f of [0, 1, 2, 3]) for (const [K1, fn] of [['df', p => dullahanFoot(f, id, p)], ['dr', p => dullahanRide(f, p, false)]]) out.push(() => get(K1 + f + id + '01', () => fn(Object.assign({}, poseP(k0, id), { nh: 1 })))); }
+      else if (k0 === 'balor') { for (const lid of [0, 1]) for (let f = 0; f < 4; f++) out.push(() => get('b' + f + 'walk' + lid, () => balor(f, 'walk', lid, poseP(k0, 'idle')))); each(k0, (key, p, f) => { const l = Math.round(p.eye); get('b' + f + key + l, () => balor(f, key, l, p)); for (const q of l < 1 ? [1, 2] : [2]) if (q === 1 || /roar/.test(key)) get('b' + f + key + q, () => balor(f, key, q, p)); }, H2); }
+      else if (k0 === 'dragon') for (const aw of [0, 1]) { for (let f = 0; f < 4; f++) out.push(() => get('dg' + f + 'walk' + aw, () => dragon(f, 'walk', aw, poseP(k0, 'idle')))); each(k0, (key, p, f) => get('dg' + f + key + aw, () => dragon(f, key, aw, p)), H2); }
+      else if (k0 === 'beowulf') for (const ar of [1, 0]) { const kd = ar ? 'beoA' : 'beoU'; for (let f = 0; f < 4; f++) { out.push(() => get('bw' + f + 'runidle' + ar, () => beowulf(f, 'run', ar, poseP(kd, 'idle')))); out.push(() => ar ? get('bw' + f + 'bash1', () => beowulf(f, 'bash', 1, poseP(kd, 'dashS'))) : get('bw' + f + 'rundashS0', () => beowulf(f, 'run', 0, poseP(kd, 'dashS')))); } for (const l of ['leap', 'plunge']) out.push(() => get('bw0leap' + l + ar, () => beowulf(0, 'leap', ar, poseP(kd, l)))); each(kd, (key, p, f) => get('bw' + f + 'x' + key + ar, () => beowulf(f, 'x', ar, p)), H2); }
+      else if (k0 === 'cethlenn') for (const ph of [0, 1]) { for (let f = 0; f < 4; f++) out.push(() => get('ce' + f + 'walk' + ph, () => cethlenn(f, 'walk', ph, poseP(k0, 'idle')))); each(k0, (key, p, f) => get('ce' + f + key + ph, () => cethlenn(f, key, ph, p)), H2); }
+      else if (k0 === 'queen') for (const ph of [0, 1]) each(k0, (key, p, f) => get('q' + f + key + ph, () => queen(f, ph, p)), [0, 1, 2, 3]);
+      return out;
+    }
+    const flags = [{}];
     for (const phase of [0, 1]) for (const fl of flags) for (const anim of [null, 'windup', 'strike', 'roar']) for (const moving of [false, true]) for (let i = 0; i < 6; i++) {
       const e = Object.assign({ x: 0, y: 0, r: 30, t: 0, alpha: 1, facing: 0, mode: moving ? 'dir' : 'still', armor: 0, hp: 1, maxHp: 1 }, e0, fl, { phase, anim, moving, warm: true });
       out.push(() => { const o = [PX.ox, PX.oy]; try { (e.mini ? api.drawMini : api.draw).call(api, c, e, i * 0.115, 130, 200, false, false, 1, 1, null); } catch (err) { /* 少了欄位就算了，之後照常現畫 */ } c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; PX.ox = o[0]; PX.oy = o[1]; });
     }
     return out;
   };
-  api.cacheSize = () => Object.keys(cache).length;
+  api.cacheSize = () => Object.keys(cache).length; api.cacheKeys = () => Object.keys(cache);
   const live = (e, k, ghost) => !ghost && k >= 1 && e.x !== undefined && !e.warm;
-  api.draw = function (c, e, t, x, y, flip, fl, al, k, ghost) { M = live(e, k, ghost) ? motion(e, t, x, y, flip, api.top(e)) : null; AL = al; if (M) { M.fx = FX[e.kind]; M.al = al; } try { draw0(c, e, t, x, y, flip, fl, al, k, ghost); } finally { M = null; AL = 1; } };
-  const mini0 = api.drawMini; api.drawMini = function (c, e, t, x, y, flip, fl, al, k, ghost) { M = live(e, k, ghost) ? motion(e, t, x, y, flip, api.miniTop(e)) : null; AL = al; if (M) { M.fx = e.mini.color; M.al = al; } try { mini0(c, e, t, x, y, flip, fl, al, k, ghost); } finally { M = null; AL = 1; } };
+  const lay = (c, e, x, y, flip, fn) => {                  // 起跳往上移、後仰繞著後腳轉
+    const m = M, up = m ? Math.round(m.up) : 0; if (m) m.y = y - up; if (!m || !m.tl) return fn(y - up); const d = flip ? -1 : 1, air = (e.z || 0) * PX.K, X = x - d * (air > 10 ? 0 : 20), Y = y - (air > 10 ? air + 40 : 0);
+    c.save(); c.translate(X, Y); c.rotate(m.tl * d); c.translate(-X, -Y); fn(y - up); c.restore();
+  };
+  const skyShadow = (c, e, x, y) => {                        // 在天上時，地上有一片張著翅膀的影子：飛越高越小越淡，俯衝時快速變大變濃
+    const r = clamp(1.12 - e.z / 700, 0.55, 1.12), a = clamp(0.5 - e.z / 900, 0.2, 0.46), fl = Math.sin(G.t * (e.flapR || 7) * Math.PI / 2), sp = (e.anim === 'dive' ? 26 : 44 + fl * 8) * r, d = Math.cos(scrAng(e.facing)) < 0 ? -1 : 1; c.fillStyle = `rgba(8,2,6,${a.toFixed(2)})`;
+    c.beginPath(); c.ellipse(x, y, 24 * r, 7 * r, 0, 0, TAU); c.fill(); c.beginPath(); c.ellipse(x + d * 27 * r, y, 9 * r, 3.5 * r, 0, 0, TAU); c.fill(); c.beginPath(); c.moveTo(x - d * 18 * r, y - 3 * r); c.lineTo(x - d * 52 * r, y + 1); c.lineTo(x - d * 18 * r, y + 3 * r); c.fill();
+    for (const s of [-1, 1]) { c.beginPath(); c.moveTo(x + d * 12 * r, y); c.quadraticCurveTo(x + d * 8 * r, y + s * sp * 0.34, x - d * 10 * r, y + s * sp * 0.5); c.lineTo(x - d * 14 * r, y + s * sp * 0.3); c.lineTo(x - d * 24 * r, y + s * sp * 0.32); c.lineTo(x - d * 16 * r, y); c.fill(); }
+  };
+  api.draw = function (c, e, t, x, y, flip, fl, al, k, ghost) { if (!ghost && (e.z || 0) > 12) { skyShadow(c, e, x, y); const P = G.P, over = Math.abs(P.x - e.x) < 220 && P.y - 20 < e.y - e.z + 10 && P.y > e.y - e.z - 270; e._sa = lerp(e._sa === undefined ? 1 : e._sa, over && e.anim !== 'dive' ? 0.42 : 1, 0.2); al *= e._sa; }   // 飛過主角頭上時變半透明，別擋住人
+    M = live(e, k, ghost) ? motion(e, t, x, y, flip, api.top(e)) : null; AL = al; if (M) { M.fx = FX[e.kind]; M.al = al; } try { lay(c, e, x, y, flip, Y => draw0(c, e, t, x, Y, flip, fl, al, k, ghost)); } finally { M = null; AL = 1; } };
+  const mini0 = api.drawMini; api.drawMini = function (c, e, t, x, y, flip, fl, al, k, ghost) { M = live(e, k, ghost) ? motion(e, t, x, y, flip, api.miniTop(e)) : null; AL = al; if (M) { M.fx = e.mini.color; M.al = al; } try { lay(c, e, x, y, flip, Y => mini0(c, e, t, x, Y, flip, fl, al, k, ghost)); } finally { M = null; AL = 1; } };
   /* ---------- 克羅姆：頭與每一節分開排序，回傳 [{y, f}]。
      頭有高度（抬頭蓄力、衝撞時壓低），前四節當脖子跟著抬；身體有橫向波動；蓄力時一道光從尾巴往頭部推；鑽地時由頭到尾一節節沉下去 ---------- */
   const cromPal = e => e.hp < e.maxHp * 0.5 ? 1 : 0, hole = (c, x, y, r, k) => { const a = Math.sin(Math.min(1, k * 1.15) * Math.PI * 0.86 + 0.2); if (a <= 0) return; c.globalAlpha = Math.min(1, a * 1.5); c.fillStyle = '#5a3420'; c.beginPath(); c.ellipse(x, y + 1, r + 4, r * 0.45 + 3, 0, 0, TAU); c.fill(); c.fillStyle = '#1a0a08'; c.beginPath(); c.ellipse(x, y + 1, r + 1, r * 0.45, 0, 0, TAU); c.fill(); c.fillStyle = '#8a5a36'; for (let i = 0; i < 9; i++) { const q = i / 9 * TAU + r; c.fillRect(Math.round(x + Math.cos(q) * (r + 4)) - 1, Math.round(y + 1 + Math.sin(q) * (r * 0.45 + 3)) - 1, 2 + (i & 1), 2); } c.globalAlpha = 1; };
@@ -824,18 +917,11 @@ const PB = (function () {
   };
   const cromWarm = () => { const out = []; for (const p of [0, 1]) { for (const v of [0, 1, 2]) for (const j of [0, 1, 2]) for (const f of [0, 1]) out.push(() => get('ch' + f + j + v + p, () => cromHead(f, j, v, p))); for (let r = 5; r <= 14; r++) for (const v of [0, 1]) out.push(() => get('cs' + r + v + p, () => cromSeg(r, v, p))); } return out; };
   /* 測試用：把首領的幾個姿勢排成一張圖 */
-  api.sheet = function (k, who) {
-    if (who === 'cethlenn') { const l5 = [['idle', 0, 0, 0.1, 0], ['walk', 1, 0, 0.1, 0], ['wind', 0, 0, 1.42, 1], ['throw', 0, 0, null, 0], ['cast', 0, 0, -0.08, 0], ['idle', 0, 1, 0.1, 0], ['wind', 0, 1, 1.42, 1], ['throw', 0, 1, 2.1, 0], ['cast', 2, 1, -0.08, 0]], c5 = mk(5 * 132 * k, 2 * 128 * k), x5 = c5.getContext('2d'); x5.imageSmoothingEnabled = false; x5.fillStyle = '#2a3a34'; x5.fillRect(0, 0, c5.width, c5.height); x5.scale(k, k);
-      l5.forEach((v, i) => { const s = cethlenn(v[1], v[0], v[2]), X = (i % 5) * 132 + 66, Y = Math.floor(i / 5) * 128 + 122, h = s.meta.hand; if (v[3] !== null && v[4]) wield(x5, JAVELIN, X + h[0], Y + h[1], v[3], false); blit(x5, s, X, Y, false, 1, 1, false); if (v[3] !== null && !v[4]) wield(x5, JAVELIN, X + h[0], Y + h[1], v[3], false); }); return c5; }
-    if (who === 'beowulf') { const l4 = [['idle', 0, 1, 0.25, 0], ['run', 0, 1, 0.25, 0], ['wind', 0, 1, -0.55, 1], ['strike', 0, 1, 2.0, 0], ['bash', 0, 1, -2.2, 1], ['leap', 0, 1, -0.35, 1], ['idle', 0, 0], ['run', 2, 0], ['wind', 0, 0], ['strike', 0, 0], ['leap', 0, 0]], c4 = mk(6 * 112 * k, 2 * 112 * k), x4 = c4.getContext('2d'); x4.imageSmoothingEnabled = false; x4.fillStyle = '#2a3a34'; x4.fillRect(0, 0, c4.width, c4.height); x4.scale(k, k);
-      l4.forEach((v, i) => { const s = beowulf(v[1], v[0], v[2]), X = (i % 6) * 112 + 56, Y = Math.floor(i / 6) * 112 + 106, h = s.meta.hand; if (v[2] && v[4]) wield(x4, GSWORD, X + h[0], Y + h[1], v[3], false); blit(x4, s, X, Y, false, 1, 1, false); if (v[2] && !v[4]) wield(x4, GSWORD, X + h[0], Y + h[1], v[3], false); }); return c4; }
-    if (who === 'queen') { const l3 = [['idle', 0, 0, 0.12], ['idle', 2, 0, 0.12], ['cast', 0, 0, -0.3], ['cast', 1, 0, 0.85], ['idle', 0, 1, 0.12], ['cast', 0, 1, -0.3]], c3 = mk(l3.length * 140 * k, 132 * k), x3 = c3.getContext('2d'); x3.imageSmoothingEnabled = false; x3.fillStyle = '#2a3a34'; x3.fillRect(0, 0, c3.width, c3.height); x3.scale(k, k);
-      l3.forEach((v, i) => { const s = queen(v[1], v[0], v[2]), X = i * 140 + 70, Y = 124; blit(x3, s, X, Y, false, 1, 1, false); wield(x3, STAFF, X + s.meta.hand[0], Y + s.meta.hand[1], v[3], false); }); return c3; }
-    if (k < 0) { const l2 = [dragon(0, 'idle', 0), dragon(2, 'walk', 1), dragon(0, 'breath', 1), dragon(0, 'fly', 1)], W2 = l2.length * 180 + 8, c2 = mk(W2 * -k, 132 * -k), x2 = c2.getContext('2d'); x2.imageSmoothingEnabled = false; x2.fillStyle = '#2a3a34'; x2.fillRect(0, 0, c2.width, c2.height); l2.forEach((s, i) => x2.drawImage(s, (4 + i * 180) * -k, 2 * -k, s.width * -k, s.height * -k)); return c2; }
-    const list = [dullahanFoot(0, 'idle'), dullahanFoot(0, 'run'), dullahanFoot(0, 'wind'), dullahanRide(0, 'idle', false), dullahanRide(0, 'idle', true), dullahanRide(2, 'wind', true), balor(0, 'idle', 0), balor(0, 'walk', 1), balor(0, 'wind', 2), cromHead(0, 0, 0, 0), cromHead(0, 2, 1, 0), cromHead(0, 0, 2, 0), cromHead(0, 1, 0, 1), cromHead(0, 2, 0, 2), cromSeg(9, 0, 0), cromSeg(7, 1, 1)];
-    const W = list.reduce((a, s) => a + s.width + 4, 8), c = mk(W * k, 118 * k), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.fillStyle = '#2a3a34'; x.fillRect(0, 0, c.width, c.height); let X = 4;
-    for (const s of list) { x.drawImage(s, X * k, (114 - s.height) * k, s.width * k, s.height * k); X += s.width + 4; }
-    x.save(); x.scale(k, k); wield(x, SWORD, 14, 50, 0.3, false); wield(x, MAUL, 34, 50, 0.3, false); x.restore(); return c;
+  api.sheet = function (k, who, ph) {                        // 把某位首領姿勢表裡的每個姿勢排成一張圖（含武器）
+    const kd = who === 'beowulf' ? (ph ? 'beoU' : 'beoA') : who === 'ride' ? 'dullahan' : who || 'dullahan', ids = Object.keys(PS[kd]).filter(q => q !== '_'), CW = kd === 'dragon' ? 180 : 140, CH = kd === 'dragon' ? 134 : 130, N = kd === 'dragon' ? 6 : 8, W = kd === 'dullahan' ? SWORD : kd === 'balor' ? MAUL : kd === 'beoA' ? GSWORD : kd === 'cethlenn' ? JAVELIN : kd === 'queen' ? STAFF : null;
+    const c = mk(N * CW * k, Math.ceil(ids.length / N) * CH * k), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.fillStyle = '#2a3a34'; x.fillRect(0, 0, c.width, c.height); x.scale(k, k);
+    ids.forEach((id, i) => { const p = poseP(kd, id), X = (i % N) * CW + CW / 2, Y = Math.floor(i / N) * CH + CH - 10, s = kd === 'dullahan' ? (who === 'ride' ? dullahanRide(0, p, false) : dullahanFoot(0, id, p)) : kd === 'balor' ? balor(0, id, Math.max(ph || 0, Math.round(p.eye)), p) : kd === 'dragon' ? dragon(0, id, ph || 0, p) : kd === 'cethlenn' ? cethlenn(0, id, ph || 0, p) : kd === 'queen' ? queen(0, ph || 0, p) : beowulf(0, id === 'leap' || id === 'plunge' ? 'leap' : 'x', kd === 'beoA' ? 1 : 0, p), h = s.meta.hand, w = W && !(p.nw > 0.5);
+      if (w && p.bk > 0.5) wield(x, W, X + h[0], Y + h[1], p.rot, false); blit(x, s, X, Y, false, 1, 1, false); if (w && !(p.bk > 0.5)) wield(x, W, X + h[0], Y + h[1], p.rot, false); x.fillStyle = '#ffe9b0'; x.font = '9px sans-serif'; x.fillText(id, X - CW / 2 + 4, Y - CH + 20); }); return c;
   };
   return api;
 })();

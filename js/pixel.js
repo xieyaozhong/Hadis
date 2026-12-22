@@ -252,7 +252,7 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
   function weapon(c, name, x, y, rot, s, push) { const r = T[name]; if (!r) return; c.save(); c.translate(x, y); c.rotate(rot); c.drawImage(img, r[0], r[1], r[2], r[3], -Math.round(r[2] * s / 2), -(r[3] - 4) * s - (push || 0), r[2] * s, r[3] * s); c.restore(); }
   const shadow = (c, x, y, rx) => { c.fillStyle = 'rgba(0,0,0,0.32)'; c.beginPath(); c.ellipse(x, y, rx, Math.max(1.5, rx * 0.42), 0, 0, TAU); c.fill(); };
   const sizeOf = e => { const cfg = S[e.kind], s = cfg && cfg.s || 1; if (PB.hasMini(e)) return PB.miniTop(e); if (PB.kinds[e.kind]) return PB.top(e) - (e.mounted ? 34 : 0); if (e.kind === 'crom') return 46; if (e.kind === 'ogham') return 30; if (e.kind === 'wisp') return 16; if (cfg && cfg.q) return (Q[cfg.q][0].height - 4) * s; const r = cfg ? rectOf(cfg, false, 0, false) : [0, 0, 16, 16]; return r[3] * s; };
-  PX.top = e => (sizeOf(e) + (e.mounted ? 34 : 0) + (S[e.kind] && S[e.kind].float || 0)) / K * (e.mini && !PB.hasMini(e) ? 2 : e.elite && !e.mini ? 1.25 : 1) + 4;
+  PX.top = e => (sizeOf(e) + (e.mounted ? 34 : 0) + (S[e.kind] && S[e.kind].float || 0)) / K * (e.mini && !PB.hasMini(e) ? 2 : e.elite && !e.mini ? 1.25 : 1) + 4 + (e.z || 0);
 
   /* 選哪一格：走路依實際走過的距離換腳（才不會滑步），出手時先蓄力、再往前跨 */
   function stepPhase(e, per) {
@@ -284,7 +284,7 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     const al = (ghost ? ghost.a : e.alpha) * (cfg.alpha || 1) * (sp ? Math.min(1, k * 2) : 1); if (wu) x += Math.round(Math.sin(t * 46));
     const lift = (cfg.float ? cfg.float + Math.round(Math.sin(t * 2.4 + e.t) * 1.5) : 0) + Math.round((ghost ? ghost.z || 0 : jumpK(e)) * 14), sq = ghost ? ghost.sq : 1;
     if (!ghost && e.trail) e.trail.forEach((p, i) => drawEnemy(c, Object.assign(Object.create(e), { x: p.x, y: p.y, facing: p.facing, trail: null }), t, { a: 0.1 + i * 0.05, sq: 1, z: p.z }));   // 衝刺／跳躍的殘影
-    if (!sp && !ghost && e.alpha > 0.15) shadow(c, x, y, Math.max(3, e.r * K * (PB.kinds[e.kind] || PB.hasMini(e) ? 1.25 : 0.9) * (1 - jumpK(e) * 0.45)));
+    if (!sp && !ghost && e.alpha > 0.15 && !((e.z || 0) > 12)) shadow(c, x, y, Math.max(3, e.r * K * (PB.kinds[e.kind] || PB.hasMini(e) ? 1.25 : 0.9) * (1 - jumpK(e) * 0.45)));
     let squash = 1; if (!ghost && e.jump) { const q = (e.t - e.jump.t0) / e.jump.dur; squash = q < 0.3 ? 1.16 : q > 0.78 ? 1.06 : 1; } else if (!ghost && e.landT && G.t - e.landT < 0.14) squash = 0.8;   // 起跳拉長、落地壓扁
     const lean = !ghost && e.dashing ? (flip ? -0.22 : 0.22) : 0, warp = (squash !== 1 || lean) && e.kind !== 'wisp' && e.kind !== 'ogham' && e.steedT === undefined;   // 衝刺時身體往前傾
     if (warp) { c.save(); c.transform(1 / Math.sqrt(squash), 0, -lean, squash, x - x / Math.sqrt(squash) + lean * y, y - squash * y); }
@@ -402,7 +402,7 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
   function hazTall(c, t, list) {                             // 會和角色前後遮擋的部分：荊棘、噴柱、旋轉的火球
     const room = G.room; if (!room.haz) return; const on = room.hzOn === undefined ? 1 : room.hzOn;
     for (const h of room.haz) {
-      if (h.k === 'bramble' && !h.cut) list.push({ y: h.y - 6, f: () => { const [x, y] = P2(h.x, h.y), R = (col, X, Y, w, q) => { c.fillStyle = col; c.fillRect(Math.round(X), Math.round(Y), w, q); }; for (let k = 0; k < 3; k++) for (let i = -7; i <= 7; i++) { const X = x + i, Y = y - 3 - k * 3 + Math.sin(i * 0.8 + k * 2 + h.s * 9) * 2.4 + i * i * 0.05; R(OUT, X, Y + 1, 1, 2); R(k === 1 ? '#6a9a44' : '#456e30', X, Y, 1, 2); if ((i + k * 2 + 9) % 5 === 0) R('#d8e8b0', X, Y - 2, 1, 2); } R(h.s < 0.5 ? '#d83a5a' : '#b87ae0', x - 3 + h.s * 6, y - 10, 2, 2); } });
+      if (h.k === 'bramble' && !h.cut) list.push({ y: h.y - 6, f: () => { const [X0, Y0] = P2(h.x, h.y); if (!h.px) { const m = h.px = mk(44, 44), q0 = m.getContext('2d'), x = 22, y = 32, R = (col, X, Y, w, q) => { q0.fillStyle = col; q0.fillRect(Math.round(X), Math.round(Y), w, q); }; for (let k = 0; k < 3; k++) for (let i = -7; i <= 7; i++) { const X = x + i, Y = y - 3 - k * 3 + Math.sin(i * 0.8 + k * 2 + h.s * 9) * 2.4 + i * i * 0.05; R(OUT, X, Y + 1, 1, 2); R(k === 1 ? '#6a9a44' : '#456e30', X, Y, 1, 2); if ((i + k * 2 + 9) % 5 === 0) R('#d8e8b0', X, Y - 2, 1, 2); } R(h.s < 0.5 ? '#d83a5a' : '#b87ae0', x - 3 + h.s * 6, y - 10, 2, 2); } c.drawImage(h.px, X0 - 22, Y0 - 32); } });   // 荊棘不會動，畫一次就好
       else if (h.k === 'geyser' && on > 0.5 && geyState(h) === 2) list.push({ y: h.y + 4, f: () => { const [x, y] = P2(h.x, h.y), q = (((room.hzT || 0) + h.ph) % HAZ_GEY.per - HAZ_GEY.up) / (HAZ_GEY.per - HAZ_GEY.up), H = Math.sin(Math.min(1, q * 1.6) * Math.PI * 0.62) * 44; glowPx(c, x, y - 12, 26, h.col); for (let j = 0; j < H; j++) { const w = 6 + (j > H - 9 ? (j - H + 9) * 1.1 : 0) + Math.sin(j * 0.7 - t * 30) * 1.6; c.fillStyle = h.col; c.fillRect(Math.round(x - w), y - j, Math.round(w * 2), 1); c.fillStyle = '#fff6dc'; c.fillRect(Math.round(x - w * 0.4), y - j, Math.max(1, Math.round(w * 0.8)), 1); } } });
       else if (h.k === 'bar' && on > 0.05) for (let a = 0; a < h.arms; a++) for (let i = 0; i < h.n; i++) { const q = (54 + i * 34) * h.len * on, an = h.ang + a * TAU / h.arms, X = h.x + Math.cos(an) * q, Y = h.y + Math.sin(an) * q; if (h.len < 0.15) continue; list.push({ y: Y, f: () => { const [x, y] = P2(X, Y, 14), r = 4 + (Math.sin(t * 14 + i * 1.7) > 0 ? 1 : 0); c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(x - 3, y + 5, 6, 2); glowPx(c, x, y, 10, h.col); c.fillStyle = OUT; c.fillRect(x - r, y - r + 1, r * 2, r * 2 - 2); c.fillRect(x - r + 1, y - r, r * 2 - 2, r * 2); c.fillStyle = h.col; c.fillRect(x - r + 1, y - r + 1, r * 2 - 2, r * 2 - 2); c.fillStyle = '#fff6dc'; c.fillRect(x - 1, y - 1, 3, 2); } }); }
     }
@@ -624,6 +624,15 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     return true;
   };
 
+  /* 敵人的光彈：光暈與彈體先畫成小圖，滿場彈幕時不必每顆都重算漸層 */
+  const orbs = {};
+  function orbPx(c, p) {
+    const key = p.color + p.r; let s = orbs[key]; if (!s) { const R = Math.ceil(p.r * 2.8 * K) + 1, m = mk(R * 2 + 1, R * 2 + 1), x = m.getContext('2d'), g = x.createRadialGradient(R + 0.5, R + 0.5, 0, R + 0.5, R + 0.5, R); g.addColorStop(0, rgba(p.color, 0.6)); g.addColorStop(1, rgba(p.color, 0)); x.fillStyle = g; x.fillRect(0, 0, R * 2 + 1, R * 2 + 1);
+      const b = mk(R * 2 + 1, R * 2 + 1), y = b.getContext('2d'), dot = (r, col, o) => { y.fillStyle = col; const q = Math.max(1, r * K); for (let j = -Math.ceil(q); j <= Math.ceil(q); j++) { const w = Math.sqrt(Math.max(0, q * q - j * j)); if (w < 0.4) continue; y.fillRect(R - Math.round(w) + o, R + j + o, Math.round(w) * 2 + 1, 1); } }; dot(p.r + 2.6, '#18060a', 0); dot(p.r, p.color, 0); dot(p.r * 0.6, mixHex(p.color, '#ffffff', 0.6), 0); y.fillStyle = '#ffffff'; y.fillRect(R, R - 1, 1, 1); s = orbs[key] = { R, m, b }; }
+    const [x, y] = P2(p.x, p.y, p.z), v = Math.hypot(p.vx, p.vy) || 1, ux = p.vx / v, uy = p.vy / v; c.globalCompositeOperation = 'lighter'; c.drawImage(s.m, x - s.R, y - s.R);
+    c.fillStyle = p.color; for (let i = 1; i <= 3; i++) { const w = Math.max(1, Math.round(p.r * (1 - i * 0.2) * K * 1.7)), d = i * p.r * 1.15 * K; c.globalAlpha = 0.42 / i; c.fillRect(Math.round(x - ux * d - w / 2), Math.round(y - uy * d - w / 2), w, w); } c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.drawImage(s.b, x - s.R, y - s.R);
+  }
+
   /* ---------- 每幀：世界畫在低解析度的底層畫布 ---------- */
   PX.world = function (t) {
     const c = ctxB, room = G.room, P = G.P, d = G.dprB, pal = roomPal(room);
@@ -640,8 +649,8 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     }
     hazGround(c, t);
     drawGround(t);                                          // 預警圈、熔岩、召喚陣沿用向量畫法，畫在低解析度上自然成了像素
-    c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = false;
-    const list = [], now = new Set();
+    c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = false; BFX.ground(c);
+    const list = [], now = new Set(); BFX.tall(c, list);
     for (const p of room.pillars) {
       const dy = p.y - P.y, hide = !P.dead && dy > 0 && dy < 130 && Math.abs(p.x - P.x) < p.r + 22; p.a = lerp(p.a === undefined ? 1 : p.a, hide ? 0.4 : 1, 0.2);
       list.push({ y: p.y, f: () => { const [x, y] = P2(p.x, p.y), s = p.px; if (!s) return; shadow(c, x, y - 1, s.width * 0.5); c.globalAlpha = p.a; c.drawImage(s, x - (s.width >> 1), y - s.height + 3); c.globalAlpha = 1; } });
@@ -657,14 +666,14 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     for (const e of G.enemies) {
       if (e.hidden) continue;   // 普卡在攤子上時由攤子畫
       now.add(e); e._px = { hitAng: e.hitAng, hitCol: e.hitCol, phase: e.phase, mounted: e.mounted, last: e.last, fled: e.fled || e.passive, fell: e.fell, _wr: e._wr, kind: e.kind, x: e.x, y: e.y, r: e.r, t: e.t, facing: e.facing, elite: e.elite, mini: e.mini, boss: e.boss, moving: false, state: 'active', alpha: 1, flash: 0 };
-      if (e.segs) { for (const q of PB.cromParts(c, e, t, P2, shadow)) list.push(q); } else list.push({ y: e.y, f: () => drawEnemy(c, e, t) });
+      if (e.segs) { for (const q of PB.cromParts(c, e, t, P2, shadow)) list.push(q); } else list.push({ y: e.y + ((e.z || 0) > 30 ? 900 : 0), f: () => drawEnemy(c, e, t) });   // 飛在天上的蓋過地面上的一切
     }
     if (PX.prev) for (const e of PX.prev) if (!now.has(e) && e._px) dying.push(e.segs ? PB.cromFall(e) : newCorpse(Object.assign(e._px, { x: e.x, y: e.y, hitAng: e.hitAng, hitCol: e.hitCol, fell: e.fell, fled: e.fled || e.passive, phase: e.phase }), t));   // 剛倒下的敵人：死因要用當下的，不能用上一格的
     PX.prev = now;
     const ddt = clamp(t - (PX.lt === undefined ? t : PX.lt), 0, 0.05); PX.lt = t;
     for (let i = dying.length - 1; i >= 0; i--) { const q = dying[i]; if (q.crom) PB.cromFallStep(q, ddt); else stepCorpse(q, ddt); if (q.t > q.T) { dying.splice(i, 1); continue; } list.push({ y: q.y / K - (q.t > 0.25 ? 14 : 0), f: () => q.crom ? PB.cromFallDraw(c, q, shadow) : drawCorpse(c, q) }); }
-    for (const p of G.projs) if (p.kind !== 'rift') list.push({ y: p.y, f: () => drawProj(p, t) });
-    for (const l of G.lobs) list.push({ y: l.y1, f: () => { const k = l.t / l.dur, [x, y] = P2(lerp(l.x0, l.x1, k), lerp(l.y0, l.y1, k), Math.sin(k * Math.PI) * 190 + 20); glowPx(c, x, y, 7, l.color); c.fillStyle = OUT; c.fillRect(x - 3, y - 4, 7, 8); c.fillRect(x - 4, y - 3, 9, 6); c.fillStyle = l.color; c.fillRect(x - 3, y - 3, 7, 6); c.fillRect(x - 2, y - 4, 5, 8); c.fillStyle = '#ffffff'; c.fillRect(x - 1, y - 2, 2, 2); const tx = lerp(l.x0, l.x1, Math.max(0, k - 0.08)), ty = lerp(l.y0, l.y1, Math.max(0, k - 0.08)), [x2, y2] = P2(tx, ty, Math.sin(Math.max(0, k - 0.08) * Math.PI) * 190 + 20); c.globalAlpha = 0.45; c.fillStyle = l.color; c.fillRect(x2 - 2, y2 - 2, 4, 4); c.globalAlpha = 1; } });   // 拋射物：發光的彈體與一點殘影
+    for (const p of G.projs) if (p.kind !== 'rift') list.push({ y: p.y, f: () => p.from === 'e' && p.kind === 'orb' && !(p.hold > 0) ? orbPx(c, p) : drawProj(p, t) });
+    for (const l of G.lobs) list.push({ y: l.y1, f: () => { const k = l.t / l.dur, [x, y] = P2(lerp(l.x0, l.x1, k), lerp(l.y0, l.y1, k), Math.sin(k * Math.PI) * (l.h || 190) + lerp(l.z0 || 20, 20, k)); if (l.draw) { const g = P2(lerp(l.x0, l.x1, k), lerp(l.y0, l.y1, k)); shadow(c, g[0], g[1], 9); l.draw(c, x, y, k); return; } glowPx(c, x, y, 7, l.color); c.fillStyle = OUT; c.fillRect(x - 3, y - 4, 7, 8); c.fillRect(x - 4, y - 3, 9, 6); c.fillStyle = l.color; c.fillRect(x - 3, y - 3, 7, 6); c.fillRect(x - 2, y - 4, 5, 8); c.fillStyle = '#ffffff'; c.fillRect(x - 1, y - 2, 2, 2); const tx = lerp(l.x0, l.x1, Math.max(0, k - 0.08)), ty = lerp(l.y0, l.y1, Math.max(0, k - 0.08)), [x2, y2] = P2(tx, ty, Math.sin(Math.max(0, k - 0.08) * Math.PI) * 190 + 20); c.globalAlpha = 0.45; c.fillStyle = l.color; c.fillRect(x2 - 2, y2 - 2, 4, 4); c.globalAlpha = 1; } });   // 拋射物：發光的彈體與一點殘影
     list.push({ y: P.y, f: () => drawPlayer(c, P, t) });
     if (warmQ.length) { const t0 = performance.now(); while (warmQ.length && performance.now() - t0 < 3) warmQ.shift()(); }
     list.sort((p, q) => p.y - q.y); for (const it of list) { it.f(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
@@ -678,7 +687,7 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
   PX.kit = { human, quad };                                  // 給 pxboss.js 畫 NPC 用（跟主角同一套比例）
   /* 閒著的時候先把接下來會出場的首領畫好：每幀最多花 3 毫秒 */
   let warmQ = [];
-  PX.warm = e => { warmQ = e && PB ? PB.warmList(e) : []; };
+  PX.warm = e => { warmQ = e && PB ? PB.warmList(e).concat(e.boss ? BFX.warm(e.kind) : []) : []; };
   PX.warmLeft = () => warmQ.length; PX.bossCache = () => PB.cacheSize();
   PX.clear = () => { dying.length = 0; PX.prev = null; }; PX.dying = dying; PX.ANIM = ANIM;
 })();

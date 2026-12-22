@@ -126,6 +126,16 @@ const Sfx = {
       case 'clear': [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.3, 'sine', 0.11, 0, i * 0.09)); break;
       case 'tele': this.tone(300, 0.2, 'sawtooth', 0.05, 320); break;
       case 'spawn': this.noise(0.3, 0.12, 300, 1.2, 'bandpass', 0, 900); break;
+      case 'slam': this.tone(92, 0.5, 'sine', 0.5, -68); this.noise(0.09, 0.4, 2600, 0.6, 'highpass'); this.noise(0.55, 0.42, 260, 0.5, 'lowpass', 0, -200); this.noise(0.5, 0.12, 900, 0.8, 'bandpass', 0.12, -600); break;   // 重砸：低頻下墜＋脆裂＋碎石滾落
+      case 'crash': this.noise(0.12, 0.4, 3400, 0.6, 'highpass'); this.noise(0.4, 0.4, 420, 0.6, 'lowpass', 0, -300); this.tone(78, 0.3, 'sine', 0.36, -40); this.noise(0.3, 0.14, 1600, 1.2, 'bandpass', 0.1, -900); break;
+      case 'cleave': this.noise(0.24, 0.34, 3200, 0.5, 'bandpass', 0, -2700); this.tone(1250, 0.12, 'triangle', 0.05, -700); this.tone(96, 0.16, 'sine', 0.2, -40); break;                                           // 大型武器劈開空氣
+      case 'rumble': this.noise(0.5, 0.3, 180, 0.6, 'lowpass', 0, -90); this.tone(54, 0.45, 'sine', 0.24, -18); this.noise(0.3, 0.1, 1100, 1, 'bandpass', 0.05, -700); break;
+      case 'gallop': for (let i = 0; i < 9; i++) { const d = i * 0.062 + (i % 3) * 0.012, v = 0.1 + 0.2 * Math.sin((i + 1) / 10 * Math.PI); this.noise(0.05, v, 420, 0.8, 'lowpass', d, -200); this.tone(86, 0.05, 'sine', v, -30, d); } break;
+      case 'splash': this.noise(0.8, 0.34, 700, 0.4, 'bandpass', 0, 1600); this.noise(0.6, 0.16, 4200, 0.6, 'highpass', 0.25, -2200); break;
+      case 'flap': this.noise(0.22, 0.34, 300, 0.6, 'lowpass', 0, 260); this.noise(0.16, 0.12, 900, 0.7, 'bandpass', 0.03, -500); break;
+      case 'charge': this.tone(70, 0.6, 'sawtooth', 0.09, 170); this.noise(0.55, 0.1, 300, 1.2, 'bandpass', 0, 1500); break;
+      case 'glass': for (let i = 0; i < 6; i++) this.tone(1800 + Math.random() * 2600, 0.12 + Math.random() * 0.1, 'triangle', 0.05, -300, i * 0.02); this.noise(0.18, 0.24, 5200, 0.7, 'highpass'); break;
+      case 'screech': this.tone(520, 0.7, 'sawtooth', 0.14, 420); this.tone(538, 0.7, 'sawtooth', 0.1, 380); this.noise(0.6, 0.2, 1800, 1.2, 'bandpass', 0, 900); break;
       case 'roar': this.tone(70, 0.9, 'sawtooth', 0.3, -30); this.noise(0.8, 0.26, 240, 0.7, 'lowpass'); break;
       case 'beam': this.tone(200, 0.35, 'sawtooth', 0.14, 500); this.noise(0.3, 0.14, 3000, 1); break;
       case 'defy': [220, 277, 330, 440, 554].forEach((f, i) => this.tone(f, 0.6, 'sawtooth', 0.09, 0, i * 0.06)); break;
