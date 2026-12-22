@@ -114,6 +114,8 @@ const Sfx = {
       case 'frost': this.tone(1500, 0.22, 'sine', 0.1, 900); this.noise(0.2, 0.12, 6000, 2, 'bandpass'); break;
       case 'wave': this.noise(0.4, 0.3, 500, 0.5, 'bandpass', 0, 900); break;
       case 'cast': this.tone(330, 0.2, 'triangle', 0.16, 330); this.noise(0.12, 0.1, 2400, 1); break;
+      case 'pot': this.noise(0.05, 0.26, 4200, 0.9, 'highpass'); this.noise(0.14, 0.18, 1500, 1.4, 'bandpass', 0.02, -900); this.tone(520 + Math.random() * 160, 0.05, 'triangle', 0.08, -260); break;
+      case 'pick': this.tone(1500 + Math.random() * 300, 0.05, 'square', 0.03); break;
       case 'coin': this.tone(1320, 0.07, 'square', 0.07); this.tone(1760, 0.12, 'square', 0.07, 0, 0.06); break;
       case 'dark': this.tone(440, 0.25, 'sine', 0.14, 440); break;
       case 'heal': this.tone(523, 0.14, 'sine', 0.14); this.tone(659, 0.14, 'sine', 0.14, 0, 0.1); this.tone(784, 0.26, 'sine', 0.14, 0, 0.2); break;

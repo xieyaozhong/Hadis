@@ -385,7 +385,7 @@ const AI = {
     const d = e.def; e.mode = 'chase'; yield rand(0.1, 0.9);
     for (;;) {
       e.mode = 'chase'; while (dist(e, G.P) > 270) yield 0;
-      yield* myTurn(e, 0.95);
+      yield* myTurn(e, 0.95); if (G.room.pits.length && pitBetween(e) && Math.random() < 0.7) { e.mode = 'chase'; yield 0.5; continue; }
       e.mode = 'still'; e.facing = angTo(e, G.P); e.anim = 'windup';
       addTele({ type: 'line', x: e.x, y: e.y, ang: e.facing, len: 330, w: e.r * 2.2, delay: 0.45, owner: e, visual: true, quiet: true });
       yield 0.45; e.anim = 'strike'; e.mode = 'dir'; e.dx = Math.cos(e.facing); e.dy = Math.sin(e.facing); e.dspeed = 640; e.contact = d.dmg * e.dmgMul;
@@ -444,7 +444,7 @@ const AI = {
     const d = e.def; e.mode = 'chase'; yield rand(0.3, 1.0);
     for (;;) {
       e.mode = 'chase'; let t = rand(0.8, 1.8); while (t > 0 && dist(e, G.P) > 150) { t -= G.dt; yield 0; }
-      yield* myTurn(e, d.windup * e.wuMul + d.chargeLen / d.chargeSpeed);
+      yield* myTurn(e, d.windup * e.wuMul + d.chargeLen / d.chargeSpeed); if (G.room.pits.length && pitBetween(e) && Math.random() < 0.5) { e.mode = 'chase'; yield 0.4; continue; }   // 隔著深淵時，一半的機會會忍住不衝
       e.mode = 'still'; e.facing = angTo(e, G.P); e.anim = 'windup';
       addTele({ type: 'line', x: e.x, y: e.y, ang: e.facing, len: d.chargeLen, w: e.r * 2.3, delay: d.windup * e.wuMul, owner: e, visual: true, track: 0.45 });
       yield d.windup * e.wuMul * 0.45; e.facing = angTo(e, G.P); yield d.windup * e.wuMul * 0.55; e.anim = 'strike'; e.mode = 'dir'; e.dx = Math.cos(e.facing); e.dy = Math.sin(e.facing); e.dspeed = d.chargeSpeed; e.contact = d.dmg * e.dmgMul; e.wallStop = true;
@@ -866,7 +866,7 @@ function updateEnemies(dt) {
       const sp = e.speed * slow * (e.def.fly || e.boss ? 1 : hazSlow(e));
       if (e.mode === 'chase') { const a = navAng(e); e.facing = angTo(e, P); if (dist(e, P) > e.r + P.r + 4) { vx = Math.cos(a) * sp; vy = Math.sin(a) * sp; } }
       else if (e.mode === 'keep') {
-        if (!e.def.fly && !e.boss && dist(e, P) > 120 && !seesPlayer(e)) { const a = navAng(e); e.facing = angTo(e, P); vx = Math.cos(a) * sp * 0.8; vy = Math.sin(a) * sp * 0.8; }   // 被柱子擋住視線就先繞出來
+        if (!e.def.fly && !e.boss && dist(e, P) > 120 && !seesPlayer(e, true)) { const a = navAng(e); e.facing = angTo(e, P); vx = Math.cos(a) * sp * 0.8; vy = Math.sin(a) * sp * 0.8; }   // 被柱子擋住視線就先繞出來
         else {
         const dd = dist(e, P), a = angTo(e, P), f = dd < e.keep - 60 ? -1 : dd > e.keep + 60 ? 1 : 0, sa = a + Math.PI / 2 * e.strafe;
         vx = Math.cos(a) * sp * f + Math.cos(sa) * sp * 0.55; vy = Math.sin(a) * sp * f + Math.sin(sa) * sp * 0.55; e.facing = a;
@@ -879,7 +879,7 @@ function updateEnemies(dt) {
     }
     e.moving = !!(vx || vy);
     e.x += (vx + e.kx) * dt; e.y += (vy + e.ky) * dt; const fr = Math.exp(-7 * dt); e.kx *= fr; e.ky *= fr;
-    const wall = collideRoom(e, e.def.fly || e.boss && e.segs);
+    const wall = collideRoom(e, e.def.fly || e.boss && e.segs); if (e.dead) continue;   // 掉進深淵
     if (wall) {
       if (e.slamT > 0 && Math.hypot(e.kx, e.ky) > 150) { e.slamT = 0; e.kx = e.ky = 0; damageEnemy(e, 10 + bv('ma_slam'), { color: GODS.manannan.color }); burst(e.x, e.y, 8, '#9fe4ff'); shake(4); if (e.dead) continue; stagger(e, 0.35, true); }
       if (e.mode === 'dir' && e.wallStop) { e.mode = 'still'; e.contact = 0; shake(e.boss ? 8 : 3); burst(e.x, e.y, 8, '#cfcfcf', { glow: false }); }

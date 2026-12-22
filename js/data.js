@@ -88,7 +88,7 @@ const WEAPONS = {
     special: { dmg: 46, radius: 165, cd: 1.1 } },
   bow: { name: '塔斯蘭投石索', tag: '擊穿邪眼的投石．遠距連射', cost: 1, color: '#9be86b', icon: 'sling',
     info: '攻擊：甩出高速飛石。特技：扇形齊射七石。',
-    combo: [{ dmg: 17, cd: 0.38, speed: 1000 }],
+    combo: [{ dmg: 19, cd: 0.38, speed: 1000 }],
     special: { dmg: 10, count: 7, spread: 0.9, cd: 1.2 } },
   spear: { name: '蓋伯格', tag: '庫胡林的倒鉤魔槍．長距突刺', cost: 3, color: '#9fd8ff', icon: 'lugh',
     info: '攻擊：直線長突刺，終結技大範圍橫掃。特技：投出貫穿敵人的魔槍。',
@@ -349,7 +349,7 @@ const REWARD_INFO = {
   boon: { name: '神族祝福' }, pom: { name: '智慧榛果', color: '#e0a060', icon: 'pom' }, hammer: { name: '戈布紐之鎚', color: '#ffb347', icon: 'hammer' },
   gold: { name: '環幣', color: '#ffd76a', icon: 'gold' }, dark: { name: '歐甘石', color: '#c08bff', icon: 'dark' }, heart: { name: '生命之心', color: '#ff5a6e', icon: 'heart' },
   key: { name: '銀枝', color: '#cfe6ff', icon: 'key' }, shop: { name: '普卡的營火', color: '#ffd76a', icon: 'shop' }, boss: { name: '首領', color: '#ff4a4a', icon: 'skull' },
-  bossloot: { name: '首領的遺寶', color: '#c08bff', icon: 'dark' }, rune: { name: '盧恩符石', color: '#8fe0c8', icon: 'rune' }, trial: { name: '英雄試煉', color: '#7fe0ff', icon: 'triskele' }, gauntlet: { name: '機關長廊', color: '#ffb35a', icon: 'dash' }, spring: { name: '聖泉', color: '#8fe0ff', icon: 'heal' }, rift: { name: '仙丘裂隙', color: '#c9a8ff', icon: 'triskele' }, npc: { name: '邂逅', color: '#9fffd8', icon: 'hand' }
+  bossloot: { name: '首領的遺寶', color: '#c08bff', icon: 'dark' }, rune: { name: '盧恩符石', color: '#8fe0c8', icon: 'rune' }, trial: { name: '英雄試煉', color: '#7fe0ff', icon: 'triskele' }, gauntlet: { name: '機關長廊', color: '#ffb35a', icon: 'dash' }, vault: { name: '拉布列康的寶庫', color: '#ffd76a', icon: 'gold' }, spring: { name: '聖泉', color: '#8fe0ff', icon: 'heal' }, rift: { name: '仙丘裂隙', color: '#c9a8ff', icon: 'triskele' }, npc: { name: '邂逅', color: '#9fffd8', icon: 'hand' }
 };
 function rewardColor(r) { return r.type === 'boon' ? GODS[r.god].color : r.type === 'rune' && r.rune ? runeColor(r.rune) : REWARD_INFO[r.type].color; }
 function rewardIcon(r) { return r.type === 'boon' ? r.god : r.type === 'rune' && r.rune ? 'rune:' + r.rune : REWARD_INFO[r.type].icon; }
@@ -369,5 +369,8 @@ const TIPS = [
   '地刺、噴口與旋焰石敵我不分，把敵人引進去最省力。',
   '每一層的第四間是岔路：三扇門，三種不同的房間。',
   '受傷太重時，岔路上一定會有一扇通往聖泉的門。',
+  '帶擊退的招式可以把敵人打進深淵，再厚的血也沒用。',
+  '公牛和巨漢衝過頭會自己掉進深淵，站在對面等牠。',
+  '發綠光的罐子會爆炸，敵人圍上來時先打它。',
   '中途離開沒關係，下次可以從同一間房的門口繼續。'
 ];

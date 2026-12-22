@@ -4,12 +4,14 @@
  *   堅守之石：撐過 30 秒，敵人不斷湧出
  *   疾戰之石：時限內打倒指定數量的敵人
  *   無瑕之石：打完兩波敵人，過程中一下都不能被打中
+ *   引魂之石：站在四盞魂燈旁邊，把燈一盞一盞點亮
  * 成功：菁英級的神族祝福＋環幣＋一塊符石；失敗：只給一袋環幣。 */
 
 const TRIALS = {
   survive: { name: '堅守之石', color: '#ff9a5a', sub: () => '撐過 30 秒——敵人會不斷湧出', dur: 30 },
   blitz: { name: '疾戰之石', color: '#ffe066', sub: r => `40 秒內打倒 ${r.trial.goal} 名敵人`, dur: 40 },
-  flawless: { name: '無瑕之石', color: '#8fe8ff', sub: () => '打倒兩波敵人，過程中不能被擊中' }
+  flawless: { name: '無瑕之石', color: '#8fe8ff', sub: () => '打倒兩波敵人，過程中不能被擊中' },
+  lamps: { name: '引魂之石', color: '#9dffe0', sub: () => '55 秒內站在燈旁，點亮四盞魂燈', dur: 55 }
 };
 function trialSetup(room) {
   const run = G.run, kind = pick(Object.keys(TRIALS)); (run.trialB = run.trialB || {})[run.biome] = true;
@@ -25,6 +27,7 @@ function trialPick(budget) {                                 // 依本層的敵�
 function trialStart(room) {
   const tr = room.trial, T = TRIALS[tr.kind]; tr.state = 'run'; tr.t = 0; tr.spawnT = 0.6; tr.k0 = G.run.kills;
   banner(T.name, T.sub(room), T.color, 2.4); Sfx.play('roar'); shake(8); flashScreen(T.color, 0.25, 0.4); ringFx(room.W / 2, room.H / 2, 220, T.color, 0.6);
+  if (tr.kind === 'lamps') lampsSetup(room);
   if (tr.kind === 'flawless') { tr.waves = makeWaves(false).slice(0, 2); tr.spawnT = 1.0; }
 }
 function trialAlive() { return G.enemies.filter(e => !e.dead && !e.passive).length; }
@@ -34,6 +37,9 @@ function updateTrials(dt) {
   if (tr.kind === 'survive') {
     if (tr.spawnT <= 0) { tr.spawnT = 2.4; if (trialAlive() < 7) spawnWave(trialPick(3.4 + 2.4 * b + tr.t / 10)); }
     if (tr.t >= TRIALS.survive.dur) trialEnd(room, true);
+  } else if (tr.kind === 'lamps') {
+    if (tr.spawnT <= 0) { tr.spawnT = 2.6; if (trialAlive() < 5) spawnWave(trialPick(2.6 + 1.6 * b)); }
+    if (room.lamps.every(l => l.lit)) trialEnd(room, true); else if (tr.t >= TRIALS.lamps.dur) trialEnd(room, false);
   } else if (tr.kind === 'blitz') {
     if (tr.spawnT <= 0) { tr.spawnT = 1.5; if (trialAlive() < 6) spawnWave(trialPick(3 + 2 * b)); }
     if (tr.kills >= tr.goal) trialEnd(room, true); else if (tr.t >= TRIALS.blitz.dur) trialEnd(room, false);
@@ -63,7 +69,9 @@ function trialEnd(room, ok) {
 }
 /* HUD：畫面上方顯示試煉進度 */
 function trialHudText(room) {
+  if (room.vault && room.vault.state === 'run') return ['沙漏　' + Math.max(0, Math.ceil(room.vault.t)) + ' 秒　·　' + (room.broke || 0) + ' / ' + room.vaultN, '#ffd76a'];
   const tr = room.trial; if (!tr || tr.state !== 'run') return null; const T = TRIALS[tr.kind];
+  if (tr.kind === 'lamps') return [T.name + '　' + room.lamps.filter(l => l.lit).length + ' / 4 盞　還剩 ' + Math.max(0, Math.ceil(T.dur - tr.t)) + ' 秒', T.color];
   if (tr.kind === 'survive') return [T.name + '　還剩 ' + Math.max(0, Math.ceil(T.dur - tr.t)) + ' 秒', T.color];
   if (tr.kind === 'blitz') return [T.name + '　' + Math.min(tr.kills, tr.goal) + ' / ' + tr.goal + '　還剩 ' + Math.max(0, Math.ceil(T.dur - tr.t)) + ' 秒', T.color];
   return [T.name + (tr.hit ? '　已被擊中' : '　尚未被擊中') + '　第 ' + Math.max(1, tr.wave) + ' / 2 波', tr.hit ? '#9aa0a8' : T.color];

@@ -32,14 +32,18 @@ const HAZ_TIP = {
 const HAZ_SPIKE = { per: 3.4, warn: 1.9, up: 2.6 }, HAZ_GEY = { per: 4.4, warn: 2.8, up: 3.9, r: 64 };
 
 /* 用一張平面圖擺出戰鬥房；回傳 false 表示這間不用平面圖 */
-function planPick(run) { const ps = PLANS.filter(p => !(run.plans || []).includes(p.id)), p = pick(ps.length ? ps : PLANS); run.plans = (run.plans || []).concat(p.id).slice(-9); return p; }
+function planPick(run) { const easy = run.depth < 2, ps = PLANS.filter(p => !(run.plans || []).includes(p.id) && !(easy && p.v)),   /* 第一間不放深淵 */
+    p = pick(ps.length ? ps : PLANS); run.plans = (run.plans || []).concat(p.id).slice(-16); return p; }
 function planApply(room, plan) {
   const W = room.W, H = room.H, far = (x, y, m) => Math.hypot(x - (W - 120), y - (H - 120)) > m;
-  room.plan = plan; const fx = Math.random() < 0.5;          // 左右鏡射：同一張圖有兩種樣子（主角永遠從右下角進來）
+  room.plan = plan; let fx = Math.random() < 0.5; if (plan.v) { const cnt = f => { const r = { W, H, pits: [], pillars: [] }; for (const [x, y, w, h] of plan.v) pitAdd(r, (f ? 1 - x : x) * W, y * H, w, h); return r.pits.length; }, a = cnt(false), b = cnt(true); if (a !== b) fx = b > a; }   // 有深淵時，選能放下比較多深淵的那一面
+          // 左右鏡射：同一張圖有兩種樣子（主角永遠從右下角進來）
   const X = x => (fx ? 1 - x : x) * W;
   for (const [x, y, r] of plan.p) if (far(X(x), y * H, r + 90)) room.pillars.push({ x: X(x), y: y * H, r });
   if (!PX.on) return;                                       // 機關只有像素畫風有畫
-  const run = G.run, hz = (room.scene || {}).hz || {}, k = [0.55, 0.75, 0.9][run.biome]; if (run.biome === 0 && run.roomNo < 2) return;   // 第一間先不放機關
+  const run = G.run, hz = (room.scene || {}).hz || {}, k = [0.55, 0.75, 0.9][run.biome];   // 第一間先不放機關
+  if (run.biome === 0 && run.roomNo < 2) return;   // 第一間先不放機關
+  for (const [x, y, w, h] of plan.v || []) pitAdd(room, X(x), y * H, w, h);
   let n = 0; const top = [2, 3, 4][run.biome], wet = room.scene.hz && (hz.a === 'water' || hz.a === 'ice');
   for (const [x, y, w, h, ph] of shuffle(plan.a.slice())) if (hz.a && n < (plan.id === 'checker' ? 8 : wet ? top + 1 : top) && (Math.random() < k || !n)) { if (hazArea(room, hz.a, X(x), y * H, w, h, ph)) n++; }
   for (const [x, y] of plan.o) if (hz.o && Math.random() < k) hazPoint(room, hz.o, X(x), y * H);
@@ -48,11 +52,13 @@ function hazArea(room, k, cx, cy, tw, th, ph) {
   const T = 45; let x = Math.round((cx - tw * T / 2) / T) * T, y = Math.round((cy - th * T / 2) / T) * T; const w = tw * T, h = th * T;
   x = clamp(x, 0, Math.floor((room.W - w) / T) * T); y = clamp(y, 0, Math.floor((room.H - h) / T) * T);
   const mx = x + w / 2, my = y + h / 2; if (Math.hypot(mx - (room.W - 120), my - (room.H - 120)) < 150 + Math.max(w, h) / 2) return false;   // 不放在入口
+  if (room.pits.some(p => x < p.x + p.w + 20 && x + w > p.x - 20 && y < p.y + p.h + 20 && y + h > p.y - 20)) return false;
   if (k === 'bramble') { let n = 0; for (let i = 0; i < tw; i++) for (let j = 0; j < th; j++) { const bx = x + (i + .5) * T + rand(-7, 7), by = y + (j + .5) * T + rand(-7, 7); if (room.pillars.some(p => Math.hypot(p.x - bx, p.y - by) < p.r + 12)) continue; room.haz.push({ k, x: bx, y: by, r: 30, s: Math.random() }); n++; } return n > 0; }
   if (k === 'water' || k === 'ice') { room.haz.push({ k, x: mx, y: my, rx: w * (tw >= 10 ? 0.6 : 0.72), ry: h * 0.72, s: Math.random() * 9 }); return true; }
   room.haz.push({ k, x, y, w, h, ph: ph * HAZ_SPIKE.per }); return true;
 }
 function hazPoint(room, k, x, y, o = {}) {
+  if (room.pits.some(p => rectDist(p, x, y) < 60)) return false;
   if (Math.hypot(x - (room.W - 120), y - (room.H - 120)) < 230) return false;
   if (k === 'geyser') room.haz.push({ k, x, y, ph: o.ph !== undefined ? o.ph : rand(HAZ_GEY.per), col: (room.scene.hz || {}).col || '#ff8a3a' });
   else {
@@ -91,7 +97,8 @@ function cutBramble(ang, range) {                            // 揮武器時砍�
   if (n) Sfx.play('hit');
 }
 function hazTips(room) {                                    // 每種機關第一次遇到時提示一次
-  if (window.BT || !room.haz) return; const seen = Story.st().hz = Story.st().hz || {};
+  if (window.BT || !room.haz) return; if (room.pits.length && !(Story.st().hz || {}).pit) { (Story.st().hz = Story.st().hz || {}).pit = 1; saveGame(); after(1.9, () => { if (G.room === room) notice('深淵：衝刺可以越過，也可以把敵人打下去', '#c8f0ff'); }); return; }
+  const seen = Story.st().hz = Story.st().hz || {};
   for (const h of room.haz) if (!seen[h.k]) { seen[h.k] = 1; saveGame(); after(1.9, () => { if (G.room === room) notice(HAZ_TIP[h.k], '#c8f0ff'); }); return; }
 }
 /* 尋路：從主角的位置往外擴散，算出整間房每一格離主角多遠；看不見主角的敵人就沿著距離變小的方向走。每 0.2 秒重算一次 */
@@ -100,15 +107,15 @@ function navUpdate() {
   const room = G.room, P = G.P, C = NAV.C;
   if (NAV.room !== room) {
     NAV.room = room; NAV.w = Math.ceil(room.W / C); NAV.h = Math.ceil(room.H / C); const n = NAV.w * NAV.h; NAV.d = new Int16Array(n); NAV.wall = new Uint8Array(n); NAV.q = new Int32Array(n);
-    for (let y = 0; y < NAV.h; y++) for (let x = 0; x < NAV.w; x++) { const cx = (x + .5) * C, cy = (y + .5) * C; if (cx < 18 || cy < 18 || cx > room.W - 18 || cy > room.H - 18 || room.pillars.some(p => Math.hypot(p.x - cx, p.y - cy) < p.r + 26)) NAV.wall[y * NAV.w + x] = 1; }
+    for (let y = 0; y < NAV.h; y++) for (let x = 0; x < NAV.w; x++) { const cx = (x + .5) * C, cy = (y + .5) * C; if (cx < 18 || cy < 18 || cx > room.W - 18 || cy > room.H - 18 || room.pillars.some(p => Math.hypot(p.x - cx, p.y - cy) < p.r + 26) || room.pits.some(p => rectDist(p, cx, cy) < 10)) NAV.wall[y * NAV.w + x] = 1; }
   } else if (G.t - NAV.t < 0.2 && G.t >= NAV.t) return;
   NAV.t = G.t; const { w, h, d, wall, q } = NAV; d.fill(-1); let a = 0, b = 0; const px = clamp(P.x / C | 0, 0, w - 1), py = clamp(P.y / C | 0, 0, h - 1);
   for (let y = py - 1; y <= py + 1; y++) for (let x = px - 1; x <= px + 1; x++) if (x >= 0 && y >= 0 && x < w && y < h && (x === px && y === py || !wall[y * w + x])) { const k = y * w + x; d[k] = x === px && y === py ? 0 : 1; q[b++] = k; }
   while (a < b) { const k = q[a++], x = k % w, y = k / w | 0, v = d[k] + 1; for (let m = 0; m < 4; m++) { const nx = x + (m === 0) - (m === 1), ny = y + (m === 2) - (m === 3); if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue; const j = ny * w + nx; if (d[j] < 0 && !wall[j]) { d[j] = v; q[b++] = j; } } }
 }
-function seesPlayer(e) {                                    // 和主角之間有沒有柱子擋著（用敵人自己的寬度算）
+function seesPlayer(e, shoot) {                                    // 和主角之間有沒有柱子擋著（用敵人自己的寬度算）
   const P = G.P, dx = P.x - e.x, dy = P.y - e.y, L = dx * dx + dy * dy || 1, m = Math.min(e.r, 24) * 0.8;
-  for (const p of G.room.pillars) { const u = clamp(((p.x - e.x) * dx + (p.y - e.y) * dy) / L, 0, 1); if (Math.hypot(e.x + dx * u - p.x, e.y + dy * u - p.y) < p.r + m) return false; } return true;
+  for (const p of G.room.pillars) { const u = clamp(((p.x - e.x) * dx + (p.y - e.y) * dy) / L, 0, 1); if (Math.hypot(e.x + dx * u - p.x, e.y + dy * u - p.y) < p.r + m) return false; } return shoot || !pitBetween(e);   // 射擊可以越過深淵，走路不行
 }
 function navAng(e) {                                        // 追擊時該往哪個方向走
   if (e.navT > G.t && e.navT - G.t < 0.3) return e.nav === null ? angTo(e, G.P) : e.nav;
@@ -121,7 +128,7 @@ function navAng(e) {                                        // 追擊時該往�
 
 /* ---------- 特殊房型 ---------- */
 function roomSize(type, room, plan) {
-  if (type === 'gauntlet') { room.W = 8 * 90; room.H = 19 * 90; } else if (type === 'rift' || type === 'spring') room.W = room.H = 760; else if (plan) { room.W = plan.w * 90; room.H = plan.h * 90; }
+  if (type === 'gauntlet') { room.W = 8 * 90; room.H = 19 * 90; } else if (type === 'vault') { room.W = 990; room.H = 990; } else if (type === 'rift' || type === 'spring') room.W = room.H = 760; else if (plan) { room.W = plan.w * 90; room.H = plan.h * 90; }
 }
 function pedestals(room, rewards, y) {
   rewards.forEach((r, i) => room.objs.push({ kind: 'pedestal', reward: r, x: room.W * (0.26 + 0.24 * i), y, r: 20, get label() { return '選擇　' + rewardName(r); }, fn: o => {
@@ -163,7 +170,7 @@ function riftRoll(room) {
   Sfx.play('tele'); ringFx(p.x, p.y, 120, '#c9a8ff', 0.6); notice('地面裂開了一道光', '#c9a8ff');
 }
 const SPECIAL_SAY = {
-  gauntlet: ['機關長廊', '穿過五道機關，獎勵在另一頭等你', '#ffb35a'], rift: ['仙丘裂隙', '付過代價的人，可以挑一樣帶走', '#c9a8ff'], spring: ['聖泉', '喝一口，歇一會兒', '#8fe0ff']
+  gauntlet: ['機關長廊', '穿過五道機關，獎勵在另一頭等你', '#ffb35a'], rift: ['仙丘裂隙', '付過代價的人，可以挑一樣帶走', '#c9a8ff'], spring: ['聖泉', '喝一口，歇一會兒', '#8fe0ff'], vault: ['拉布列康的寶庫', '沙漏一翻，砸得到的都是你的', '#ffd76a']
 };
 
 /* ---------- 流程：每層的門怎麼開 ---------- */
@@ -173,7 +180,7 @@ function stageDoors(n) {                                    // n＝下一間是�
   if (n === ROOMS_PER_BIOME) return [{ type: 'boss', reward: { type: 'boss' } }];
   if (n === ROOMS_PER_BIOME - 1) return [{ type: 'rest', reward: { type: 'shop' } }];
   if (n === 4) {                                            // 岔路：三扇門通往三種不同的特殊房
-    const ks = ['trial', 'gauntlet']; if ((run.npcs || []).length < WANDERERS.length) ks.push('npc'); ks.push('spring');
+    const ks = ['trial', 'gauntlet']; if ((run.npcs || []).length < WANDERERS.length) ks.push('npc'); ks.push('spring'); if (PX.on) ks.push('vault');
     const out = shuffle(ks).slice(0, 3); if (G.P.hp / G.P.maxHp < 0.35 && !out.includes('spring')) out[2] = 'spring';   // 傷得重的時候一定看得到聖泉
     return out.map(k => ({ type: k, reward: { type: k } }));
   }
