@@ -45,6 +45,8 @@ const FATES = [
   { id: 'lepre', name: '三罐黃金', text: '「你會抓到三次那個抱著金罐的小矮人。」', need: () => [fc('lepre'), 3], reward: { dark: 40 } },
   { id: 'riddle', name: '石碑的五個謎', text: '「奧格姆石碑會問你五次。你會答對五次。」', need: () => [fc('riddle'), 5], reward: { keys: 1 } },
   { id: 'trials', name: '英雄之石', text: '「堅守、疾戰、無瑕——三塊立石都會替你作證。」', need: () => [['survive', 'blitz', 'flawless'].filter(k => fc('trial_' + k)).length, 3], reward: { rune: 2 } },
+  { id: 'gauntlet', name: '毫髮無傷', text: '「你會走過整條機關長廊，連衣角都沒有燒到。」', need: () => [fc('gauntlet'), 1], reward: { rune: 1 } },
+  { id: 'rift', name: '光的裂縫', text: '「地上會裂開一道光。你會付出血，走進去。」', need: () => [fc('rift'), 1], reward: { dark: 30 } },
   { id: 'provoke', name: '翻臉的旅伴', text: '「你會對三個不該動手的人拔劍。我也在裡面。」', need: () => [fc('provoke'), 3], reward: { keys: 1 } },
   { id: 'wanderers', name: '路上的人', text: '「詩人、鐵匠、朝聖者、遊俠，還有我——你都會遇見。」', need: () => [['bard', 'smith', 'pilgrim', 'seer', 'ranger'].filter(k => Story.st().met[k]).length, 5], reward: { dark: 30 } },
   { id: 'bond1', name: '神的心事', text: '「會有一位神，把祂最重的事說給你聽。」', need: () => [Object.keys(GODS).filter(k => BONDS[k] && Bonds.done(k)).length, 1], reward: { keys: 1 } },

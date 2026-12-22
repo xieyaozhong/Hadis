@@ -15,12 +15,12 @@ const UI = {
   /* ----- 主選單 ----- */
   menu() {
     fixRunes(); const s = SAVE, w = WEAPONS[s.weapon], wins = s.stats.wins, ks = s.keepsake && s.gifts[s.keepsake] ? KS_BY[s.keepsake] : null;
-    fixGeasa(); fateCheck(); const fu = fateUnclaimed(), gt = geisTotal(s.geis);
+    const cp = cpInfo(); fixGeasa(); fateCheck(); const fu = fateUnclaimed(), gt = geisTotal(s.geis);
     const heat = Story.seen('intro') ? `<div class="row">${wins > 0 ? `<button class="btn" data-act="geasa">${this.img('skull', '#ff9a6a')}誓禁<small>禁制值 ${gt}</small></button>` : ''}<button class="btn" data-act="fates">${this.img('triskele', '#c9a8ff')}預言之書${fu ? '<em class="dot"></em>' : ''}<small>${FATES.filter(p => fs().done[p.id]).length} / ${FATES.length} 應驗</small></button></div>` : '';
     this.show('menu', `
       <div class="logo"><div class="crest">${this.img('triskele', '#f2c14a', 'crest-ic')}</div><h1>HADIS</h1><h2>彼世歸途</h2><p class="tag">倒在戰場上的你，在妖精塚深處醒來。<br>穿過迷霧與佛摩爾的黑塔，殺回人間。</p></div><div class="knot"></div>
       <div class="res"><span>${this.img('dark', '#c08bff')}<b>${s.dark}</b> 歐甘石</span><span>${this.img('key', '#cfe6ff')}<b>${s.keys}</b> 銀枝</span><span>${this.img('rune', '#8fe0c8')}<b>${runeTotal(s.rune)}</b> 盧恩</span></div>
-      <button class="btn primary" data-act="start">踏上歸途<small>${w.name}${ks ? '　·　' + ks.name : ''}</small></button>
+      ${cp ? `<button class="btn primary" data-act="resume">繼續歸途<small>${cp.text}　·　${cp.weapon}</small></button><button class="btn" data-act="start">重新出發<small>${w.name}${ks ? '　·　' + ks.name : ''}</small></button>` : `<button class="btn primary" data-act="start">踏上歸途<small>${w.name}${ks ? '　·　' + ks.name : ''}</small></button>`}
       <div class="row"><button class="btn" data-act="weapons">${this.img('attack', '#ffe9b0')}神器庫</button><button class="btn" data-act="mirror">${this.img('cauldron', '#c08bff')}大釜</button>${Story.seen('intro') ? `<button class="btn" data-act="ks">${this.img('rune', '#8fe0c8')}信物${ksCanGift() ? '<em class="dot"></em>' : ''}</button>` : ''}</div>
       <div class="row">${Story.seen('intro') ? `<button class="btn" data-act="talk"><i class="av" style="background-image:url(${portraitURL('dagda', 's', 160)})"></i>達格達${Story.hubNext() ? '<em class="dot"></em>' : ''}</button>` : ''}<button class="btn" data-act="codex">${this.img('triskele', '#a8e8c0')}人物誌</button></div>
       <div class="row"><button class="btn ghost" data-act="help">操作說明</button><button class="btn ghost" data-act="sfx">音效：${s.sfx ? '開' : '關'}</button><button class="btn ghost" data-act="music">音樂：${s.music ? '開' : '關'}</button></div>
@@ -28,7 +28,9 @@ const UI = {
       ${heat}
       <p class="stats">出征 ${s.stats.runs} 次　·　逃脫 ${wins} 次　·　最深抵達第 ${s.stats.best} 間　·　擊殺 ${s.stats.kills}</p>
       <p class="tip">${pick(TIPS)}</p>`, {
-      start: () => {
+      resume: () => { const go = () => { Sfx.init(); Sfx.play('boon'); if (!cpResume()) this.menu(); }; if (PX.ready || PX.failed) go(); else { this.show('load', '<h2>彼世歸途</h2><p class="tip">正在載入像素素材……</p>'); PX.wait(go); } },
+      start: d => {
+        if (cp && !d.sure) { const b = this.el.querySelector('[data-act=start]'); b.dataset.sure = '1'; b.innerHTML = '確定放棄上一輪？<small>已撿到的歐甘石、銀枝與符石會帶回來</small>'; return; }
         Sfx.init(); Sfx.play('boon');
         const go = () => { if (!SAVE.seenHelp) { SAVE.seenHelp = true; saveGame(); this.help(true); } else startRun(); };
         if (!Story.seen('intro')) { this.hide(); Story.play(SCRIPT.intro, () => { Story.mark('intro'); go(); }); } else go();
@@ -50,7 +52,7 @@ const UI = {
         <div><h4>鍵盤與滑鼠</h4><ul><li><b>WASD</b>　移動　／　<b>滑鼠</b>　瞄準</li><li><b>左鍵／J</b>　攻擊</li><li><b>右鍵／K</b>　特技</li><li><b>空白鍵／Shift</b>　衝刺</li><li><b>Q／L</b>　施法</li><li><b>E／F</b>　互動　　<b>Esc</b>　暫停</li></ul></div>
       </div>
       <h4>流程</h4>
-      <p class="para">清空房間裡的敵人 → 領取獎勵 → 從門上的圖示挑選下一間的獎勵。每一層有 ${ROOMS_PER_BIOME} 個房間，最後一間是首領。倒下後會回到這裡，但<b>歐甘石</b>與<b>銀枝</b>會保留：歐甘石可在達格達的大釜換取永久強化，銀枝能喚醒新的神器。</p>
+      <p class="para">清空房間裡的敵人 → 領取獎勵 → 從門上的圖示挑選下一間的獎勵。每一層有 ${ROOMS_PER_BIOME} 個房間：第 4 間是岔路（試煉、機關長廊、聖泉、邂逅），倒數第二間是營火，最後一間是首領。倒下後會回到這裡，但<b>歐甘石</b>與<b>銀枝</b>會保留：歐甘石可在達格達的大釜換取永久強化，銀枝能喚醒新的神器。</p>
       <p class="tip">像素素材：0x72「DungeonTileset II」（CC0）　·　3D 模型：KayKit、Quaternius（CC0）　·　three.js（MIT）</p>
       <button class="btn primary" data-act="ok">${thenStart ? '出發' : '返回'}</button>`, { ok: () => thenStart ? startRun() : this.menu() });
   },
@@ -216,10 +218,13 @@ const UI = {
     const k = run.ks, kd = k && KS_BY[k.who], ksRow = kd ? `<div class="item ks" style="--c:${CAST[k.who].color}"><i class="av big" style="background-image:url(${portraitURL(k.who, 's', 160)})"></i><div class="info"><b class="ksn">${kd.name}</b><span class="sub">信物．${CAST[k.who].name}的回禮．第 ${k.rank} 級</span><p>${kd.desc(k.v)}</p></div></div>` : '';
     const mods = HAMMERS[P.weapon].filter(h => P.mods[h.id]).map(h => `<div class="item r1" style="--c:#ffb347"><div class="swatch">${this.img('hammer', '#ffb347')}</div><div class="info"><b>${h.name}</b><p>${h.desc}</p></div></div>`).join('');
     this.show('list', `<h3>暫停</h3><p class="para c">${BIOMES[run.biome].name}　第 ${run.roomNo} 間　·　${WEAPONS[P.weapon].name}</p>
+      ${run.route ? `<div class="route">${routeNodes().map(n => `<span class="${n.cur ? 'cur' : ''} ${n.done ? 'done' : ''} ${n.elite ? 'el' : ''}" style="--c:${n.col}">${n.icon ? this.img(n.icon, n.col) : ''}</span>`).join('')}</div>` : ''}
       <button class="btn primary" data-act="resume">繼續</button>
+      ${window.BT ? '' : '<button class="btn" data-act="leave">離開，下次再繼續<small>會從這間房的門口重新開始</small></button>'}
       <div class="row"><button class="btn ghost" data-act="sfx">音效：${SAVE.sfx ? '開' : '關'}</button><button class="btn ghost" data-act="music">音樂：${SAVE.music ? '開' : '關'}</button><button class="btn ghost danger" data-act="quit">放棄</button></div>
       <h4>持有的祝福</h4><div class="items">${ksRow}${boons || mods ? mods + boons : '<p class="para c">尚未獲得任何祝福。</p>'}</div>`, {
       resume: () => { this.hide(); G.paused = false; },
+      leave: () => leaveRun(),
       sfx: () => { SAVE.sfx = !SAVE.sfx; saveGame(); this.pause(); },
       music: () => { SAVE.music = !SAVE.music; saveGame(); Music.setOn(SAVE.music); this.pause(); },
       quit: d => { if (d.sure) { this.hide(); G.paused = false; endRun(false); } else { const b = this.el.querySelector('[data-act=quit]'); b.dataset.sure = '1'; b.textContent = '確定放棄？'; } }
@@ -231,8 +236,8 @@ const UI = {
       <div class="logo ${win ? 'win' : 'lose'}"><div class="crest">${this.img(win ? 'triskele' : 'skull', win ? '#ffd76a' : '#ff5a4a', 'crest-ic')}</div><h2>${win ? '重返人間' : '魂歸彼世'}</h2>
       <p class="tag">${win ? '邪眼之王轟然倒下，迷霧散開，你聞到了人間青草的氣味。但彼世不會忘記你——下一次，立下禁制再來。' : '迷霧再次合攏。但你每倒下一次，達格達的大釜就多添一把柴。'}</p></div>
       <div class="sum"><div><span>抵達</span><b>${BIOMES[Math.min(2, run.biome)].name}　第 ${run.roomNo} 間</b></div><div><span>擊殺</span><b>${run.kills}</b></div><div><span>時間</span><b>${m}:${String(s).padStart(2, '0')}</b></div>
-      <div><span>帶回歐甘石</span><b class="dk">+${run.dark}${win ? '（含逃脫獎勵 100）' : ''}${run.seerBonus ? '（渡鴉的頭骨 +' + run.seerBonus + '）' : ''}</b></div><div><span>帶回銀枝</span><b class="ky">+${run.keys}</b></div>${runeTotal(run.runes) ? `<div><span>帶回盧恩符石</span><b class="rn">${Object.keys(run.runes).map(k => this.img('rune:' + k, runeColor(k), 'ic rn') + RUNES[k].name + ' ×' + run.runes[k]).join('　')}</b></div>` : ''}</div>
-      ${win ? '<p class="para c">已可立下更高的<b>禁制（蓋許）</b>，可在主選單調整。</p>' : ''}
+      <div><span>帶回歐甘石</span><b class="dk">+${run.dark}${win ? '（含逃脫獎勵 ' + run.winBonus + '）' : ''}${run.seerBonus ? '（渡鴉的頭骨 +' + run.seerBonus + '）' : ''}</b></div><div><span>帶回銀枝</span><b class="ky">+${run.keys}</b></div>${runeTotal(run.runes) ? `<div><span>帶回盧恩符石</span><b class="rn">${Object.keys(run.runes).map(k => this.img('rune:' + k, runeColor(k), 'ic rn') + RUNES[k].name + ' ×' + run.runes[k]).join('　')}</b></div>` : ''}</div>
+      ${win ? '<p class="para c">可以到主選單的<b>誓禁（蓋許）</b>立下更重的禁制。</p>' : ''}
       <div class="say" style="--c:${CAST.dagda.color}"><i class="av big" style="background-image:url(${portraitURL('dagda', 's', 200)})"></i><div><b>達格達</b><p>「${dl}」</p></div></div>
       <button class="btn primary" data-act="ok">回到妖精塚</button>`, { ok: () => { const h = Story.hubNext(); if (h) { this.hide(); Story.play(h.lines, () => { Story.mark(h.id); this.menu(); }); } else this.menu(); } });
   }

@@ -9,7 +9,7 @@ const BIOMES = [
   { name: '托里島玻璃塔', sub: '邪眼之王俯視的海上孤塔', music: 'b2',
     pal: { void0: '#040a1a', void1: '#12325c', floor: '#2f4668', tileA: '#3f5c86', tileB: '#36527c', grout: '#172842', wall0: '#5b7dac', wall1: '#1d2e54', trim: '#9fe8ff', glow: '#8fd0ff', ember: '#d8f4ff', stone: '#6f8fb8', moss: '#4fb8c8' } }
 ];
-const ROOMS_PER_BIOME = 7;
+const ROOMS_PER_BIOME = 8;
 
 const GODS = {
   taranis: { name: '塔拉尼斯', title: '雷輪之主', color: '#ffe066', quote: '雷輪滾過之處，萬物都得低頭。' },
@@ -150,15 +150,21 @@ const ENEMIES = {
 };
 /* 各區的場景：同一區的房間在這幾種之間變化——色調、地表、擺設、柱子的樣子與排法、熔岩多寡都不同 */
 const SCENES = [
-  [{ name: '巨石長廊' },
-    { name: '蘑菇圈', tint: 'rgba(110,90,190,0.26)', acc: '#c9a8ff', deco: ['shroom', 'shroom', 'grass'], ring: true, prop: 'shroom', wall: 'vines', lay: ['ring', 'ring', 'none', 'two'], pal: { trim: '#c9a8ff', glow: '#d0a8ff', ember: '#e0c8ff', moss: '#7a6ad0', void1: '#1c1640', tileA: '#3f3f58', tileB: '#36364c', floor: '#2c2c40' } },
-    { name: '地下湖畔', tint: 'rgba(50,130,160,0.3)', acc: '#7fd8e8', deco: ['puddle', 'puddle', 'reed', 'bone'], prop: 'tree', wall: 'roots', lay: ['two', 'diag', 'none', 'four'], pal: { trim: '#8fe0e8', glow: '#7fd8e8', ember: '#bff7ff', moss: '#3f8a9a', void1: '#0c2a36', tileA: '#34494f', tileB: '#2c4046', floor: '#24363c' } }],
-  [{ name: '焦土立石', lava: [2, 4] },
-    { name: '泥炭沼地', tint: 'rgba(120,130,40,0.28)', acc: '#9aa83a', deco: ['puddle', 'reed', 'reed', 'bone', 'skull'], prop: 'tree', wall: 'roots', lava: [0, 1], lay: ['diag', 'two', 'four', 'none'], pal: { trim: '#c8d84a', glow: '#c8d84a', ember: '#e0ec8a', moss: '#7a8a2a', void1: '#2a3008', stone: '#5a5a40', tileA: '#44422a', tileB: '#3a3824', floor: '#32301e' } },
-    { name: '龍窟', tint: 'rgba(170,40,20,0.34)', acc: '#ffb03a', plain: 0.7, deco: ['crack', 'crack', 'bone', 'skull', 'coin'], prop: 'stalag', wall: 'cracks', lava: [3, 5], lay: ['ring', 'four', 'diag'], pal: { glow: '#ffb03a', trim: '#ffb03a', void1: '#5a1204', stone: '#5a3a30', tileA: '#4a2a22', tileB: '#3e221c', floor: '#341c16' } }],
-  [{ name: '玻璃長廊' },
-    { name: '礁岸', tint: 'rgba(40,150,140,0.32)', acc: '#7fe0c8', deco: ['puddle', 'shell', 'shell', 'star', 'reed'], prop: 'coral', wall: 'vines', lay: ['diag', 'ring', 'two', 'none'], pal: { trim: '#8fe6d6', glow: '#7fe0c8', ember: '#bff7ec', moss: '#2f8a80', void1: '#0a2e30', tileA: '#2f4f52', tileB: '#284548', floor: '#203a3c' } },
-    { name: '觀星頂', tint: 'rgba(110,80,220,0.3)', acc: '#c9a8ff', deco: ['stars', 'stars', 'rune'], prop: 'crystal', wall: 'icicles', lay: ['none', 'two', 'ring', 'four'], pal: { trim: '#d8c0ff', glow: '#c9a8ff', ember: '#e8dcff', void1: '#241a4a', tileA: '#3a3660', tileB: '#322e54', floor: '#2a2648' } }]
+  [{ name: '巨石長廊', hz: { a: 'spike', o: 'bar', col: '#7df0c0' } },
+    { name: '荊棘迷徑', hz: { a: 'bramble', o: 'geyser', col: '#a8e86a' }, tint: 'rgba(60,120,50,0.3)', acc: '#7ac85a', deco: ['grass', 'grass', 'thorn', 'reed'], prop: 'thorn', wall: 'vines', pal: { trim: '#b8e86a', glow: '#a8e86a', ember: '#d8ffa8', moss: '#4a8a2a', void1: '#142a0c', tileA: '#3a4636', tileB: '#323e2e', floor: '#283224' } },
+    { name: '沉睡王墓', hz: { a: 'spike', o: 'bar', col: '#ffd76a' }, tint: 'rgba(120,100,50,0.26)', acc: '#c8a84a', plain: 0.78, deco: ['coin', 'bone', 'skull', 'coin'], prop: 'coffin', wall: 'roots', pal: { trim: '#f2c14a', glow: '#ffd76a', ember: '#ffe9a8', moss: '#8a7a3a', void1: '#2a2208', tileA: '#4a4636', tileB: '#403c2e', floor: '#322e22' } },
+    { name: '蘑菇圈', hz: { a: 'bramble', o: 'geyser', col: '#c9a8ff' }, tint: 'rgba(110,90,190,0.26)', acc: '#c9a8ff', deco: ['shroom', 'shroom', 'grass'], ring: true, prop: 'shroom', wall: 'vines', lay: ['ring', 'ring', 'none', 'two'], pal: { trim: '#c9a8ff', glow: '#d0a8ff', ember: '#e0c8ff', moss: '#7a6ad0', void1: '#1c1640', tileA: '#3f3f58', tileB: '#36364c', floor: '#2c2c40' } },
+    { name: '地下湖畔', hz: { a: 'water', o: 'geyser', col: '#7fd8e8' }, tint: 'rgba(50,130,160,0.3)', acc: '#7fd8e8', deco: ['puddle', 'puddle', 'reed', 'bone'], prop: 'tree', wall: 'roots', lay: ['two', 'diag', 'none', 'four'], pal: { trim: '#8fe0e8', glow: '#7fd8e8', ember: '#bff7ff', moss: '#3f8a9a', void1: '#0c2a36', tileA: '#34494f', tileB: '#2c4046', floor: '#24363c' } }],
+  [{ name: '獻祭熔爐', hz: { a: 'spike', o: 'bar', col: '#ff8a3a' }, tint: 'rgba(190,60,20,0.3)', acc: '#ff6a2a', plain: 0.75, deco: ['ash', 'crack', 'skull', 'ash'], prop: 'brazier', wall: 'cracks', lava: [0, 2], pal: { trim: '#ff9a4a', glow: '#ff7a2a', ember: '#ffc08a', void1: '#4a0e04', tileA: '#46302a', tileB: '#3a2822', floor: '#2e1e1a' } },
+    { name: '焦村廢墟', hz: { a: 'spike', o: 'geyser', col: '#ff9a4a' }, tint: 'rgba(120,80,60,0.3)', acc: '#8a6a5a', deco: ['ash', 'plank', 'bone', 'ash'], prop: 'ruin', wall: 'roots', lava: [0, 2], pal: { trim: '#e8b07a', glow: '#ff9a4a', ember: '#ffd0a0', moss: '#5a4a3a', void1: '#2a1810', tileA: '#4a4038', tileB: '#3e362e', floor: '#302822' } },
+    { name: '焦土立石', hz: { a: 'spike', o: 'geyser', col: '#ff8a3a' }, lava: [2, 4] },
+    { name: '泥炭沼地', hz: { a: 'water', o: 'geyser', col: '#c8d84a' }, tint: 'rgba(120,130,40,0.28)', acc: '#9aa83a', deco: ['puddle', 'reed', 'reed', 'bone', 'skull'], prop: 'tree', wall: 'roots', lava: [0, 1], lay: ['diag', 'two', 'four', 'none'], pal: { trim: '#c8d84a', glow: '#c8d84a', ember: '#e0ec8a', moss: '#7a8a2a', void1: '#2a3008', stone: '#5a5a40', tileA: '#44422a', tileB: '#3a3824', floor: '#32301e' } },
+    { name: '龍窟', hz: { o: 'geyser', col: '#ffb03a' }, tint: 'rgba(170,40,20,0.34)', acc: '#ffb03a', plain: 0.7, deco: ['crack', 'crack', 'bone', 'skull', 'coin'], prop: 'stalag', wall: 'cracks', lava: [3, 5], lay: ['ring', 'four', 'diag'], pal: { glow: '#ffb03a', trim: '#ffb03a', void1: '#5a1204', stone: '#5a3a30', tileA: '#4a2a22', tileB: '#3e221c', floor: '#341c16' } }],
+  [{ name: '玻璃長廊', hz: { a: 'spike', o: 'bar', col: '#8fd0ff' } },
+    { name: '沉船墓場', hz: { a: 'water', o: 'geyser', col: '#8fd8e8' }, tint: 'rgba(40,90,110,0.34)', acc: '#5a9aa8', deco: ['plank', 'shell', 'plank', 'puddle', 'coin'], prop: 'mast', wall: 'roots', pal: { trim: '#a8d8e0', glow: '#8fd8e8', ember: '#d0f4ff', moss: '#3a6a70', void1: '#0a2030', tileA: '#38505a', tileB: '#30464e', floor: '#263840' } },
+    { name: '冰封鏡廊', hz: { a: 'ice', o: 'bar', col: '#a8d8ff' }, tint: 'rgba(150,200,255,0.28)', acc: '#eaf6ff', deco: ['frost', 'frost', 'stars'], prop: 'crystal', wall: 'icicles', pal: { trim: '#d8f0ff', glow: '#a8d8ff', ember: '#ffffff', moss: '#a8d0e8', void1: '#1a3a64', tileA: '#4a6a90', tileB: '#406086', floor: '#345070' } },
+    { name: '礁岸', hz: { a: 'water', o: 'geyser', col: '#7fe0c8' }, tint: 'rgba(40,150,140,0.32)', acc: '#7fe0c8', deco: ['puddle', 'shell', 'shell', 'star', 'reed'], prop: 'coral', wall: 'vines', lay: ['diag', 'ring', 'two', 'none'], pal: { trim: '#8fe6d6', glow: '#7fe0c8', ember: '#bff7ec', moss: '#2f8a80', void1: '#0a2e30', tileA: '#2f4f52', tileB: '#284548', floor: '#203a3c' } },
+    { name: '觀星頂', hz: { a: 'ice', o: 'bar', col: '#c9a8ff' }, tint: 'rgba(110,80,220,0.3)', acc: '#c9a8ff', deco: ['stars', 'stars', 'rune'], prop: 'crystal', wall: 'icicles', lay: ['none', 'two', 'ring', 'four'], pal: { trim: '#d8c0ff', glow: '#c9a8ff', ember: '#e8dcff', void1: '#241a4a', tileA: '#3a3660', tileB: '#322e54', floor: '#2a2648' } }]
 ];
 /* 菁英房的小首領：每層四名，同一輪不重複。各有專屬造型（pxboss.js）、專屬招式與半血後的二階段（enemies.js 的 MINI_AI）。
    kind＝3D 畫風與舊版備援沿用哪種怪物的模型；hp＝血量倍數；dmg＝每招基礎傷害；say＝登場／二階段／倒下的台詞 */
@@ -300,7 +306,7 @@ function isNpc(e) { return !!(e.npc || (e.mini && e.mini.loot)); }   // 和平�
 function runeColor(id) { const w = RUNE_OWNER[id]; return typeof CAST !== 'undefined' && CAST[w] ? CAST[w].color : '#8fe0c8'; }   // 符石的顏色跟著它的主人
 function runeTotal(o) { let n = 0; for (const k in o || {}) n += o[k]; return n; }
 
-const BOSS_SCENE = { queen: 1, dragon: 2, cethlenn: 2, balor: 2 };                 // 首領房的場景：女王在蘑菇圈、火龍在龍窟、塔頂兩位在觀星頂
+const BOSS_SCENE = { queen: 3, crom: 2, beowulf: 2, dragon: 4, cethlenn: 4, balor: 4 };                 // 首領房的場景：女王在蘑菇圈、火龍在龍窟、塔頂兩位在觀星頂
 function roomPal(room) { return room && room.pal || BIOMES[room ? room.biome : 0].pal; }
 const BIOME_POOL = [
   ['sluagh', 'sluagh', 'hound', 'hunter', 'bogman', 'fomor', 'stag', 'elf', 'lepre', 'redcap', 'redcap', 'wisp', 'catsith'],
@@ -343,7 +349,7 @@ const REWARD_INFO = {
   boon: { name: '神族祝福' }, pom: { name: '智慧榛果', color: '#e0a060', icon: 'pom' }, hammer: { name: '戈布紐之鎚', color: '#ffb347', icon: 'hammer' },
   gold: { name: '環幣', color: '#ffd76a', icon: 'gold' }, dark: { name: '歐甘石', color: '#c08bff', icon: 'dark' }, heart: { name: '生命之心', color: '#ff5a6e', icon: 'heart' },
   key: { name: '銀枝', color: '#cfe6ff', icon: 'key' }, shop: { name: '普卡的營火', color: '#ffd76a', icon: 'shop' }, boss: { name: '首領', color: '#ff4a4a', icon: 'skull' },
-  bossloot: { name: '首領的遺寶', color: '#c08bff', icon: 'dark' }, rune: { name: '盧恩符石', color: '#8fe0c8', icon: 'rune' }, trial: { name: '英雄試煉', color: '#7fe0ff', icon: 'triskele' }, npc: { name: '邂逅', color: '#9fffd8', icon: 'hand' }
+  bossloot: { name: '首領的遺寶', color: '#c08bff', icon: 'dark' }, rune: { name: '盧恩符石', color: '#8fe0c8', icon: 'rune' }, trial: { name: '英雄試煉', color: '#7fe0ff', icon: 'triskele' }, gauntlet: { name: '機關長廊', color: '#ffb35a', icon: 'dash' }, spring: { name: '聖泉', color: '#8fe0ff', icon: 'heal' }, rift: { name: '仙丘裂隙', color: '#c9a8ff', icon: 'triskele' }, npc: { name: '邂逅', color: '#9fffd8', icon: 'hand' }
 };
 function rewardColor(r) { return r.type === 'boon' ? GODS[r.god].color : r.type === 'rune' && r.rune ? runeColor(r.rune) : REWARD_INFO[r.type].color; }
 function rewardIcon(r) { return r.type === 'boon' ? r.god : r.type === 'rune' && r.rune ? 'rune:' + r.rune : REWARD_INFO[r.type].icon; }
@@ -359,5 +365,9 @@ const TIPS = [
   '把敵人擊退到牆上會造成額外傷害。',
   '白毛紅耳的獵犬會先壓低身子再撲過來，看準時機側閃。',
   '銀枝是通往彼世的信物，也能喚醒沉睡的神器。',
-  '巴羅爾的眼瞼一旦完全睜開，就別站在他的視線上。'
+  '巴羅爾的眼瞼一旦完全睜開，就別站在他的視線上。',
+  '地刺、噴口與旋焰石敵我不分，把敵人引進去最省力。',
+  '每一層的第四間是岔路：三扇門，三種不同的房間。',
+  '受傷太重時，岔路上一定會有一扇通往聖泉的門。',
+  '中途離開沒關係，下次可以從同一間房的門口繼續。'
 ];

@@ -302,7 +302,7 @@ function fireP(a, speed, dmg, slot, o = {}) {
 function doAttack() {
   const P = G.P, W = WEAPONS[P.weapon], st = W.combo[P.combo % W.combo.length], m = P.mods;
   const haste = 1 + bv('ep_haste') / 100 + (m.swift ? ({ sword: 0.3, bow: 0.35, spear: 0.3, fists: 0.25 })[P.weapon] : 0);
-  autoAim(st.range ? st.range * 1.7 : 720);
+  autoAim(st.range ? st.range * 1.7 : 720); cutBramble(P.aim, st.range || 90);
   let dmg = st.dmg, range = st.range, arc = st.arc;
   if (m.wide) { range *= 1.3; if (arc) arc = Math.min(TAU, arc * 1.3); dmg *= 1.15; }
   if (m.heavy) dmg *= 1.35;
@@ -426,7 +426,8 @@ function updatePlayer(dt) {
   } else {
     const bog = P.dashT <= 0 && G.zones.some(z => z.kind === 'bog' && Math.hypot(P.x - z.x, P.y - z.y) < z.r - 6);   // 沼王的泥沼：走起來變慢
     const sp = PLAYER_SPEED * (1 + bv('ep_speed') / 100) * (P.slowT > 0 ? 0.3 : 1) * (bog ? 0.55 : 1);
-    P.x += wx * sp * mag * dt; P.y += wy * sp * mag * dt;
+    const sl = hazSlow(P), tx = wx * sp * mag * sl, ty = wy * sp * mag * sl, gk = onIce(P) ? Math.min(1, dt * 2.6) : 1;   // 薄冰：速度慢慢才跟上
+    P.icx = lerp(P.icx || 0, tx, gk); P.icy = lerp(P.icy || 0, ty, gk); P.x += P.icx * dt; P.y += P.icy * dt;
   }
   P.x += P.px * dt; P.y += P.py * dt; const f = Math.exp(-11 * dt); P.px *= f; P.py *= f;
   collideRoom(P, false);
@@ -460,7 +461,7 @@ function hurtPlayer(dmg, src, quiet) {
   dmg *= 1 - ksv('dragon') / 100;
   const fl = ksv('queen'); if (fl && G.room && !G.room.ksHit) { G.room.ksHit = true; dmg *= 1 - fl / 100; floatText(P.x, P.y - 34, '花冠', '#ffc8ec'); burst(P.x, P.y, 12, '#ffc8ec', { g: -120 }); }   // 每間房第一下由花冠擋掉大半
   dmg = Math.max(1, Math.round(dmg * (1 - bv('br_guard') / 100)));
-  P.hp -= dmg; if (G.room && G.room.trial && G.room.trial.state === 'run') trialHurt(); P.inv = 0.5; G.hurtFlash = 1; shake(11); hitstop(0.09); Sfx.play('hurt'); buzz(45);
+  P.hp -= dmg; if (G.room) G.room.gHit = true; if (G.room && G.room.trial && G.room.trial.state === 'run') trialHurt(); P.inv = 0.5; G.hurtFlash = 1; shake(11); hitstop(0.09); Sfx.play('hurt'); buzz(45);
   floatText(P.x, P.y, '-' + dmg, '#ff5a5a', true); burst(P.x, P.y, 10, '#ff4a4a');
   if (src) { const a = angTo(src, P); P.px += Math.cos(a) * 240; P.py += Math.sin(a) * 240; kick(a, 12); sparks(P.x, P.y, a, 8, '#ff7a6a', 520); }
   const st = bv('ta_static');
@@ -669,7 +670,7 @@ function startRun() {
   if (SAVE.style !== '3d' && !PX.ready && !PX.failed) { UI.show('load', '<h2>彼世歸途</h2><p class="tip">正在載入像素素材……</p>'); PX.wait(() => { UI.hide(); startRun(); }); return; }
   PX.clear();
   if (!PX.on && GFX.state === 'loading') { UI.show('load', '<h2>彼世歸途</h2><p class="tip">正在載入 3D 模型……</p>'); GFX.wait(() => { UI.hide(); startRun(); }); return; }   // 模型還沒到齊就先等
-  Sfx.init(); fixRunes(); fixGeasa(); const geis = SAVE.stats.wins ? Object.assign({}, SAVE.geis) : {}, heat = geisTotal(geis);
+  Sfx.init(); if (SAVE.cp) cpDrop(); fixRunes(); fixGeasa(); const geis = SAVE.stats.wins ? Object.assign({}, SAVE.geis) : {}, heat = geisTotal(geis);
   const kw = SAVE.keepsake, kr = (kw && SAVE.gifts[kw]) || 0, kd = kr ? KS_BY[kw] : null;
   G.run = { weapon: SAVE.weapon, biome: 0, roomNo: 0, depth: 0, gold: 40 * (SAVE.mirror.gold || 0), dark: 0, keys: 0, runes: {}, kills: 0, hammers: 0, heat, geis, time: 0, hpScale: 1, dmgScale: 1,
     ks: kd ? { who: kw, rank: kr, v: kd.v[kr - 1], first: true } : null };
@@ -683,15 +684,15 @@ function startRun() {
 }
 function resetLists() { G.enemies = []; G.projs = []; G.teles = []; G.zones = []; G.parts = []; G.texts = []; G.slashes = []; G.hits = []; G.cuts = []; G.arrows = []; G.cracks = []; G.hounds = []; G.meteors = []; G.ranger = null; G.says = []; G.booms = []; G.bolts = []; G.lobs = []; G.rings = []; G.timers = []; G.interact = null; }
 function enterRoom(d) {
-  const run = G.run, P = G.P;
+  cpSave(d); const run = G.run, P = G.P;
   if (d.nextBiome) { run.biome++; run.roomNo = 0; }
-  run.roomNo++; run.depth++;
+  if (!d.side) { run.roomNo++; run.depth++; routeAdd(d); }   // 仙丘裂隙是岔出去的，不佔房間數
   run.hpScale = [1, 1.9, 3.0][run.biome] * (1 + 0.04 * (run.roomNo - 1)) * (1 + 0.15 * gv('hide'));
   run.dmgScale = [1, 1.5, 2.0][run.biome] * (1 + 0.15 * gv('fang'));
   if (run.curse > 0 && (d.type === 'combat' || d.type === 'boss')) { run.hpScale *= 1.35; run.dmgScale *= 1.25; run.curse--; after(1.2, () => notice('血誓：敵人更強（還剩 ' + run.curse + ' 間）', '#ff6a6a')); }   // 血誓祭壇的代價
   resetLists();
   const room = G.room = buildRoom(d.type, d.reward, d.elite);
-  P.x = room.W - 120; P.y = room.H - 120; P.aim = P.moveAng = -2.356; P.px = P.py = 0; P.dashT = 0; P.blood = 0; P.trail = []; P.inv = 0.6;
+  room.t0 = G.t; P.icx = P.icy = 0; P.x = room.W - 120; P.y = room.H - 120; P.aim = P.moveAng = -2.356; P.px = P.py = 0; P.dashT = 0; P.blood = 0; P.trail = []; P.inv = 0.6;
   G.cam.x = isoX(P.x, P.y); G.cam.y = isoY(P.x, P.y) - 60;
   const b = BIOMES[run.biome];
   Music.set(d.type === 'boss' ? 'boss:' + bossDef().id : b.music);   // 每位首領各有專屬曲
@@ -699,8 +700,10 @@ function enterRoom(d) {
   if (run.roomNo === 1) banner(b.name, b.sub, b.pal.trim);
   else if (d.type === 'rest') notice('普卡的營火');
   else if (d.elite) notice('菁英房間', '#ff8a5a');
+  else if (SPECIAL_SAY[d.type]) banner(...SPECIAL_SAY[d.type]);
   else if (d.type === 'trial') notice('英雄試煉　碰觸中央的立石開始', '#7fe0ff');
   if (run.gold >= 600) fateSet('rich');
+  hazTips(room); if (d.nextBiome) interlude(run.biome); if (d.type === 'spring') openDoors();
   if (d.type === 'rest') { openDoors(); placeNpc('puca', room.W * 0.64, room.H * 0.3, true); }
   rangerRoll(d, room); eventRoll(d, room);
   if (d.type === 'npc') { const left = WANDERERS.filter(k => !(run.npcs || []).includes(k)), id = pick(left.length ? left : WANDERERS); (run.npcs = run.npcs || []).push(id); placeNpc(id, room.W / 2, room.H * 0.36); notice('邂逅　' + NPCS[id].name, NPCS[id].color); openDoors(); }
@@ -708,14 +711,17 @@ function enterRoom(d) {
 }
 function buildRoom(type, reward, elite) {
   const run = G.run;
-  const room = { type, reward, elite: !!elite, biome: run.biome, pillars: [], solids: [], lava: [], doors: [], objs: [], torches: [], cleared: false, waves: [], waveIdx: 0, waveDelay: 1.0, pickup: null, cv: null };
+  const plan = type === 'combat' && !window.BT ? planPick(run) : null;   // 戰鬥房用手工設計的平面圖（levels.js）
+  const room = { type, reward, elite: !!elite, biome: run.biome, haz: [], hzT: 0, pillars: [], solids: [], lava: [], doors: [], objs: [], torches: [], cleared: false, waves: [], waveIdx: 0, waveDelay: 1.0, pickup: null, cv: null };
   if (type === 'boss') room.W = room.H = 1260; else if (type === 'rest' || type === 'npc') room.W = room.H = 760; else { room.W = randi(10, 13) * 90; room.H = randi(10, 13) * 90; }
+  roomSize(type, room, plan);
   const W = room.W, H = room.H, cx = W / 2, cy = H / 2, add = (x, y, r = 34) => room.pillars.push({ x, y, r });
-  const scs = SCENES[run.biome]; let si = 0;                    // 這個房間的場景：戰鬥房在該區幾種場景間輪換（不連續重複），首領房看是誰
-  if (type === 'boss') si = BOSS_SCENE[bossDef().id] || 0; else if (type === 'combat' || type === 'trial') { si = randi(0, scs.length - 1); if (si === run.lastScene) si = (si + 1) % scs.length; run.lastScene = si; }
-  room.scene = scs[si]; room.pal = Object.assign({}, BIOMES[run.biome].pal, room.scene.pal);
+  const scs = SCENES[run.biome]; let si = run.biome === 1 ? 2 : 0;                    // 這個房間的場景：戰鬥房在該區幾種場景間輪換（不連續重複），首領房看是誰
+  if (type === 'boss') si = BOSS_SCENE[bossDef().id] || 0; else if (type === 'combat' || type === 'trial' || type === 'gauntlet') { si = randi(0, scs.length - 1); if (si === run.lastScene) si = (si + 1) % scs.length; run.lastScene = si; }
+  room.scene = type === 'rift' ? SCENES[0][3] : scs[si]; room.pal = Object.assign({}, BIOMES[run.biome].pal, room.scene.pal);
   if (type === 'combat' || type === 'trial') {
-    const lay = pick(room.scene.lay || ['none', 'four', 'two', 'diag', 'ring', 'four']);
+    if (plan) planApply(room, plan);
+    const lay = plan ? 'plan' : pick(room.scene.lay || ['none', 'four', 'two', 'diag', 'ring', 'four']);
     if (lay === 'four') { add(cx - W * 0.25, cy - H * 0.25); add(cx + W * 0.25, cy - H * 0.25); add(cx - W * 0.25, cy + H * 0.25); add(cx + W * 0.25, cy + H * 0.25); }
     else if (lay === 'two') { add(cx - W * 0.22, cy + H * 0.02); add(cx + W * 0.22, cy - H * 0.02); }
     else if (lay === 'diag') { add(cx - W * 0.2, cy - H * 0.2); add(cx + W * 0.2, cy + H * 0.2); add(cx + W * 0.26, cy - H * 0.26, 28); }
@@ -726,6 +732,7 @@ function buildRoom(type, reward, elite) {
         const x = rand(150, W - 150), y = rand(150, H - 150), r = rand(58, 92);
         if (Math.hypot(x - cx, y - cy) < r + 120 || Math.hypot(x - (W - 120), y - (H - 120)) < r + 200) continue;
         if (x < r + 130 || y < r + 130) continue;
+        if (room.haz.some(h => Math.hypot(x - h.x - (h.w || 0) / 2, y - h.y - (h.h || 0) / 2) < r + 90)) continue;
         if (room.pillars.some(p => Math.hypot(x - p.x, y - p.y) < r + p.r + 30) || room.lava.some(l => Math.hypot(x - l.x, y - l.y) < r + l.r + 40)) continue;
         room.lava.push({ x, y, r }); i++;
       }
@@ -736,6 +743,7 @@ function buildRoom(type, reward, elite) {
     if (run.biome === 1) { for (let i = 0; i < 12; i++) { const an = i / 12 * TAU + 0.26; add(cx + Math.cos(an) * W * 0.465, cy + Math.sin(an) * H * 0.465, 24); } }
     else { const k = 0.34; add(cx - W * k, cy - H * k, 38); add(cx + W * k, cy - H * k, 38); add(cx - W * k, cy + H * k, 38); add(cx + W * k, cy + H * k, 38); }
     room.waves = [[{ kind: 'boss' }]]; room.waveDelay = 1.3;
+  } else if (type === 'gauntlet' || type === 'rift' || type === 'spring') { buildSpecial(room);
   } else if (type === 'npc') {
     room.cleared = true;
   } else {
@@ -806,20 +814,10 @@ function weightedReward(exclude) {
 }
 function openDoors() {
   if (G.room.rangerEv === 'block' && !G.room.rangerDone) { G.room.rangerDone = true; after(0.5, rangerBlock); }
-  const run = G.run, room = G.room, n = run.roomNo + 1; let opts;
-  if (room.type === 'boss') opts = [{ type: 'combat', reward: { type: 'boon', god: pick(MAIN_GODS) }, nextBiome: true }];
-  else if (n === ROOMS_PER_BIOME - 1) opts = [{ type: 'rest', reward: { type: 'shop' } }];
-  else if (n === ROOMS_PER_BIOME) opts = [{ type: 'boss', reward: { type: 'boss' } }];
-  else {
-    const ex = new Set(), k = Math.random() < 0.3 ? 3 : 2; opts = [];
-    for (let i = 0; i < k; i++) opts.push({ type: 'combat', reward: weightedReward(ex) });
-    if (n >= 3 && Math.random() < 0.5 + 0.15 * gv('elite')) { const o = pick(opts); if (o.reward.type !== 'hammer') { o.elite = true; o.reward.elite = true; } }
-    if (n >= 2 && n <= ROOMS_PER_BIOME - 2 && room.type !== 'npc' && Math.random() < 0.35 && (run.npcs || []).length < WANDERERS.length) { const o = opts.find(x => !x.elite) || opts[0]; o.type = 'npc'; o.reward = { type: 'npc' }; o.elite = false; }   // 中段有機會遇上流浪 NPC
-    trialDoor(opts, n);
-  }
+  const room = G.room, opts = stageDoors(G.run.roomNo + 1);   // 每層的節奏在 levels.js
   const order = opts.length === 1 ? [0] : shuffle([0, 1, 2]).slice(0, opts.length).sort();
   opts.forEach((o, i) => { const d = room.doors[order[i]]; Object.assign(d, o, { open: true }); });
-  Sfx.play('door');
+  Sfx.play('door'); room.doorT = G.t; riftRoll(room);
 }
 function takePickup() {
   const room = G.room, r = room.pickup.reward; room.pickup = null; Sfx.play('boon');
@@ -874,7 +872,7 @@ function useDoor(d) {
   fadeTo(() => enterRoom(d));
 }
 function endRun(win) {
-  const run = G.run; const bonus = win ? 100 + 20 * run.heat : 0;   // 禁制越重，逃脫加賞越多
+  const run = G.run; SAVE.cp = null; const bonus = run.winBonus = win ? 100 + 20 * run.heat : 0;   // 禁制越重，逃脫加賞越多
   run.dark += bonus; run.seerBonus = Math.round(run.dark * ksv('seer') / 100); run.dark += run.seerBonus;
   SAVE.dark += run.dark; SAVE.keys += run.keys; for (const k in run.runes || {}) SAVE.rune[k] = (SAVE.rune[k] || 0) + run.runes[k];
   if (!win) Story.st().deaths++;
@@ -896,7 +894,8 @@ function findInteract() {
 function updateRoom(dt) {
   const room = G.room;
   if (!room.cleared) {
-    if (isCalm()) {
+    const left = G.enemies.reduce((n, e) => n + (!e.dead && !e.passive ? 1 : 0), 0), more = room.waveIdx > 0 && room.waveIdx < room.waves.length;
+    if (!left || more && left === 1 && !room.elite) {   // 只剩一隻就放下一波，不用滿場追最後一隻
       room.waveDelay -= dt;
       if (room.waveDelay <= 0) { if (room.waveIdx < room.waves.length) { spawnWave(room.waves[room.waveIdx++]); room.waveDelay = 0.7; } else clearRoom(); }
     }
@@ -926,7 +925,7 @@ function update(rawDt) {
   G.timers = G.timers.filter(t => !t.done);
   updatePlayer(dt);
   if (G.state !== 'play') return;
-  updateEnemies(dt); updateProjs(dt); updateTeles(dt); updateZones(dt);
+  updateEnemies(dt); updateProjs(dt); updateTeles(dt); updateZones(dt); updateHaz(dt);
   G.enemies = G.enemies.filter(e => !e.dead);
   updateRoom(dt);
   // 特效

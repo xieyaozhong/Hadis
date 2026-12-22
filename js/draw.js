@@ -376,6 +376,7 @@ function drawEntities(t) {
   }
   if (!PX.on) for (const p of G.projs) if (p.kind !== 'rift') list.push({ y: isoY(p.x, p.y), f: () => drawProj(p, t) });
   if (!PX.on) for (const l of G.lobs) list.push({ y: isoY(l.x1, l.y1), f: () => { const k = l.t / l.dur; setLocal(lerp(l.x0, l.x1, k), lerp(l.y0, l.y1, k), Math.sin(k * Math.PI) * 190 + 20); c.fillStyle = '#1a0d08'; circ(c, 0, 0, 10); c.fillStyle = l.color; circ(c, 0, 0, 6.5); c.globalCompositeOperation = 'lighter'; glow(c, 0, 0, 26, l.color, 0.7); c.globalCompositeOperation = 'source-over'; } });
+  if (PX.on) for (const o of room.objs) if (o.kind === 'pedestal' && !o.used) { setScreen(); const f = sY(o.x, o.y, 24 / PX.K) + Math.round(Math.sin(t * 2.4 + o.x) * 2) / PX.K * G.Z; drawIcon(ctx, rewardIcon(o.reward), sX(o.x, o.y), f, 40 * G.Z, rewardColor(o.reward)); }
   if (room.pickup) list.push({ y: isoY(room.pickup.x, room.pickup.y), f: () => drawPickup(room.pickup, t) });
   if (g3) { if (!P.dead && P.huntT > 0) list.push({ y: isoY(P.x, P.y), f: () => { setLocal(P.x, P.y); c.globalCompositeOperation = 'lighter'; glow(c, 0, -48, 56, GODS.lugh.color, 0.3); c.globalCompositeOperation = 'source-over'; } }); }
   else if (!P.dead) list.push({ y: isoY(P.x, P.y), f: () => {
@@ -394,6 +395,7 @@ function drawDoorIcon(d, pal, t) {
   c.fillStyle = 'rgba(8,5,14,0.85)'; circ(c, mx, iy, s * 0.62); c.strokeStyle = d.elite ? '#ff5a4a' : col; c.lineWidth = 2.5 * Z; c.beginPath(); c.arc(mx, iy, s * 0.62, 0, TAU); c.stroke();
   drawIcon(c, rewardIcon(d.reward), mx, iy, s * 0.78, col);
   if (d.elite) { c.fillStyle = '#12060a'; circ(c, mx + s * 0.5, iy - s * 0.48, s * 0.27); drawIcon(c, 'skull', mx + s * 0.5, iy - s * 0.48, s * 0.36, '#ff5a4a'); }
+  if (!window.BT) { const nm = doorName(d), fs = clamp(17 * Z, 11, 15); c.font = `700 ${fs}px ${FONT}`; const hw = c.measureText(nm).width / 2 + 6; text(c, nm, clamp(mx, hw, G.vw - hw), iy + s * 0.62 + fs * 0.8, fs, d.elite ? '#ffb0a0' : '#fff0cc', 'center'); }
 }
 /* 連段的刀光：回傳 true 表示已經畫好（在地面座標，原點是出手位置） */
 function crescent(c, s, k, a, r0, r1, lag, alpha) {
@@ -439,6 +441,7 @@ const PROP_DRAW = (() => {
       for (let i = 0; i < n; i++) { const a = i / n * TAU, mx = sX(o.x + Math.cos(a) * o.r * 1.3, o.y + Math.sin(a) * o.r * 1.3), my = sY(o.x + Math.cos(a) * o.r * 1.3, o.y + Math.sin(a) * o.r * 1.3, 0); c.fillStyle = '#e8e0d0'; c.fillRect(mx - 2 * z, my - 10 * z, 4 * z, 10 * z); c.fillStyle = i % 3 ? '#c83a3a' : '#e8a040'; c.beginPath(); c.ellipse(mx, my - 11 * z, 8 * z, 5 * z, 0, Math.PI, TAU); c.fill(); c.fillStyle = '#fff'; c.fillRect(mx - 3 * z, my - 14 * z, 2 * z, 2 * z); } },
     chest(c, o, t) { shadowE(c, o, 26); const [x, y] = P(o), z = Z(); box(c, x, y, 46 * z, 26 * z, '#8a5a2a'); c.fillStyle = '#c8a040'; c.fillRect(x - 23 * z, y - 16 * z, 46 * z, 3 * z); c.fillRect(x - 3 * z, y - 20 * z, 6 * z, 8 * z);
       c.save(); c.translate(x, y - 26 * z); if (o.open) c.rotate(-0.9); c.fillStyle = '#9a6a32'; c.fillRect(-23 * z, -12 * z, 46 * z, 12 * z); c.strokeStyle = 'rgba(0,0,0,0.55)'; c.strokeRect(-23 * z, -12 * z, 46 * z, 12 * z); c.restore(); if (!o.used) glowAt(c, x, y - 14 * z, 30 * z, '#ffd76a', 0.45); },
+    pedestal(c, o, t) { this.riddle(c, o, t); }, riftgate(c, o, t) { this.riddle(c, o, t); },
     trialstone(c, o, t) { this.riddle(c, Object.assign({}, o, { used: G.room && G.room.trial && G.room.trial.state === 'done' }), t); },
     riddle(c, o, t) { shadowE(c, o, 20); const [x, y] = P(o), z = Z(); box(c, x, y, 30 * z, 82 * z, '#8a9098'); c.strokeStyle = o.used ? '#4a6a8a' : '#8ad0ff'; c.lineWidth = 2 * z; c.beginPath(); c.moveTo(x, y - 76 * z); c.lineTo(x, y - 8 * z); for (let i = 0; i < 6; i++) { c.moveTo(x, y - (18 + i * 10) * z); c.lineTo(x + (i % 2 ? 8 : -8) * z, y - (18 + i * 10) * z); } c.stroke();
       if (o.cracked) { c.strokeStyle = '#1a1a1a'; c.beginPath(); c.moveTo(x - 6 * z, y - 60 * z); c.lineTo(x + 3 * z, y - 40 * z); c.lineTo(x - 4 * z, y - 20 * z); c.stroke(); } if (!o.used) glowAt(c, x, y - 40 * z, 34 * z, '#8ad0ff', 0.45); },
@@ -554,6 +557,7 @@ function drawHUD(t) {
   // 地區
   const b = BIOMES[run.biome];
   text(c, `${b.name}${G.room && G.room.scene && G.room.type !== 'rest' ? '．' + G.room.scene.name : ''}　${run.roomNo} / ${ROOMS_PER_BIOME}${run.heat ? '　禁制 ' + run.heat : ''}`, vw / 2, vh - 14 * u - G.safeBottom, 12 * u, 'rgba(255,255,255,0.55)', 'center', 500);
+  drawRoute(c, vw / 2, top + 62 * u, u);
   // 英雄試煉的進度
   const trh = G.room && trialHudText(G.room); if (trh) text(c, trh[0], vw / 2, top + 64 * u, 16 * u, trh[1], 'center', 900);
   // 首領血條
@@ -600,6 +604,17 @@ function drawHUD(t) {
   }
   drawControls(t, u);
 }
+/* 路線圖：剛進房與門打開時，在畫面上方顯示這一層走到哪裡 */
+function drawRoute(c, cx, y, u) {
+  const room = G.room, run = G.run; if (window.BT || !run.route || G.banner || room.trial && room.trial.state === 'run') return;
+  const age = G.t - (room.t0 || 0), open = room.doors.some(d => d.open), a = open ? Math.min(1, (G.t - (room.doorT || 0)) * 3) : clamp(Math.min(age * 3, 4 - age), 0, 1); if (a <= 0) return;
+  const ns = routeNodes(), gap = Math.min(21 * u, G.vw * 0.56 / ns.length), x0 = cx - gap * (ns.length - 1) / 2; c.save(); c.globalAlpha = a * 0.95;
+  c.strokeStyle = 'rgba(255,233,176,0.35)'; c.lineWidth = 2 * u; c.beginPath(); c.moveTo(x0, y); c.lineTo(x0 + gap * (ns.length - 1), y); c.stroke();
+  ns.forEach((n, i) => { const x = x0 + gap * i, r = (n.cur ? 9.5 : 7) * u; c.fillStyle = 'rgba(8,5,14,0.92)'; circ(c, x, y, r); c.strokeStyle = n.cur ? '#fff3c8' : n.elite ? '#ff5a4a' : n.done ? rgba(n.col, 0.55) : rgba(n.col, 0.9); c.lineWidth = (n.cur ? 2 : 1.3) * u; c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke(); if (n.icon) { c.globalAlpha = a * (n.done ? 0.5 : 1); drawIcon(c, n.icon, x, y, r * 1.35, n.col); c.globalAlpha = a * 0.95; } });
+  c.restore();
+}
+/* 門牌：打開的門上寫清楚通往哪裡 */
+function doorName(d) { return d.nextBiome ? BIOMES[G.run.biome + 1].name : d.type === 'boss' ? '首領' : rewardName(d.reward).replace('盧恩符石．', '符石．').replace('（菁英）', '') + (d.elite ? '．菁英' : ''); }
 function drawControls(t, u) {
   const c = ctx, P = G.P, calm = isCalm();
   for (const b of G.btns) {

@@ -174,3 +174,6 @@ h4 { font-size: 15px; color: #a8e8c0; text-align: left; letter-spacing: 0.14em; 
 .item.fate .fq { font-style: italic; color: #d8c8f0; } .item.fate.cur { border-color: #c9a8ff; background: rgba(50, 30, 80, 0.45); } .item.fate.locked .info { opacity: 0.62; }
 .para.got { color: #e2ccff; background: rgba(80, 50, 130, 0.35); border: 1px solid rgba(201, 168, 255, 0.4); border-radius: 10px; padding: 8px 10px; }
 .btn small { display: block; font-size: 11px; opacity: 0.75; letter-spacing: 0.04em; }
+/* 暫停畫面的路線圖 */
+.route { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; } .route span { width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid var(--c); background: rgba(8, 5, 14, 0.8); display: grid; place-items: center; } .route img { width: 20px; height: 20px; margin: 0; }
+.route .done { opacity: 0.5; } .route .el { border-color: #ff5a4a; } .route .cur { border-color: #fff3c8; box-shadow: 0 0 10px rgba(255, 233, 176, 0.6); }

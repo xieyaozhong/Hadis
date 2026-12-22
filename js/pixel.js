@@ -147,6 +147,10 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
     shell(x, X, Y, r) { x.fillStyle = r < 0.5 ? '#f0d8c8' : '#e8b8c8'; x.fillRect(X, Y + 1, 4, 2); x.fillRect(X + 1, Y, 2, 1); x.fillStyle = '#a88a7a'; x.fillRect(X + 1, Y + 1, 1, 2); x.fillRect(X + 3, Y + 1, 1, 1); },
     star(x, X, Y) { x.fillStyle = '#ff9a4a'; x.fillRect(X + 1, Y, 1, 3); x.fillRect(X, Y + 1, 3, 1); x.fillRect(X - 1, Y + 2, 1, 1); x.fillRect(X + 3, Y + 2, 1, 1); },
     stars(x, X, Y, r) { const pts = [[0, 0], [7 + (r * 6 | 0), -4], [13, 5 - (r * 6 | 0)], [20 + (r * 4 | 0), 1]]; x.strokeStyle = 'rgba(200,180,255,0.3)'; x.lineWidth = 1; x.beginPath(); pts.forEach((p, i) => i ? x.lineTo(X + p[0] + 0.5, Y + p[1] + 0.5) : x.moveTo(X + 0.5, Y + 0.5)); x.stroke(); for (const p of pts) { x.fillStyle = 'rgba(210,190,255,0.6)'; x.fillRect(X + p[0] - 1, Y + p[1], 3, 1); x.fillRect(X + p[0], Y + p[1] - 1, 1, 3); x.fillStyle = '#ffffff'; x.fillRect(X + p[0], Y + p[1], 1, 1); } },
+    thorn(x, X, Y, r) { x.fillStyle = '#3a5a2a'; for (let i = 0; i < 8; i++) x.fillRect(X + i, Y + Math.round(Math.sin(i * 0.9 + r * 6) * 1.5), 1, 1); x.fillStyle = r < 0.4 ? '#d84a6a' : '#7ab04a'; x.fillRect(X + 2, Y - 2, 1, 1); x.fillRect(X + 6, Y + 2, 1, 1); },
+    ash(x, X, Y, r) { x.fillStyle = 'rgba(20,14,12,0.5)'; x.fillRect(X, Y + 1, 7, 2); x.fillRect(X + 1, Y, 5, 4); x.fillStyle = 'rgba(190,180,170,0.45)'; x.fillRect(X + 2, Y + 1, 2, 1); if (r < 0.35) { x.fillStyle = '#ff8a3a'; x.fillRect(X + 4, Y + 2, 1, 1); } },
+    plank(x, X, Y, r) { const L = 9 + (r * 8 | 0); x.fillStyle = '#2a1c12'; x.fillRect(X, Y, L, 4); x.fillStyle = '#6a4a2e'; x.fillRect(X, Y, L, 3); x.fillStyle = '#8a6640'; x.fillRect(X, Y, L - 3, 1); x.fillStyle = '#2a1c12'; x.fillRect(X + 1, Y + 1, 1, 1); x.fillRect(X + L - 2, Y + 1, 1, 1); },
+    frost(x, X, Y, r) { x.fillStyle = 'rgba(230,246,255,0.6)'; const L = 3 + (r * 2 | 0); x.fillRect(X - L, Y, L * 2 + 1, 1); x.fillRect(X, Y - L, 1, L * 2 + 1); for (let i = 1; i < L; i++) { x.fillRect(X - i, Y - i, 1, 1); x.fillRect(X + i, Y - i, 1, 1); x.fillRect(X - i, Y + i, 1, 1); x.fillRect(X + i, Y + i, 1, 1); } },
     rune(x, X, Y, r) { x.fillStyle = 'rgba(216,192,255,0.6)'; x.fillRect(X, Y, 1, 8); for (let i = 0; i < 4; i++) x.fillRect(X - 2 + ((r * 10 + i) % 2 | 0) * 2, Y + 1 + i * 2, 3, 1); }
   };
   /* 場景裡擋路的大件：巨菇、枯樹、珊瑚、水晶、石筍（不指定時用立石） */
@@ -156,6 +160,21 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
     if (kind === 'shroom') { const sw = Math.max(4, w * 0.3 | 0), ch = Math.max(6, h * 0.42 | 0), cw = w + 8; R('#e8e0d0', cx - sw / 2, by - h + ch - 2, sw, h - ch + 2); R('#c8bea8', cx + sw / 2 - 2, by - h + ch, 2, h - ch); for (let j = 0; j < ch; j++) { const hw = cw / 2 * Math.sin((j + 1) / ch * Math.PI * 0.5); R(j < ch * 0.4 ? '#b48cff' : '#8a6ae0', cx - hw, by - h + j, hw * 2, 1); } for (let i = 0; i < 5; i++) R('#f4e8ff', cx - cw * 0.3 + rn(i) * cw * 0.6, by - h + 3 + rn(i + 9) * (ch - 6), 2, 2); R('#5a3ab0', cx - cw / 2 + 1, by - h + ch - 1, cw - 2, 1); }
     else if (kind === 'tree') { const tw = Math.max(4, w * 0.36 | 0); for (let j = 0; j < h; j++) { const t = j / h, ww = tw * (0.6 + 0.5 * t) + (t > 0.85 ? (t - 0.85) * 30 : 0), lean = Math.sin(seed + j * 0.2) * 1.5; R('#4a3a2a', cx - ww / 2 + lean, by - h + j, ww, 1); R('#6a543c', cx - ww / 2 + lean, by - h + j, ww * 0.3, 1); } for (let i = 0; i < 4; i++) { const y0 = by - h + 3 + i * (h * 0.14), sd = i % 2 ? 1 : -1, L = w * 0.4 + rn(i) * w * 0.3; for (let k = 0; k < L; k++) R('#4a3a2a', cx + sd * k, y0 - k * 0.6, 1, 2); R('#3a2c20', cx + sd * L, y0 - L * 0.6 - 3, 1, 3); } }
     else if (kind === 'coral') { for (let i = -2; i <= 2; i++) { const bh = h * (0.5 + rn(i + 3) * 0.5), bx = cx + i * (w * 0.2), col = i % 2 ? '#e86a7a' : '#f09aa0'; for (let j = 0; j < bh; j++) R(col, bx + Math.sin(seed + i + j * 0.25) * 1.6 - 1, by - j, j > bh * 0.8 ? 2 : 3, 1); R('#ffd0d0', bx - 1, by - bh, 2, 2); } R('#b84a5a', cx - w * 0.45, by - 2, w * 0.9, 3); }
+    else if (kind === 'thorn') {                              // 盤成一團的巨大荊棘，開著暗紅的花
+      for (let k = 0; k < 4; k++) { const bh = h * (0.7 + rn(k) * 0.3); for (let j = 0; j < bh; j++) { const q = j / bh, X = cx + Math.sin(j * 0.17 + k * 1.7 + seed) * w * 0.42 * (1 - q * 0.35), ww = 4 - q * 2; R(k % 2 ? '#2f4a22' : '#3f6230', X - ww / 2, by - j, ww, 1); if (j % 6 === k) { R('#c8d8a0', X + (k % 2 ? 2 : -3), by - j, 2, 1); } } }
+      for (let i = 0; i < 6; i++) { const X = cx + (rn(i + 9) - 0.5) * w, Y = by - h * (0.25 + rn(i + 20) * 0.7); R('#a82a4a', X - 1, Y, 3, 3); R('#f07a90', X, Y, 1, 1); R('#5a8a3a', X - 3, Y + 2, 2, 1); } }
+    else if (kind === 'coffin') {                             // 立著的石棺：刻著雙手交疊的王
+      const cw = Math.max(14, w * 0.8 | 0), x0 = cx - cw / 2, t0 = by - h; R('#4a4636', x0 - 1, by - 4, cw + 2, 5); R('#8a8468', x0, t0 + 3, cw, h - 5); R('#a8a284', x0, t0 + 3, 3, h - 5); R('#5e5a46', x0 + cw - 3, t0 + 3, 3, h - 5); R('#8a8468', x0 + 2, t0, cw - 4, 3); R('#a8a284', x0 + 2, t0, cw - 4, 1);
+      const fy = t0 + 7; R('#c8c0a0', cx - 3, fy, 6, 7); R('#f2c14a', cx - 4, fy - 2, 8, 2); R('#f2c14a', cx - 4, fy - 4, 1, 2); R('#f2c14a', cx - 1, fy - 4, 2, 2); R('#f2c14a', cx + 3, fy - 4, 1, 2); R('#3a3628', cx - 2, fy + 3, 1, 1); R('#3a3628', cx + 1, fy + 3, 1, 1); R('#c8c0a0', cx - 5, fy + 9, 10, h * 0.42); R('#5e5a46', cx - 4, fy + 12, 8, 1); R('#5e5a46', cx - 3, fy + 14, 6, 1); R('#d8e0ea', cx - 0.5, fy + 14, 1, h * 0.3); R('#f2c14a', cx - 2, fy + 15, 4, 1); }
+    else if (kind === 'ruin') {                               // 燒剩的屋角：焦黑的柱子、半堵土牆
+      const bw = w * 0.9; for (let i = 0; i < bw; i++) { const bh = h * (0.3 + 0.12 * Math.sin(i * 0.5 + seed)) + (rn(i) * 2); R(i % 7 < 1 ? '#3a2e26' : '#6a5a4c', cx - bw / 2 + i, by - bh, 1, bh); R('#8a7866', cx - bw / 2 + i, by - bh, 1, 1); }
+      for (const [dx, k] of [[-0.36, 1], [0.05, 0.72], [0.36, 0.88]]) { const X = cx + dx * w, bh = h * k; R('#1e1612', X - 2, by - bh, 5, bh); R('#3e2e24', X - 2, by - bh, 2, bh); R('#ff8a3a', X - 1, by - bh, 1, 2); R('#ffd06a', X + 1, by - bh + 1, 1, 1); } R('#2a1e18', cx - w * 0.42, by - h * 0.8, w * 0.8, 3); R('#4a382c', cx - w * 0.42, by - h * 0.8, w * 0.8, 1); }
+    else if (kind === 'brazier') {                            // 鐵火盆：三腳架上燒著炭火
+      const bh = h * 0.62; for (const s of [-1, 0, 1]) for (let j = 0; j < bh; j++) R('#2a2428', cx + s * (w * 0.14 + j * 0.0 + (1 - j / bh) * w * 0.2) - 1, by - j, 3, 1); for (let j = 0; j < 9; j++) { const hw = w * 0.48 * Math.cos(j / 9 * 1.1); R(j < 2 ? '#8a7a70' : '#4a4048', cx - hw, by - bh - 8 + j, hw * 2, 1); }
+      for (let i = 0; i < w * 0.8; i++) { const fh = 3 + rn(i) * 5 + Math.sin(i / (w * 0.8) * Math.PI) * h * 0.24, X = cx - w * 0.4 + i; R('#d8401a', X, by - bh - 7 - fh, 1, fh); R('#ff8a2a', X, by - bh - 7 - fh * 0.7, 1, fh * 0.7); R('#ffe07a', X, by - bh - 7 - fh * 0.35, 1, fh * 0.35); } }
+    else if (kind === 'mast') {                               // 沉船殘骸：斷桅、破帆與船肋
+      for (const s of [-1, 1]) for (let j = 0; j < h * 0.55; j++) { const q = j / (h * 0.55), X = cx + s * w * (0.46 - 0.2 * q * q); R('#4a3422', X - 2, by - j, 4, 1); R('#6e5034', X - 2, by - j, 1, 1); }
+      R('#3a281a', cx - 2, by - h, 5, h); R('#7a5a3a', cx - 2, by - h, 2, h); R('#5a4028', cx - w * 0.45, by - h * 0.82, w * 0.9, 2); for (let i = 0; i < w * 0.7; i++) { const L = h * (0.22 + 0.12 * Math.sin(i * 0.9 + seed)); R(i % 5 ? '#b8b4a0' : '#98947e', cx - w * 0.35 + i, by - h * 0.82 + 2, 1, L); } for (let j = 0; j < 4; j++) R('#5a9aa8', cx - 3, by - 3 - j * 5, 6, 1); }
     else { const cr = kind === 'crystal', col = cr ? '#b48cff' : pal.stone, hi = cr ? '#f0e0ff' : shade(pal.stone, 0.25), lo = cr ? '#6a4ad0' : shade(pal.stone, -0.35); for (let i = -1; i <= 1; i++) { const sh = h * (i ? 0.55 + rn(i + 2) * 0.2 : 1), sw = w * (i ? 0.3 : 0.46), bx = cx + i * w * 0.3; for (let j = 0; j < sh; j++) { const hw = Math.max(0.5, sw / 2 * (j / sh)); R(col, bx - hw, by - sh + j, hw * 2, 1); R(hi, bx - hw, by - sh + j, hw * 0.5, 1); R(lo, bx + hw * 0.6, by - sh + j, hw * 0.4, 1); } } }
     return outline(c);
   }
@@ -237,6 +256,33 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
   }
   function drawCrom(c, e, t) { PB.crom(c, e, t, P2, shadow); }
   /* 隨機事件的道具（像素）：許願井、仙女環、寶箱、奧格姆石碑、血誓祭壇 */
+  /* ---------- 機關 ---------- */
+  function ellPatch(h) {                                     // 淺水與薄冰：先畫好一片，之後只補反光
+    const w = Math.round(h.rx * 2 * K), hh = Math.round(h.ry * 2 * K), cv = mk(w + 4, hh + 4), x = cv.getContext('2d'), ice = h.k === 'ice', cols = ice ? ['#d8f0ff', '#9cc8ec', '#b8dcf6'] : G.room.scene.name === '泥炭沼地' ? ['#6a7230', '#3a401a', '#4a5222'] : ['#5aa8b8', '#1c4a5e', '#2a667a'];
+    for (let Y = 0; Y < hh + 4; Y++) for (let X = 0; X < w + 4; X++) { const dx = (X - w / 2 - 2) / (w / 2), dy = (Y - hh / 2 - 2) / (hh / 2), an = Math.atan2(dy, dx), d = (h.rx > h.ry * 3 ? Math.pow(Math.pow(Math.abs(dx), 6) + Math.pow(Math.abs(dy), 6), 1 / 6) + Math.sin(X * 0.35 + h.s) * 0.04 : Math.hypot(dx, dy)) + Math.sin(an * 3 + h.s) * 0.05 + Math.sin(an * 7 + h.s * 2) * 0.03; if (d > 1) continue; x.globalAlpha = ice ? 0.62 : 0.72; x.fillStyle = d > 0.92 ? cols[0] : d > 0.8 ? cols[1] : cols[2]; x.fillRect(X, Y, 1, 1); }
+    if (ice) { x.globalAlpha = 0.7; x.fillStyle = '#ffffff'; for (let i = 0; i < w * hh / 160; i++) { const a = Math.random() * TAU, q = Math.sqrt(Math.random()) * 0.72, X = w / 2 + Math.cos(a) * q * w / 2, Y = hh / 2 + Math.sin(a) * q * hh / 2, L = 3 + Math.random() * 5; for (let j = 0; j < L; j++) x.fillRect(X + j | 0, Y - j * 0.6 | 0, 1, 1); } }
+    return cv;
+  }
+  function hazGround(c, t) {
+    const room = G.room; if (!room.haz) return; const on = room.hzOn === undefined ? 1 : room.hzOn;
+    for (const h of room.haz) {
+      if (h.k === 'water' || h.k === 'ice') { if (!h.cv) h.cv = ellPatch(h); const [x, y] = P2(h.x, h.y); c.drawImage(h.cv, x - (h.cv.width >> 1), y - (h.cv.height >> 1)); if (h.k === 'water') { c.fillStyle = 'rgba(230,250,255,0.55)'; for (let i = 0; i < 7; i++) { const k = Math.sin(t * 1.3 + i * 2.1 + h.s), a = i * 2.4; if (k > 0) c.fillRect(Math.round(x + Math.cos(a) * h.rx * K * 0.6), Math.round(y + Math.sin(a) * h.ry * K * 0.6), 2 + Math.round(k * 4), 1); } } }
+      else if (h.k === 'spike') { const st = room.cleared && !room.special || on < 0.5 ? 0 : spikeState(h), cy = ((room.hzT || 0) + h.ph) % HAZ_SPIKE.per, f = st === 0 ? 0 : st === 1 ? (Math.sin(t * 26) > 0 ? 1 : 0) : cy - HAZ_SPIKE.up < 0.06 ? 2 : HAZ_SPIKE.per - cy < 0.1 ? 1 : 3, r = T['floor_spikes_anim_f' + f];
+        for (let X = h.x; X < h.x + h.w - 1; X += 45) for (let Y = h.y; Y < h.y + h.h - 1; Y += 45) { const [x, y] = P2(X, Y); c.drawImage(img, r[0], r[1], r[2], r[3], x, y, 16, 16); if (st === 1) { c.fillStyle = 'rgba(255,90,70,0.22)'; c.fillRect(x, y, 16, 16); } }
+        if (st === 1) { const [x, y] = P2(h.x, h.y); c.strokeStyle = 'rgba(255,110,90,0.8)'; c.lineWidth = 1; c.strokeRect(x + 0.5, y + 0.5, h.w / 45 * 16 - 1, h.h / 45 * 16 - 1); } }
+      else if (h.k === 'geyser') { const [x, y] = P2(h.x, h.y), st = on < 0.5 ? 0 : geyState(h), cy = ((room.hzT || 0) + h.ph) % HAZ_GEY.per;
+        c.fillStyle = OUT; c.beginPath(); c.ellipse(x, y, 9, 6, 0, 0, TAU); c.fill(); c.fillStyle = '#5a5a62'; c.beginPath(); c.ellipse(x, y, 8, 5, 0, 0, TAU); c.fill(); c.fillStyle = '#14100e'; c.beginPath(); c.ellipse(x, y, 5, 3, 0, 0, TAU); c.fill(); c.fillStyle = h.col; c.fillRect(x - 2, y, 4, 1);
+        if (st === 1) { const k = (cy - HAZ_GEY.warn) / (HAZ_GEY.up - HAZ_GEY.warn), R0 = HAZ_GEY.r * K; c.fillStyle = 'rgba(255,90,60,' + (0.1 + 0.2 * k) + ')'; c.beginPath(); c.arc(x, y, R0 * k, 0, TAU); c.fill(); c.strokeStyle = 'rgba(255,120,90,0.9)'; c.lineWidth = 1; c.beginPath(); c.arc(x, y, R0, 0, TAU); c.stroke(); c.fillStyle = h.col; for (let i = 0; i < 5; i++) { const q = (t * 2.4 + i * 0.2) % 1; c.fillRect(Math.round(x + Math.sin(i * 2.2) * 5), Math.round(y - q * 9), 2, 2); } } }
+    }
+  }
+  function hazTall(c, t, list) {                             // 會和角色前後遮擋的部分：荊棘、噴柱、旋轉的火球
+    const room = G.room; if (!room.haz) return; const on = room.hzOn === undefined ? 1 : room.hzOn;
+    for (const h of room.haz) {
+      if (h.k === 'bramble' && !h.cut) list.push({ y: h.y - 6, f: () => { const [x, y] = P2(h.x, h.y), R = (col, X, Y, w, q) => { c.fillStyle = col; c.fillRect(Math.round(X), Math.round(Y), w, q); }; for (let k = 0; k < 3; k++) for (let i = -7; i <= 7; i++) { const X = x + i, Y = y - 3 - k * 3 + Math.sin(i * 0.8 + k * 2 + h.s * 9) * 2.4 + i * i * 0.05; R(OUT, X, Y + 1, 1, 2); R(k === 1 ? '#6a9a44' : '#456e30', X, Y, 1, 2); if ((i + k * 2 + 9) % 5 === 0) R('#d8e8b0', X, Y - 2, 1, 2); } R(h.s < 0.5 ? '#d83a5a' : '#b87ae0', x - 3 + h.s * 6, y - 10, 2, 2); } });
+      else if (h.k === 'geyser' && on > 0.5 && geyState(h) === 2) list.push({ y: h.y + 4, f: () => { const [x, y] = P2(h.x, h.y), q = (((room.hzT || 0) + h.ph) % HAZ_GEY.per - HAZ_GEY.up) / (HAZ_GEY.per - HAZ_GEY.up), H = Math.sin(Math.min(1, q * 1.6) * Math.PI * 0.62) * 44; glowPx(c, x, y - 12, 26, h.col); for (let j = 0; j < H; j++) { const w = 6 + (j > H - 9 ? (j - H + 9) * 1.1 : 0) + Math.sin(j * 0.7 - t * 30) * 1.6; c.fillStyle = h.col; c.fillRect(Math.round(x - w), y - j, Math.round(w * 2), 1); c.fillStyle = '#fff6dc'; c.fillRect(Math.round(x - w * 0.4), y - j, Math.max(1, Math.round(w * 0.8)), 1); } } });
+      else if (h.k === 'bar' && on > 0.05) for (let a = 0; a < h.arms; a++) for (let i = 0; i < h.n; i++) { const q = (54 + i * 34) * h.len * on, an = h.ang + a * TAU / h.arms, X = h.x + Math.cos(an) * q, Y = h.y + Math.sin(an) * q; if (h.len < 0.15) continue; list.push({ y: Y, f: () => { const [x, y] = P2(X, Y, 14), r = 4 + (Math.sin(t * 14 + i * 1.7) > 0 ? 1 : 0); c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(x - 3, y + 5, 6, 2); glowPx(c, x, y, 10, h.col); c.fillStyle = OUT; c.fillRect(x - r, y - r + 1, r * 2, r * 2 - 2); c.fillRect(x - r + 1, y - r, r * 2 - 2, r * 2); c.fillStyle = h.col; c.fillRect(x - r + 1, y - r + 1, r * 2 - 2, r * 2 - 2); c.fillStyle = '#fff6dc'; c.fillRect(x - 1, y - 1, 3, 2); } }); }
+    }
+  }
   function propPx(c, o, x, y, t) {
     const R = (col, X, Y, w, h) => { c.fillStyle = col; c.fillRect(Math.round(X), Math.round(Y), w, h); }, tl = (n, X, Y) => { const r = T[n]; if (r) c.drawImage(img, r[0], r[1], r[2], r[3], Math.round(X), Math.round(Y), r[2], r[3]); };
     if (o.kind === 'wishwell') {
@@ -266,6 +312,12 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
       R(OUT, x - 4, y - 16, 8, 4); R('#6a1a1a', x - 3, y - 15, 6, 2); R(o.lit ? '#ff2a2a' : '#a01818', x - 2, y - 15, 4, 1);   // 血碗
       for (const sx of [-11, 10]) { R('#e8e0c8', x + sx, y - 17, 2, 4); R('#ffd76a', x + sx, y - 19 - (Math.sin(t * 9 + sx) > 0 ? 1 : 0), 2, 2); }   // 蠟燭
       if (!o.used || o.lit) glowPx(c, x, y - 12, 12, '#ff4a4a');
+    } else if (o.kind === 'pedestal') {                       // 獎勵台：石座上浮著獎勵的圖示
+      const col = rewardColor(o.reward), on = !o.used; shadow(c, x, y, 11); R(OUT, x - 10, y - 12, 20, 13); R('#6a7078', x - 9, y - 11, 18, 11); R('#9aa0a8', x - 9, y - 11, 18, 3); R('#4a5058', x + 6, y - 8, 3, 8); R(on ? col : '#4a5058', x - 5, y - 6, 10, 1); R(on ? col : '#4a5058', x - 1, y - 7, 2, 4);
+      if (on) { const f = Math.round(Math.sin(t * 2.4 + o.x) * 2); glowPx(c, x, y - 24 + f, 15, col); c.fillStyle = 'rgba(8,5,14,0.8)'; c.beginPath(); c.arc(x, y - 24 + f, 9, 0, TAU); c.fill(); }
+    } else if (o.kind === 'riftgate') {                       // 仙丘裂隙：地面裂開的一道光
+      const w = 5 + Math.round(Math.sin(t * 3) * 1), hh = 30; shadow(c, x, y, 12); glowPx(c, x, y - 14, 24, '#c9a8ff'); for (let j = 0; j < hh; j++) { const q = j / hh, hw = Math.max(1, w * Math.sin(Math.PI * (0.12 + q * 0.88)) + Math.sin(j * 0.8 + t * 6) * 0.8); R('#5a3aa0', x - hw - 1, y - j, hw * 2 + 2, 1); R('#c9a8ff', x - hw, y - j, hw * 2, 1); R('#ffffff', x - hw * 0.4, y - j, Math.max(1, hw * 0.8), 1); }
+      for (let i = 0; i < 6; i++) { const k = (t * 0.5 + i * 0.17) % 1; R(i % 2 ? '#f0d8ff' : '#9ff5d0', x + Math.sin(i * 2.3 + t) * 12, y - k * 34, 1, 1); }
     } else if (o.kind === 'trialstone') {                     // 英雄之石：高大的立石，刻著三曲旋紋；試煉中脈動，結束後黯淡
       const tr = G.room && G.room.trial, T = TRIALS[tr ? tr.kind : o.trial], st = tr ? tr.state : 'idle', on = st !== 'done', pulse = st === 'run' ? 0.5 + 0.5 * Math.sin(t * 8) : 0.5 + 0.5 * Math.sin(t * 2.2);
       const col = st === 'done' && !tr.ok ? '#6a7078' : T.color;
@@ -385,7 +437,7 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
     const v = x.createRadialGradient(mx + pw / 2, my + ph / 2, Math.min(pw, ph) * 0.3, mx + pw / 2, my + ph / 2, Math.max(pw, ph) * 0.8); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.5)'); x.fillStyle = v; x.fillRect(0, 0, c.width, c.height);
     x.globalCompositeOperation = 'source-over';
     room.cv = c; room.cvRS = K; room.cvOx = mx / K; room.cvOy = my / K; room.cv3d = false; room.pxMx = mx; room.pxMy = my;
-    room.pillars.forEach((p, i) => { const w = Math.round(p.r * 2 * K), h = Math.round(p.r * K * 3.4) + (i % 3) * 3; p.px = prop(sc.prop, w, h, rpal, i * 1.7 + 0.3) || stone(w, h, rpal, b, i * 1.7); });
+    room.pillars.forEach((p, i) => { const w = Math.round(p.r * 2 * K), h = Math.round(p.r * K * 3.4) + (i % 3) * 3; p.px = (p.bar ? null : prop(sc.prop, w, h, rpal, i * 1.7 + 0.3)) || stone(w, h, rpal, b, i * 1.7); });
     return true;
   };
 
@@ -403,6 +455,7 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
       const [x, y] = tc.wall === 'y' ? P2(tc.p, 0, 58) : P2(-6, tc.p, 10), f = Math.floor(t * 9 + tc.p) % 3; c.fillStyle = '#2a2026'; c.fillRect(x - 1, y + 2, 3, 5); c.fillStyle = pal.glow; c.fillRect(x - 2, y - 3 - (f === 1 ? 1 : 0), 5, 5); c.fillStyle = '#fff3c0'; c.fillRect(x - 1, y - 1, 3, 3); c.fillRect(x, y - 4 - (f === 2 ? 1 : 0), 1, 2);
       c.globalCompositeOperation = 'lighter'; c.fillStyle = rgba(pal.glow, 0.1 + 0.03 * f); c.beginPath(); c.arc(x, y + 4, 16, 0, TAU); c.fill(); c.globalCompositeOperation = 'source-over';
     }
+    hazGround(c, t);
     drawGround(t);                                          // 預警圈、熔岩、召喚陣沿用向量畫法，畫在低解析度上自然成了像素
     c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = false;
     const list = [], now = new Set();
@@ -410,6 +463,7 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
       const dy = p.y - P.y, hide = !P.dead && dy > 0 && dy < 130 && Math.abs(p.x - P.x) < p.r + 22; p.a = lerp(p.a === undefined ? 1 : p.a, hide ? 0.4 : 1, 0.2);
       list.push({ y: p.y, f: () => { const [x, y] = P2(p.x, p.y), s = p.px; if (!s) return; shadow(c, x, y - 1, s.width * 0.5); c.globalAlpha = p.a; c.drawImage(s, x - (s.width >> 1), y - s.height + 3); c.globalAlpha = 1; } });
     }
+    hazTall(c, t, list);
     for (const o of room.objs) list.push({ y: o.y, f: () => {
       const [x, y] = P2(o.x, o.y);
       if (o.kind === 'npctalk') return;

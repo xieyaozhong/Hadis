@@ -1,6 +1,6 @@
 'use strict';
 /* ===== 英雄試煉 =====
- * 每一層的中段有機會出現一扇「英雄試煉」的門（每層最多一次）。房間中央立著一塊英雄之石，碰了才開始：
+ * 每一層第四間的岔路上，可能有一扇「英雄試煉」的門。房間中央立著一塊英雄之石，碰了才開始：
  *   堅守之石：撐過 30 秒，敵人不斷湧出
  *   疾戰之石：時限內打倒指定數量的敵人
  *   無瑕之石：打完兩波敵人，過程中一下都不能被打中
@@ -11,10 +11,6 @@ const TRIALS = {
   blitz: { name: '疾戰之石', color: '#ffe066', sub: r => `40 秒內打倒 ${r.trial.goal} 名敵人`, dur: 40 },
   flawless: { name: '無瑕之石', color: '#8fe8ff', sub: () => '打倒兩波敵人，過程中不能被擊中' }
 };
-function trialDoor(opts, n) {                                // openDoors 用：把一扇普通戰鬥門換成試煉門
-  const run = G.run; if (window.BT || n < 3 || n > ROOMS_PER_BIOME - 2 || G.room.type === 'trial' || (run.trialB || {})[run.biome] || Math.random() > 0.3) return;
-  const o = opts.find(x => x.type === 'combat' && !x.elite); if (o) { o.type = 'trial'; o.reward = { type: 'trial' }; }
-}
 function trialSetup(room) {
   const run = G.run, kind = pick(Object.keys(TRIALS)); (run.trialB = run.trialB || {})[run.biome] = true;
   room.waves = []; room.cleared = true;                     // 房間本身算「清空」：才能和石頭互動；門要等試煉結束才開
