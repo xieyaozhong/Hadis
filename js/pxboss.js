@@ -720,6 +720,17 @@ const PB = (function () {
     blit(c, s, x, y, flip, al, clip, fl);
     if (clip >= 1) wield(c, MAUL, x + dir * h[0], y + h[1], dir * (wu ? -0.9 : stk ? 2.1 : 0.35), fl);
   };
+  /* 預先畫好：首領與小首領的每個姿勢第一次出現時要現場畫，會頓一下。趁營火房或前幾波敵人時，每幀先畫一張放進快取 */
+  api.warmList = function (e0) {
+    const c = mk(260, 260).getContext('2d'), out = [];
+    const flags = e0.kind === 'cethlenn' ? [{ last: 'sweep' }, { last: 'mark' }, {}] : e0.kind === 'dullahan' ? [{ mounted: true }, { mounted: false }] : [{}];
+    for (const phase of [0, 1]) for (const fl of flags) for (const anim of [null, 'windup', 'strike', 'roar']) for (const moving of [false, true]) for (let i = 0; i < 6; i++) {
+      const e = Object.assign({ x: 0, y: 0, r: 30, t: 0, alpha: 1, facing: 0, mode: moving ? 'dir' : 'still', armor: 0, hp: 1, maxHp: 1 }, e0, fl, { phase, anim, moving });
+      out.push(() => { const o = [PX.ox, PX.oy]; try { (e.mini ? api.drawMini : api.draw).call(api, c, e, i * 0.115, 130, 200, false, false, 1, 1, null); } catch (err) { /* 少了欄位就算了，之後照常現畫 */ } c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; PX.ox = o[0]; PX.oy = o[1]; });
+    }
+    return out;
+  };
+  api.cacheSize = () => Object.keys(cache).length;
   api.crom = function (c, e, t, P2, shadow) {
     const fl = e.flash > 0, wu = e.anim === 'windup', list = e.segs.map((s, i) => ({ s, i })).sort((p, q) => p.s.y - q.s.y);
     for (const { s, i } of list) { const [x, y] = P2(s.x, s.y), r = Math.max(5, Math.round(s.r * PX.K)), sp = get('cs' + r + (i & 1), () => cromSeg(r, i & 1)); shadow(c, x, y, r); blit(c, sp, x, y - Math.round(Math.sin(t * 4 + i * 0.7)), false, 1, 1, fl); }

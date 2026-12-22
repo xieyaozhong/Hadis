@@ -16,7 +16,7 @@ function screenToWorld(px, py) { return unIso((px - G.vw / 2 - G.shakeX) / G.Z +
 const mouseAim = () => !Input.touch && Input.mouseUsed;
 
 /* ===== 小工具／特效 ===== */
-function shake(n) { G.shakeAmt = Math.max(G.shakeAmt, n); }
+function shake(n) { G.shakeAmt = Math.max(G.shakeAmt, n * (SAVE.shake === undefined ? 1 : SAVE.shake)); }
 function hitstop(t) { G.hitstopT = Math.max(G.hitstopT, t); }
 /* ===== 打擊感：鏡頭頓挫、手機震動、命中火花、受擊位移 ===== */
 function kick(ang, n) { const a = scrAng(ang), k = G.kick; k.x += Math.cos(a) * n; k.y += Math.sin(a) * n; const m = Math.hypot(k.x, k.y); if (m > 16) { k.x *= 16 / m; k.y *= 16 / m; } }   // 鏡頭往打擊方向頓一下再彈回
@@ -451,14 +451,15 @@ function updatePlayer(dt) {
   if (P.dashT <= 0) {
     const room = G.room; let hot = room.lava.some(l => Math.hypot(P.x - l.x, P.y - l.y) < l.r - 6);
     if (!hot) hot = G.zones.some(z => z.from === 'e' && z.kind !== 'bog' && Math.hypot(P.x - z.x, P.y - z.y) < z.r - 6);
-    if (hot) hurtPlayer(4 * G.run.dmgScale, null, true);
+    if (hot) { G.hurtSrc = 'lava'; hurtPlayer(4 * G.run.dmgScale, null, true); }
   }
   P.face = Math.cos(scrAng(P.aim)) >= 0 ? 1 : -1;
 }
 function hurtPlayer(dmg, src, quiet) {
   const P = G.P; if (P.inv > 0 || P.dead || G.state !== 'play') return false;
   if (!quiet && Math.random() < bv('ep_dodge') / 100) { floatText(P.x, P.y, '閃避', '#ffb347'); P.inv = 0.3; return false; }
-  dmg *= 1 - ksv('dragon') / 100;
+  dmg *= 1 - ksv('dragon') / 100; if (SAVE.aid) dmg *= 1 - aidPct() / 100;   // 達努的庇佑
+  if (G.run) G.run.hurtBy = hurtName(src); G.hurtSrc = null;
   const fl = ksv('queen'); if (fl && G.room && !G.room.ksHit) { G.room.ksHit = true; dmg *= 1 - fl / 100; floatText(P.x, P.y - 34, '花冠', '#ffc8ec'); burst(P.x, P.y, 12, '#ffc8ec', { g: -120 }); }   // 每間房第一下由花冠擋掉大半
   dmg = Math.max(1, Math.round(dmg * (1 - bv('br_guard') / 100)));
   P.hp -= dmg; if (G.room) G.room.gHit = true; if (G.room && G.room.trial && G.room.trial.state === 'run') trialHurt(); P.inv = 0.5; G.hurtFlash = 1; shake(11); hitstop(0.09); Sfx.play('hurt'); buzz(45);
@@ -480,7 +481,23 @@ function hurtPlayer(dmg, src, quiet) {
   } else if (P.hp / P.maxHp < 0.3) Story.lowHp();
   return true;
 }
+/* 達努的庇佑（輔助模式）：先減傷 20%，每倒下一次再加 2%，最多 60% */
+function aidPct() { return Math.min(60, 20 + 2 * (SAVE.aidN || 0)); }
+/* 這一下是誰打的：記下名字與類型，倒下時顯示在結算畫面 */
+const HURT_HAZ = { spike: '地刺', geyser: '噴口', bar: '旋焰石', lava: '熔岩' };
+const HURT_TIP = {
+  charger: '看到長條預警時，往旁邊衝刺，別往後退。', melee: '扇形預警亮起後才會揮下去，繞到牠背後最安全。', swarm: '獵犬會先壓低身子，等牠撲過來再側閃。', ranged: '弓手的瞄準線會跟著你，最後一刻再橫向移動。',
+  lobber: '地上的圓圈是落點，走出來就好，不必浪費衝刺。', caster: '彈幕之間有空隙，貼近施法者反而比較好躲。', blink: '暗人消失之後會出現在你背後，看牠不見就先衝刺。', beam: '立石的光束打一條直線，躲到柱子後面也有用。',
+  wisp: '鬼火膨脹時打掉牠，就不會爆。', pounce: '貓妖會撲向你正要去的地方，臨時換方向就能躲開。', summoner: '先解決會召喚的，後排不倒，前排不會少。', warder: '薩滿會替同伴上護甲，優先處理牠。',
+  haz: '機關照固定節奏動作，看它停下來再走；也可以把敵人引進去。', lava: '衝刺可以越過熔岩，但別停在上面。', boss: '首領半血之後會換招，留一次衝刺應付新招式。', mini: '小首領出大招前會停下來，那就是拉開距離的時候。'
+};
+function hurtName(src) {
+  const o = src && (src.owner || src.by || (src.def ? src : null)), nm = e => ({ name: e.mini ? e.mini.name : e.def.name, tip: e.boss ? 'boss' : e.mini ? 'mini' : e.def.ai });
+  if (o && o.def) return nm(o); if (G.hurtSrc) return { name: HURT_HAZ[G.hurtSrc], tip: G.hurtSrc === 'lava' ? 'lava' : 'haz' };
+  if (G.boss && !G.boss.dead) return nm(G.boss); if (G.mini && !G.mini.dead) return nm(G.mini); return { name: '彼世的詛咒' };
+}
 function playerDie() {
+  if (SAVE.aid) SAVE.aidN = (SAVE.aidN || 0) + 1; G.run.fell = true;
   const P = G.P; P.dead = true; P.hp = 0; G.slowT = 1.4; Sfx.play('death'); shake(16);
   burst(P.x, P.y, 40, '#ff4a4a', { s1: 320, l1: 1.1 }); ringFx(P.x, P.y, 200, '#ff4a4a', 0.6);
   after(0.9, () => fadeTo(() => endRun(false)));
@@ -522,7 +539,7 @@ function damageEnemy(e, dmg, o = {}) {
   } else e.hp -= dmg;
   e.flash = 0.13; e.hpShow = 3;
   if (o.hit) { impact(e, o.ang, o.crit || o.final, o.crit ? '#ffe066' : (o.color || '#fff4d6')); if (o.crit) { hitstop(0.09); shake(7); kick(o.ang, 8); } }
-  floatText(e.x, e.y, o.crit ? dmg + '!' : dmg, o.crit ? '#ffe066' : (o.color || '#ffffff'), o.crit);
+  if (SAVE.nums !== false) floatText(e.x, e.y, o.crit ? dmg + '!' : dmg, o.crit ? '#ffe066' : (o.color || '#ffffff'), o.crit);
   Sfx.play(o.crit ? 'crit' : o.final ? 'hitHeavy' : 'hit'); burst(e.x, e.y, o.crit ? 7 : 3, o.color || '#ffd9a0', { s1: 180 });
   const heavy = e.boss || e.def.heavy || e.elite || e.armor > 0;
   if (o.kb && !e.boss && !(e.armor > 0)) { const k = o.kb * (heavy ? 0.35 : 1); e.kx += Math.cos(o.ang) * k; e.ky += Math.sin(o.ang) * k; if (o.slam) e.slamT = 0.6; }
@@ -607,7 +624,7 @@ function updateZones(dt) {
   G.zones = G.zones.filter(z => z.t < z.dur);
 }
 function shoot(e, a, speed, dmg, o = {}) {
-  G.projs.push(Object.assign({ from: 'e', x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: 9, dmg, life: 6, kind: 'orb', color: '#ff5a4a', z: 24, t: 0 }, o));
+  G.projs.push(Object.assign({ from: 'e', x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: 9, dmg, life: 6, kind: 'orb', color: '#ff5a4a', z: 24, t: 0, by: e }, o));
 }
 function updateProjs(dt) {
   const room = G.room, P = G.P;
@@ -682,13 +699,13 @@ function startRun() {
   enterRoom({ type: 'combat', reward: { type: 'boon', god: kd && kd.g === 'god' ? kw : pick(MAIN_GODS) } });
   if (kd) after(1.2, () => notice('佩戴信物：' + kd.name, '#8fe0c8'));
 }
-function resetLists() { G.enemies = []; G.projs = []; G.teles = []; G.zones = []; G.parts = []; G.texts = []; G.slashes = []; G.hits = []; G.cuts = []; G.arrows = []; G.cracks = []; G.hounds = []; G.meteors = []; G.ranger = null; G.says = []; G.booms = []; G.bolts = []; G.lobs = []; G.rings = []; G.timers = []; G.interact = null; }
+function resetLists() { G.enemies = []; G.projs = []; G.teles = []; G.zones = []; G.parts = []; G.texts = []; G.slashes = []; G.hits = []; G.cuts = []; G.arrows = []; G.cracks = []; G.hounds = []; G.meteors = []; G.ranger = null; G.says = []; G.booms = []; G.bolts = []; G.lobs = []; G.rings = []; G.timers = []; G.interact = null; G.boss = G.mini = null; }
 function enterRoom(d) {
   cpSave(d); const run = G.run, P = G.P;
   if (d.nextBiome) { run.biome++; run.roomNo = 0; }
   if (!d.side) { run.roomNo++; run.depth++; routeAdd(d); }   // 仙丘裂隙是岔出去的，不佔房間數
-  run.hpScale = [1, 1.9, 3.0][run.biome] * (1 + 0.04 * (run.roomNo - 1)) * (1 + 0.15 * gv('hide'));
-  run.dmgScale = [1, 1.5, 2.0][run.biome] * (1 + 0.15 * gv('fang'));
+  run.hpScale = [1, 1.5, 2.1][run.biome] * (1 + 0.04 * (run.roomNo - 1)) * (1 + 0.15 * gv('hide'));
+  run.dmgScale = [1, 1.2, 1.45][run.biome] * (1 + 0.15 * gv('fang'));
   if (run.curse > 0 && (d.type === 'combat' || d.type === 'boss')) { run.hpScale *= 1.35; run.dmgScale *= 1.25; run.curse--; after(1.2, () => notice('血誓：敵人更強（還剩 ' + run.curse + ' 間）', '#ff6a6a')); }   // 血誓祭壇的代價
   resetLists();
   const room = G.room = buildRoom(d.type, d.reward, d.elite);
@@ -705,6 +722,7 @@ function enterRoom(d) {
   if (run.gold >= 600) fateSet('rich');
   hazTips(room); if (d.nextBiome) interlude(run.biome); if (d.type === 'spring') openDoors();
   if (d.type === 'rest') { openDoors(); placeNpc('puca', room.W * 0.64, room.H * 0.3, true); }
+  if (PX.on && !window.BT) { const wm = (room.waves || []).flat().find(w => w.mini); if (d.type === 'rest') { const bd = bossDef(); PX.warm(bd.id === 'crom' ? null : { kind: bd.id, boss: true }); } else if (wm) PX.warm({ kind: wm.kind, mini: wm.mini }); }   // 先把等一下要出場的首領畫好，出招才不會頓
   rangerRoll(d, room); eventRoll(d, room);
   if (d.type === 'npc') { const left = WANDERERS.filter(k => !(run.npcs || []).includes(k)), id = pick(left.length ? left : WANDERERS); (run.npcs = run.npcs || []).push(id); placeNpc(id, room.W / 2, room.H * 0.36); notice('邂逅　' + NPCS[id].name, NPCS[id].color); openDoors(); }
   SAVE.stats.best = Math.max(SAVE.stats.best, run.depth);
@@ -763,7 +781,7 @@ function makeWaves(elite) {
   const run = G.run, b = run.biome, n = run.roomNo, pool = BIOME_POOL[b], waves = [];
   const nW = n <= 1 ? 2 : (n >= 4 ? 3 : randi(2, 3));
   for (let w = 0; w < nW; w++) {
-    let budget = [3.3, 6, 8.2][b] + n * 0.75 + w * 0.5 + gv('horde') * 1.3; const list = [];
+    let budget = [3.3, 4.7, 6][b] + n * 0.6 + w * 0.5 + gv('horde') * 1.3; const list = [];
     for (let g = 0; budget > 0.5 && list.length < 9 && g < 60; g++) {
       const k = pick(pool), c = ENEMIES[k].cost; if (c > budget + 0.4) continue;
       if (b === 0 && n < 3 && k === 'fomor') continue;

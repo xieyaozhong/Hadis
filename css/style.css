@@ -177,3 +177,7 @@ h4 { font-size: 15px; color: #a8e8c0; text-align: left; letter-spacing: 0.14em; 
 /* 暫停畫面的路線圖 */
 .route { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; } .route span { width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid var(--c); background: rgba(8, 5, 14, 0.8); display: grid; place-items: center; } .route img { width: 20px; height: 20px; margin: 0; }
 .route .done { opacity: 0.5; } .route .el { border-color: #ff5a4a; } .route .cur { border-color: #fff3c8; box-shadow: 0 0 10px rgba(255, 233, 176, 0.6); }
+/* 設定頁與死因 */
+.item.set { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; align-items: center; } .item.set .pill { flex: none; min-width: 44px; text-align: center; }
+.fell { text-align: center; border: 1px solid rgba(255, 90, 74, 0.35); background: rgba(60, 14, 12, 0.35); border-radius: 12px; padding: 10px 14px; font-size: 14px; color: #d8b8a8; } .fell b { color: #ff9a8a; font-size: 17px; } .fell p { margin-top: 6px; color: #f0dcc8; line-height: 1.6; }
+.row.tight .btn { white-space: nowrap; letter-spacing: 0.02em; padding-left: 6px; padding-right: 6px; font-size: 15px; } .row.tight .btn .av { width: 24px; height: 24px; margin-right: 5px; } .row.tight .btn .ic { margin-right: 4px; }

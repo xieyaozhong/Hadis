@@ -13,7 +13,7 @@
     G.safeTop = parseFloat(cs.paddingTop) || 0; G.safeBottom = parseFloat(cs.paddingBottom) || 0; G.safeLeft = parseFloat(cs.paddingLeft) || 0; G.safeRight = parseFloat(cs.paddingRight) || 0;
     const rs = clamp(G.Z * G.dpr, 1, 2);
     if (Math.abs(rs - G.RS) > 0.05) { G.RS = rs; if (G.room && !PX.on) buildRoomCanvas(G.room); }
-    const w = G.vw, h = G.vh, s = clamp(Math.min(w, h) / 400, 0.85, 1.2), bx = w - 16 * s - G.safeRight, by = h - 30 * s - G.safeBottom;
+    const w = G.vw, h = G.vh, s = clamp(Math.min(w, h) / 400, 0.85, 1.2) * [0.86, 1, 1.16][SAVE.btnSize === undefined ? 1 : SAVE.btnSize], bx = w - 16 * s - G.safeRight, by = h - 30 * s - G.safeBottom;
     G.btns = [
       { n: 'attack', x: bx - 56 * s, y: by - 60 * s, r: 46 * s }, { n: 'dash', x: bx - 158 * s, y: by - 36 * s, r: 34 * s },
       { n: 'special', x: bx - 140 * s, y: by - 122 * s, r: 32 * s }, { n: 'cast', x: bx - 50 * s, y: by - 160 * s, r: 32 * s },
@@ -24,7 +24,7 @@
   if (SAVE.style === '3d') { SAVE.style = 'pixel'; saveGame(); }   // 只做像素畫風：舊存檔選了 3D 的也換回像素（3D／2.5D 只在像素素材載入失敗時當備用）
   window.applyStyle = function () { const px = SAVE.style !== '3d' && PX.ready; PX.on = px; TOPDOWN = px; GFX.setActive(!px && (SAVE.style === '3d' || PX.failed)); resize(); };
   PX.onReady = () => { if (G.state !== 'play') applyStyle(); };
-  G.RS = 0; resize();
+  window.refit = resize; G.RS = 0; resize();
   window.addEventListener('resize', resize); window.addEventListener('orientationchange', () => setTimeout(resize, 200));
 
   const hitBtn = (x, y) => { for (const b of G.btns) if (Math.hypot(x - b.x, y - b.y) < b.r + 10) return b; return null; };
@@ -92,6 +92,7 @@
     try { update(dt); render(); } catch (err) { console.error(err); G.lastError = String(err && err.stack || err); }
     requestAnimationFrame(frame);
   }
+  if ('serviceWorker' in navigator && !window.BT && location.protocol.startsWith('http')) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => { }));   // 離線可玩
   applyStyle(); Story.init(); UI.menu();
   requestAnimationFrame(frame);
 })();

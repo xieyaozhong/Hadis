@@ -9,7 +9,7 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
   const dying = [], OUT = '#1b1420', INKC = '#1b1420', mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   const mask = src => { const c = mk(src.width, src.height), x = c.getContext('2d'); x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); return c; };
   img.onload = () => { white = mask(img); PX.ready = true; build(); done(); };
-  img.onerror = () => { PX.failed = true; done(); };
+  let tries = 0; img.onerror = () => { if (++tries < 4) setTimeout(() => { img.src = 'assets/pixel/dungeon.png?r=' + tries; }, 500 * tries); else { PX.failed = true; done(); } };   // 網路不穩時先重試三次
   img.src = 'assets/pixel/dungeon.png';
   function done() { const w = waiters; waiters = []; if (PX.onReady) PX.onReady(); for (const f of w) f(); }
   PX.wait = fn => { if (PX.ready || PX.failed) fn(); else waiters.push(fn); };
@@ -482,6 +482,7 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
     for (const p of G.projs) if (p.kind !== 'rift') list.push({ y: p.y, f: () => drawProj(p, t) });
     for (const l of G.lobs) list.push({ y: l.y1, f: () => { const k = l.t / l.dur, [x, y] = P2(lerp(l.x0, l.x1, k), lerp(l.y0, l.y1, k), Math.sin(k * Math.PI) * 190 + 20); glowPx(c, x, y, 7, l.color); c.fillStyle = OUT; c.fillRect(x - 3, y - 4, 7, 8); c.fillRect(x - 4, y - 3, 9, 6); c.fillStyle = l.color; c.fillRect(x - 3, y - 3, 7, 6); c.fillRect(x - 2, y - 4, 5, 8); c.fillStyle = '#ffffff'; c.fillRect(x - 1, y - 2, 2, 2); const tx = lerp(l.x0, l.x1, Math.max(0, k - 0.08)), ty = lerp(l.y0, l.y1, Math.max(0, k - 0.08)), [x2, y2] = P2(tx, ty, Math.sin(Math.max(0, k - 0.08) * Math.PI) * 190 + 20); c.globalAlpha = 0.45; c.fillStyle = l.color; c.fillRect(x2 - 2, y2 - 2, 4, 4); c.globalAlpha = 1; } });   // 拋射物：發光的彈體與一點殘影
     list.push({ y: P.y, f: () => drawPlayer(c, P, t) });
+    if (warmQ.length) { const t0 = performance.now(); while (warmQ.length && performance.now() - t0 < 3) warmQ.shift()(); }
     list.sort((p, q) => p.y - q.y); for (const it of list) { it.f(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
   };
   PX.sheet = function (k) {                                  // 測試用：所有程式繪製的角色（站立與跑步各一格）
@@ -491,5 +492,9 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
   };
   PX.sprite = (k, f) => Q[k] && Q[k][f || 0];
   PX.kit = { human, quad };                                  // 給 pxboss.js 畫 NPC 用（跟主角同一套比例）
+  /* 閒著的時候先把接下來會出場的首領畫好：每幀最多花 3 毫秒 */
+  let warmQ = [];
+  PX.warm = e => { warmQ = e && PB ? PB.warmList(e) : []; };
+  PX.warmLeft = () => warmQ.length; PX.bossCache = () => PB.cacheSize();
   PX.clear = () => { dying.length = 0; PX.prev = null; };
 })();

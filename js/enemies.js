@@ -11,7 +11,7 @@ function baseEnemy(o) {
 }
 function spawnEnemy(kind, x, y, o = {}) {
   const d = ENEMIES[kind], run = G.run, hs = run.hpScale * (o.elite ? 2.6 : 1);
-  const b = run.biome, e = baseEnemy({ kind, def: d, x, y, r: d.r * (o.elite ? 1.3 : 1), hp: d.hp * hs, maxHp: d.hp * hs, speed: d.speed * [1, 1.12, 1.25][b], keep: d.keep || 300, elite: !!o.elite, dmgMul: run.dmgScale * (o.elite ? 1.25 : 1), cdMul: [1, 0.8, 0.66][b], wuMul: [1, 0.92, 0.84][b], pMul: [1, 1.15, 1.3][b] });
+  const b = run.biome, e = baseEnemy({ kind, def: d, x, y, r: d.r * (o.elite ? 1.3 : 1), hp: d.hp * hs, maxHp: d.hp * hs, speed: d.speed * [1, 1.07, 1.15][b], keep: Math.min(d.keep || 300, Math.max(250, G.vw / G.Z * 0.46)), elite: !!o.elite, dmgMul: run.dmgScale * (o.elite ? 1.25 : 1), cdMul: [1, 0.88, 0.76][b], wuMul: [1, 0.95, 0.9][b], pMul: [1, 1.1, 1.2][b] });
   if (o.elite) e.armor = e.maxArmor = d.hp * run.hpScale * 1.2; else if (d.guard) e.armor = e.maxArmor = d.hp * hs * d.guard;   // 掠襲者自帶一層護甲
   if (o.fast) e.st = 0.45;
   if (o.mini) {                                              // 小首領：有名字、有血條、不會被打斷
@@ -23,8 +23,8 @@ function spawnEnemy(kind, x, y, o = {}) {
   G.enemies.push(e); return e;
 }
 function spawnBoss() {
-  const run = G.run, room = G.room, d = bossDef(), hs = (1 + 0.15 * gv('boss')) * (1 + 0.08 * gv('hide'));   // 王者之誓
-  const b = baseEnemy({ kind: d.id, def: { name: d.name, title: d.title, heavy: true, gold: 60 }, boss: true, x: room.W * 0.4, y: room.H * 0.4, r: d.r, hp: d.hp * hs, maxHp: d.hp * hs, speed: d.speed, st: 1.5, dmgMul: (1 + 0.1 * gv('boss')) * (1 + 0.1 * gv('fang')), phase: 0, head: Math.PI * 0.25 });
+  const run = G.run, room = G.room, d = bossDef(), hs = 1.2 * (1 + 0.15 * gv('boss')) * (1 + 0.08 * gv('hide'));   // 王者之誓
+  const b = baseEnemy({ kind: d.id, def: { name: d.name, title: d.title, heavy: true, gold: 60 }, boss: true, x: room.W * 0.4, y: room.H * 0.4, r: d.r, hp: d.hp * hs, maxHp: d.hp * hs, speed: d.speed, st: 1.5, dmgMul: 0.75 * (d.dm || 1) * (1 + 0.1 * gv('boss')) * (1 + 0.1 * gv('fang')), phase: 0, head: Math.PI * 0.25 });
   if (d.id === 'crom') { b.segs = []; for (let i = 0; i < 13; i++) b.segs.push({ x: b.x - i * 6, y: b.y - i * 6, r: Math.max(16, 32 - i * 1.3), gap: 34 - i * 0.7 }); }
   if (d.id === 'balor') b.onZero = balorPhase2;
   if (d.id === 'queen') { b.def.fly = true; b.keep = 235; }
@@ -36,8 +36,20 @@ function spawnBoss() {
 }
 function stagger(e, t, force) {
   if (e.boss) return; if (!force && e.poiseT > 0) return;
-  e.stun = Math.max(e.stun, t); e.poiseT = t + 1.2; cancelTeles(e);
+  e.turnT = 0; e.stun = Math.max(e.stun, t); e.poiseT = t + 1.2; cancelTeles(e);
   e.script = e.mini ? AI.mini(e) : AI[e.def.ai](e); e.wait = 0; e.contact = 0; e.mode = 'still'; e.anim = 'hurt'; if (e.inv > 5) e.inv = 0;
+}
+/* 輪流出手：同一時間只讓幾名敵人進攻（近身與遠程分開算），其他的先繞著主角找位置；
+   畫面外的敵人不能起手，會先走進畫面——被看不見的東西打死最冤枉。等過就回傳 true。 */
+function onScr(e, m = 24) { const x = sX(e.x, e.y), y = sY(e.x, e.y, 30); return x > -m && x < G.vw + m && y > -m && y < G.vh + m; }
+function* myTurn(e, hold, far) {
+  if (e.mini || e.boss || !G.run) return false; const b = G.run.biome, cap = (far ? [2, 2, 3] : [2, 3, 3])[b] + (gv('horde') > 1 ? 1 : 0), keep = e.keep; let t = 0;
+  for (;;) {
+    const on = onScr(e), n = on ? G.enemies.reduce((k, o) => k + (o !== e && !o.dead && o.turnT > G.t && o.turnFar === !!far ? 1 : 0), 0) : 0;
+    if (on && (n < cap || t > 4)) break;
+    if (e.def.speed) { e.mode = on ? 'keep' : 'chase'; if (on && !far) e.keep = 175; } yield 0.12; t += 0.12;
+  }
+  e.keep = keep; e.turnT = G.t + hold; e.turnFar = !!far; return t > 0;
 }
 function leadAng(e, speed, k) { const P = G.P, t = dist(e, P) / speed * k; return Math.atan2(P.y + P.vy * t - e.y, P.x + P.vx * t - e.x); }
 function lob(e, tx, ty, dur, color) { G.lobs.push({ x0: e.x, y0: e.y, x1: tx, y1: ty, t: 0, dur, color: color || '#ff8a3c' }); }
@@ -339,7 +351,7 @@ const AI = {
     for (;;) {
       e.mode = 'keep'; yield rand(d.cd[0], d.cd[1]) * e.cdMul;
       const P = G.P, room = G.room, tx = clamp(P.x + P.vx * 0.25, 40, room.W - 40), ty = clamp(P.y + P.vy * 0.25, 40, room.H - 40), dd = Math.hypot(tx - e.x, ty - e.y) || 1, dur = 0.42, w = 0.4 * e.wuMul;
-      if (dd > 460) continue;
+      if (dd > 460 || (yield* myTurn(e, w + dur))) continue;
       e.mode = 'still'; e.facing = Math.atan2(ty - e.y, tx - e.x); e.anim = 'windup'; addTele({ type: 'circle', x: tx, y: ty, r: 62, delay: w + dur, dmg: d.dmg * e.dmgMul, owner: e, color: '#b8ff5a' }); yield w;
       e.jump = { t0: e.t, dur }; e.anim = 'strike'; e.mode = 'dir'; e.dx = (tx - e.x) / dd; e.dy = (ty - e.y) / dd; e.dspeed = dd / dur; e.wallStop = false; yield dur;
       e.mode = 'still'; e.jump = null; e.anim = null; yield d.recover * rand(0.8, 1.2);
@@ -361,6 +373,7 @@ const AI = {
     const d = e.def; e.mode = 'chase'; yield rand(0.15, 0.5);
     for (;;) {
       e.mode = 'chase'; while (dist(e, G.P) > d.range * 0.8 + e.r) yield 0;
+      if ((yield* myTurn(e, d.windup * e.wuMul + 0.35)) && dist(e, G.P) > d.range * 0.9 + e.r) { e.mode = 'chase'; for (let w = 0; w < 1.1 && dist(e, G.P) > d.range * 0.8 + e.r; w += G.dt) { e.turnT = G.t + 0.9; yield 0; } if (dist(e, G.P) > d.range + e.r) continue; }
       e.mode = 'still'; e.facing = angTo(e, G.P); e.anim = 'windup';
       addTele({ type: 'cone', x: e.x, y: e.y, ang: e.facing, half: 0.8, r: d.range + e.r + 8, delay: d.windup * e.wuMul, dmg: d.dmg * e.dmgMul, owner: e });
       yield d.windup * e.wuMul; e.anim = 'strike'; e.kx += Math.cos(e.facing) * 200; e.ky += Math.sin(e.facing) * 200;
@@ -372,6 +385,7 @@ const AI = {
     const d = e.def; e.mode = 'chase'; yield rand(0.1, 0.9);
     for (;;) {
       e.mode = 'chase'; while (dist(e, G.P) > 270) yield 0;
+      yield* myTurn(e, 0.95);
       e.mode = 'still'; e.facing = angTo(e, G.P); e.anim = 'windup';
       addTele({ type: 'line', x: e.x, y: e.y, ang: e.facing, len: 330, w: e.r * 2.2, delay: 0.45, owner: e, visual: true, quiet: true });
       yield 0.45; e.anim = 'strike'; e.mode = 'dir'; e.dx = Math.cos(e.facing); e.dy = Math.sin(e.facing); e.dspeed = 640; e.contact = d.dmg * e.dmgMul;
@@ -382,6 +396,7 @@ const AI = {
     const d = e.def; e.mode = 'keep'; yield rand(0.6, 1.6);
     for (;;) {
       e.mode = 'keep'; yield rand(d.cd[0], d.cd[1]) * e.cdMul;
+      yield* myTurn(e, d.windup * e.wuMul + 0.3, true);
       e.mode = 'still'; e.facing = angTo(e, G.P); e.anim = 'windup'; const wu = d.windup * e.wuMul; e.drawT0 = G.t; e.drawDur = wu;   // 拉弓：弦隨著蓄力慢慢拉滿
       addTele({ type: 'line', x: e.x, y: e.y, ang: e.facing, len: 560, w: 12, delay: wu, owner: e, visual: true, track: 0.7, quiet: true });
       yield wu * 0.7; const a = leadAng(e, d.projSpeed * e.pMul, e.pMul > 1 ? 0.6 : 0); e.facing = a; yield wu * 0.3;
@@ -393,11 +408,12 @@ const AI = {
     const d = e.def; e.mode = 'keep'; yield rand(0.6, 1.8);
     for (;;) {
       e.mode = 'keep'; yield rand(d.cd[0], d.cd[1]) * e.cdMul;
+      yield* myTurn(e, 1.2, true);
       e.mode = 'still'; e.anim = 'windup'; e.facing = angTo(e, G.P); yield 0.35;
       const room = G.room, n = e.elite ? 3 : e.pMul > 1 ? 2 : 1;
       for (let i = 0; i < n; i++) {
         const lead = i ? 0 : 0.5 * (e.pMul - 1) * 3, tx = clamp(G.P.x + G.P.vx * lead + (i ? rand(-170, 170) : rand(-25, 25)), 40, room.W - 40), ty = clamp(G.P.y + G.P.vy * lead + (i ? rand(-170, 170) : rand(-25, 25)), 40, room.H - 40);
-        addTele({ type: 'circle', x: tx, y: ty, r: d.blast, delay: 1.0, dmg: d.dmg * e.dmgMul, color: '#ff8a3c', boom: true, quiet: i > 0 }); lob(e, tx, ty, 1.0);
+        addTele({ type: 'circle', x: tx, y: ty, r: d.blast, delay: 1.0, dmg: d.dmg * e.dmgMul, color: '#ff8a3c', boom: true, quiet: i > 0, by: e }); lob(e, tx, ty, 1.0);
       }
       e.anim = null; yield 0.4;
     }
@@ -428,6 +444,7 @@ const AI = {
     const d = e.def; e.mode = 'chase'; yield rand(0.3, 1.0);
     for (;;) {
       e.mode = 'chase'; let t = rand(0.8, 1.8); while (t > 0 && dist(e, G.P) > 150) { t -= G.dt; yield 0; }
+      yield* myTurn(e, d.windup * e.wuMul + d.chargeLen / d.chargeSpeed);
       e.mode = 'still'; e.facing = angTo(e, G.P); e.anim = 'windup';
       addTele({ type: 'line', x: e.x, y: e.y, ang: e.facing, len: d.chargeLen, w: e.r * 2.3, delay: d.windup * e.wuMul, owner: e, visual: true, track: 0.45 });
       yield d.windup * e.wuMul * 0.45; e.facing = angTo(e, G.P); yield d.windup * e.wuMul * 0.55; e.anim = 'strike'; e.mode = 'dir'; e.dx = Math.cos(e.facing); e.dy = Math.sin(e.facing); e.dspeed = d.chargeSpeed; e.contact = d.dmg * e.dmgMul; e.wallStop = true;
@@ -438,6 +455,7 @@ const AI = {
     const d = e.def; e.mode = 'keep'; yield rand(0.8, 1.8); let k = randi(0, 1);
     for (;;) {
       e.mode = 'keep'; yield rand(d.cd[0], d.cd[1]) * e.cdMul;
+      yield* myTurn(e, d.windup * e.wuMul + 0.9, true);
       e.mode = 'still'; e.anim = 'windup'; e.facing = angTo(e, G.P); yield d.windup * e.wuMul;
       if (k++ % 2 === 0) { const n = e.elite ? 16 : 12, off = rand(TAU); for (let i = 0; i < n; i++) shoot(e, off + i / n * TAU, 200 * e.pMul, d.dmg * e.dmgMul, { color: '#c77dff' }); Sfx.play('shoot'); }
       else for (let j = 0; j < 3; j++) { const a = leadAng(e, 300 * e.pMul, 0.5); for (const s of [-0.25, 0, 0.25]) shoot(e, a + s, 300 * e.pMul, d.dmg * e.dmgMul, { color: '#c77dff' }); Sfx.play('shoot'); yield 0.24; }
@@ -449,6 +467,7 @@ const AI = {
     const d = e.def; e.mode = 'keep'; yield rand(0.6, 1.6);
     for (;;) {
       e.mode = 'keep'; yield rand(d.cd[0], d.cd[1]) * e.cdMul;
+      yield* myTurn(e, 1.1);
       e.mode = 'still'; e.anim = 'vanish'; e.inv = 9; yield 0.4;
       const P = G.P, a = P.aim + Math.PI + rand(-0.7, 0.7); blinkTo(e, P.x + P.vx * 0.3 + Math.cos(a) * 88, P.y + P.vy * 0.3 + Math.sin(a) * 88);
       e.inv = 0; e.facing = angTo(e, P); e.anim = 'windup';
@@ -459,7 +478,7 @@ const AI = {
   *beam(e) {
     const d = e.def; e.mode = 'still'; yield rand(0.6, 2.2);
     for (;;) {
-      yield rand(d.cd[0], d.cd[1]) * e.cdMul; e.facing = angTo(e, G.P); e.anim = 'windup';
+      yield rand(d.cd[0], d.cd[1]) * e.cdMul; yield* myTurn(e, d.windup, true); e.facing = angTo(e, G.P); e.anim = 'windup';
       const arms = e.elite ? [0, Math.PI] : [0];
       for (const off of arms) addTele({ type: 'line', x: e.x, y: e.y, ang: e.facing + off, len: 900, w: 28, delay: d.windup, dmg: d.dmg * e.dmgMul, owner: e, beam: true, track: off ? 0 : 0.7, color: '#9fb4ff' });
       yield d.windup; e.anim = null; yield 0.3;
@@ -688,12 +707,12 @@ const BOSS_AI = {
         for (let k = 0; k < 1 + ph; k++) {
           b.mode = 'still'; b.head = b.facing = angTo(b, G.P); b.anim = 'windup';
           addTele({ type: 'line', x: b.x, y: b.y, ang: b.facing, len: 800, w: 92, delay: 0.7, owner: b, visual: true });
-          yield 0.7; b.anim = 'strike'; b.mode = 'dir'; b.dx = Math.cos(b.facing); b.dy = Math.sin(b.facing); b.dspeed = 1180; b.contact = 15 * m; b.wallStop = true; Sfx.play('roar');
+          yield 0.7; b.anim = 'strike'; b.mode = 'dir'; b.dx = Math.cos(b.facing); b.dy = Math.sin(b.facing); b.dspeed = 1180; b.contact = 13 * m; b.wallStop = true; Sfx.play('roar');
           yield 0.68; b.contact = 0; b.mode = 'still'; yield 0.25;
         }
       } else {
         b.mode = 'still'; b.anim = 'windup'; yield 0.5;
-        for (let v = 0; v < 4 + ph; v++) { const n = 16, off = v * 0.2; for (let i = 0; i < n; i++) shoot(b, off + i / n * TAU, 250 + v * 24, 9 * m, { color: '#ff9a3c' }); const la = leadAng(b, 430, 0.7); for (let k = -1; k <= 1; k++) shoot(b, la + k * 0.15, 430, 9 * m, { color: '#ffd76a' }); Sfx.play('shoot'); yield 0.45; }
+        for (let v = 0; v < 4 + ph; v++) { const n = 14, off = v * 0.2; for (let i = 0; i < n; i++) shoot(b, off + i / n * TAU, 250 + v * 24, 7 * m, { color: '#ff9a3c' }); const la = leadAng(b, 430, 0.7); for (let k = -1; k <= 1; k++) shoot(b, la + k * 0.15, 430, 9 * m, { color: '#ffd76a' }); Sfx.play('shoot'); yield 0.45; }
       }
     }
   },
@@ -718,8 +737,8 @@ const BOSS_AI = {
         if (ph) { b.anim = 'windup'; addTele({ type: 'ring', x: b.x, y: b.y, r: 470, r0: 215, delay: 0.6, dmg: 15 * m, owner: b, boom: true, color: '#ff7a3a' }); yield 0.6; b.anim = 'strike'; yield 0.25; }
       } else if (a === 'orbs') {
         b.mode = 'still'; b.anim = 'windup'; yield 0.45;
-        for (let v = 0; v < 3 + ph; v++) { const n = 14 + ph * 4, off = rand(TAU); for (let i = 0; i < n; i++) shoot(b, off + i / n * TAU, 270, 9 * m, { color: '#ff7a3a' }); Sfx.play('shoot'); yield 0.45; }
-        const la = leadAng(b, 420, 0.8); for (let k = -2; k <= 2; k++) shoot(b, la + k * 0.16, 420, 9 * m, { color: '#ffd76a' });
+        for (let v = 0; v < 3 + ph; v++) { const n = 12 + ph * 4, off = rand(TAU); for (let i = 0; i < n; i++) shoot(b, off + i / n * TAU, 260, 7 * m, { color: '#ff7a3a' }); Sfx.play('shoot'); yield 0.45; }
+        const la = leadAng(b, 420, 0.8); for (let k = -2; k <= 2; k++) shoot(b, la + k * 0.16, 420, 7 * m, { color: '#ffd76a' });
       } else if (a === 'vanish') {
         b.mode = 'still'; b.anim = 'vanish'; b.inv = 9; yield 0.45;
         const an = G.P.aim + Math.PI + rand(-0.5, 0.5); blinkTo(b, G.P.x + Math.cos(an) * 120, G.P.y + Math.sin(an) * 120);
@@ -728,7 +747,7 @@ const BOSS_AI = {
         yield 0.5; b.anim = 'strike'; yield 0.3;
       } else if (a === 'beams') {
         b.mode = 'still'; b.anim = 'vanish'; b.inv = 9; yield 0.4; blinkTo(b, room.W / 2, room.H / 2); b.inv = 0; b.anim = 'roar'; Sfx.play('roar');
-        b.lasers = { ang: rand(TAU), n: 4, warm: 1.1, t: 5.6, spin: (Math.random() < 0.5 ? 1 : -1) * 0.55, len: 900, w: 30, dmg: 11 * m };
+        b.lasers = { ang: rand(TAU), n: 4, warm: 1.1, t: 5.6, spin: (Math.random() < 0.5 ? 1 : -1) * 0.55, len: 900, w: 30, dmg: 9 * m };
         while (b.lasers && b.lasers.t > 0) { if (b.lasers.warm <= 0) { const off = rand(TAU); for (let i = 0; i < 6; i++) shoot(b, off + i / 6 * TAU, 170, 7 * m, { color: '#ff7a3a' }); } yield 0.8; }
         b.lasers = null;
       } else {
@@ -844,12 +863,14 @@ function updateEnemies(dt) {
         if (!(r.value > 0)) { e.wait = 0.0001; break; } e.wait += r.value;
       }
       if (e.dead) continue;
-      const sp = e.speed * slow * (e.def.fly || e.boss ? 1 : hazSlow(e)), so = steerOff(e, dt);
-      if (e.mode === 'chase') { const a = angTo(e, P) + so; e.facing = a - so; if (dist(e, P) > e.r + P.r + 4) { vx = Math.cos(a) * sp; vy = Math.sin(a) * sp; } }
+      const sp = e.speed * slow * (e.def.fly || e.boss ? 1 : hazSlow(e));
+      if (e.mode === 'chase') { const a = navAng(e); e.facing = angTo(e, P); if (dist(e, P) > e.r + P.r + 4) { vx = Math.cos(a) * sp; vy = Math.sin(a) * sp; } }
       else if (e.mode === 'keep') {
+        if (!e.def.fly && !e.boss && dist(e, P) > 120 && !seesPlayer(e)) { const a = navAng(e); e.facing = angTo(e, P); vx = Math.cos(a) * sp * 0.8; vy = Math.sin(a) * sp * 0.8; }   // 被柱子擋住視線就先繞出來
+        else {
         const dd = dist(e, P), a = angTo(e, P), f = dd < e.keep - 60 ? -1 : dd > e.keep + 60 ? 1 : 0, sa = a + Math.PI / 2 * e.strafe;
         vx = Math.cos(a) * sp * f + Math.cos(sa) * sp * 0.55; vy = Math.sin(a) * sp * f + Math.sin(sa) * sp * 0.55; e.facing = a;
-        if (Math.random() < dt * 0.35) e.strafe *= -1;
+        if (Math.random() < dt * 0.35) e.strafe *= -1; }
       } else if (e.mode === 'dir') { vx = e.dx * e.dspeed; vy = e.dy * e.dspeed; if (e.segs) e.head = Math.atan2(e.dy, e.dx); }
       else if (e.mode === 'serpent') {
         const want = angTo(e, P) + Math.sin(e.t * 3) * 0.7; e.head += clamp(angDiff(e.head, want), -2.2 * dt, 2.2 * dt);
@@ -857,10 +878,9 @@ function updateEnemies(dt) {
       }
     }
     e.moving = !!(vx || vy);
-    const x0 = e.x, y0 = e.y; e.x += (vx + e.kx) * dt; e.y += (vy + e.ky) * dt; const fr = Math.exp(-7 * dt); e.kx *= fr; e.ky *= fr;
+    e.x += (vx + e.kx) * dt; e.y += (vy + e.ky) * dt; const fr = Math.exp(-7 * dt); e.kx *= fr; e.ky *= fr;
     const wall = collideRoom(e, e.def.fly || e.boss && e.segs);
     if (wall) {
-      if (e.mode === 'chase' && e.moving) steerHit(e, Math.hypot(vx, vy) * dt, Math.hypot(e.x - x0, e.y - y0));
       if (e.slamT > 0 && Math.hypot(e.kx, e.ky) > 150) { e.slamT = 0; e.kx = e.ky = 0; damageEnemy(e, 10 + bv('ma_slam'), { color: GODS.manannan.color }); burst(e.x, e.y, 8, '#9fe4ff'); shake(4); if (e.dead) continue; stagger(e, 0.35, true); }
       if (e.mode === 'dir' && e.wallStop) { e.mode = 'still'; e.contact = 0; shake(e.boss ? 8 : 3); burst(e.x, e.y, 8, '#cfcfcf', { glow: false }); }
       else if (e.mode === 'keep') e.strafe *= -1;
@@ -871,9 +891,9 @@ function updateEnemies(dt) {
       let px = e.x, py = e.y;
       for (const s of e.segs) {
         const d = Math.hypot(s.x - px, s.y - py) || 1; if (d > s.gap) { s.x = px + (s.x - px) / d * s.gap; s.y = py + (s.y - py) / d * s.gap; } px = s.x; py = s.y;
-        if (Math.hypot(s.x - P.x, s.y - P.y) < s.r * 0.8 + P.r && P.dashT <= 0) hurtPlayer(8 * e.dmgMul, s);
+        if (Math.hypot(s.x - P.x, s.y - P.y) < s.r * 0.8 + P.r && P.dashT <= 0 && e.mode !== 'still') { s.by = e;   /* 停下來出招時身體不燙：這是近身輸出的空檔 */  hurtPlayer(5 * e.dmgMul, s); }
       }
-      if (e.mode === 'serpent' && dist(e, P) < e.r + P.r) hurtPlayer(10 * e.dmgMul, e);
+      if (e.mode === 'serpent' && dist(e, P) < e.r + P.r) hurtPlayer(8 * e.dmgMul, e);
     }
     if (e.lasers) {
       const L = e.lasers; L.t -= dt; L.warm -= dt; L.ang += L.spin * dt * (L.warm > 0 ? 0.3 : 1);

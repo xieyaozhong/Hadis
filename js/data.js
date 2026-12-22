@@ -328,7 +328,7 @@ function bossDef() {
   return all.find(d => d.id === chosen[bi]) || all[0];
 }
 const BOSSES = [
-  { id: 'dullahan', name: '杜拉漢', title: '提著自己頭顱的無頭騎士', hp: 1600, r: 34, speed: 165 },
+  { id: 'dullahan', name: '杜拉漢', title: '提著自己頭顱的無頭騎士', hp: 1600, r: 34, speed: 165, dm: 0.85 },
   { id: 'crom', name: '克羅姆．克魯赫', title: '俯伏之原的黃金血偶像', hp: 3200, r: 38, speed: 190 },
   { id: 'balor', name: '巴羅爾', title: '佛摩爾的邪眼之王', hp: 3600, r: 40, speed: 165 }
 ];

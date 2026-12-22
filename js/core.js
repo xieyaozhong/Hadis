@@ -21,6 +21,8 @@ function unIso(sx, sy) { if (TOPDOWN) return { x: sx, y: sy }; const u = sx / IS
 function scrAng(a) { if (TOPDOWN) return a; const c = Math.cos(a), s = Math.sin(a); return Math.atan2((c + s) * ISO_B, (c - s) * ISO_A); }
 
 /* ===== 存檔 ===== */
+/* 3D 圖層已停用：three.js（約 800 KB）與 gfx3d.js 不再下載。這個空殼讓共用的程式照常呼叫；像素素材載入失敗時退回 model.js 的 2.5D 畫法 */
+const GFX = { on: false, state: 'failed', shadows: false, setActive() { }, resize() { }, enterRoom() { }, buildRoom() { return false; }, render() { }, top: () => 110, wait: fn => fn() };
 const SAVE_KEY = window.HADIS_SAVE_KEY || 'hadis_save_v1';   // 首領測試頁用另一個存檔，不動正式進度
 const defaultSave = () => ({
   dark: 0, keys: 0, runes: 0, rune: {}, gifts: {}, keepsake: null, mirror: {}, weapons: { sword: true }, weapon: 'sword', heat: 0,

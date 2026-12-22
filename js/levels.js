@@ -68,8 +68,8 @@ function geyState(h) { const c = (G.room.hzT + h.ph) % HAZ_GEY.per; return c < H
 function inEll(h, o) { const dx = Math.abs(o.x - h.x) / h.rx, dy = Math.abs(o.y - h.y) / h.ry; return h.rx > h.ry * 3 ? dx < 0.96 && dy < 0.96 : dx * dx + dy * dy < 0.86; }
 function hazSlow(o) { const hs = G.room && G.room.haz; if (!hs || !hs.length) return 1; for (const h of hs) { if (h.k === 'water' && inEll(h, o)) return 0.68; if (h.k === 'bramble' && !h.cut && Math.hypot(h.x - o.x, h.y - o.y) < h.r) return 0.5; } return 1; }
 function onIce(o) { const hs = G.room && G.room.haz; return !!hs && hs.some(h => h.k === 'ice' && inEll(h, o)); }
-function hazHit(o, dmgP, dmgE, col, src) {                   // 打到主角或敵人；敵人各自有半秒的間隔，菁英只吃四成
-  const run = G.run; if (o === G.P) { if (G.P.dashT <= 0) hurtPlayer(dmgP * run.dmgScale, src, true); return; }
+function hazHit(o, dmgP, dmgE, col, k, src) {                   // 打到主角或敵人；敵人各自有半秒的間隔，菁英只吃四成
+  const run = G.run; if (o === G.P) { if (G.P.dashT <= 0) { G.hurtSrc = k; hurtPlayer(dmgP * run.dmgScale, src, true); } return; }
   if (o.hzT > G.t || o.boss) return; o.hzT = G.t + 0.55; damageEnemy(o, dmgE * run.hpScale * (o.elite ? 0.4 : 1), { color: col, stagger: true });
 }
 function updateHaz(dt) {
@@ -77,11 +77,11 @@ function updateHaz(dt) {
   const live = room.type === 'gauntlet' ? !room.gDone : !room.cleared; room.hzOn = lerp(room.hzOn === undefined ? 1 : room.hzOn, live ? 1 : 0, Math.min(1, dt * 5)); if (!live) return;
   room.hzT = (room.hzT || 0) + dt; const foes = G.enemies.filter(e => !e.dead && !e.passive && e.state === 'active' && !e.def.fly), all = foes.concat(G.P);
   for (const h of room.haz) {
-    if (h.k === 'spike') { const st = spikeState(h); if (st === 2) { if (h.last !== 2 && Math.hypot(h.x + h.w / 2 - G.P.x, h.y + h.h / 2 - G.P.y) < 330) Sfx.play('tele'); for (const o of all) if (o.x > h.x - 4 && o.x < h.x + h.w + 4 && o.y > h.y - 2 && o.y < h.y + h.h + 6) hazHit(o, 8, 26, '#d8e0ea'); } h.last = st; }
-    else if (h.k === 'geyser') { const st = geyState(h); if (st === 2) { if (h.last !== 2) { burst(h.x, h.y, 14, h.col, { s1: 120, vz1: 420 }); if (Math.hypot(h.x - G.P.x, h.y - G.P.y) < 420) Sfx.play('explode'); } for (const o of all) if (Math.hypot(o.x - h.x, o.y - h.y) < HAZ_GEY.r) hazHit(o, 10, 34, h.col, h); } h.last = st; }
+    if (h.k === 'spike') { const st = spikeState(h); if (st === 2) { if (h.last !== 2 && Math.hypot(h.x + h.w / 2 - G.P.x, h.y + h.h / 2 - G.P.y) < 330) Sfx.play('tele'); for (const o of all) if (o.x > h.x - 4 && o.x < h.x + h.w + 4 && o.y > h.y - 2 && o.y < h.y + h.h + 6) hazHit(o, 6, 26, '#d8e0ea', 'spike'); } h.last = st; }
+    else if (h.k === 'geyser') { const st = geyState(h); if (st === 2) { if (h.last !== 2) { burst(h.x, h.y, 14, h.col, { s1: 120, vz1: 420 }); if (Math.hypot(h.x - G.P.x, h.y - G.P.y) < 420) Sfx.play('explode'); } for (const o of all) if (Math.hypot(o.x - h.x, o.y - h.y) < HAZ_GEY.r) hazHit(o, 8, 34, h.col, 'geyser', h); } h.last = st; }
     else if (h.k === 'bar') {
       h.ang += h.sp * dt; h.len = Math.min(1, h.len + dt * 0.6);
-      for (const o of all) { const d = Math.hypot(o.x - h.x, o.y - h.y); if (d > 60 + h.n * 34) continue; let hit = false; for (let a = 0; a < h.arms && !hit; a++) for (let i = 0; i < h.n; i++) { const q = (54 + i * 34) * h.len, an = h.ang + a * TAU / h.arms; if (Math.hypot(h.x + Math.cos(an) * q - o.x, h.y + Math.sin(an) * q - o.y) < 13 + Math.min(o.r, 20) * 0.6) { hit = true; break; } } if (hit) hazHit(o, 8, 18, h.col); }
+      for (const o of all) { const d = Math.hypot(o.x - h.x, o.y - h.y); if (d > 60 + h.n * 34) continue; let hit = false; for (let a = 0; a < h.arms && !hit; a++) for (let i = 0; i < h.n; i++) { const q = (54 + i * 34) * h.len, an = h.ang + a * TAU / h.arms; if (Math.hypot(h.x + Math.cos(an) * q - o.x, h.y + Math.sin(an) * q - o.y) < 13 + Math.min(o.r, 20) * 0.6) { hit = true; break; } } if (hit) hazHit(o, 6, 18, h.col, 'bar'); }
     }
   }
 }
@@ -94,9 +94,30 @@ function hazTips(room) {                                    // 每種機關第�
   if (window.BT || !room.haz) return; const seen = Story.st().hz = Story.st().hz || {};
   for (const h of room.haz) if (!seen[h.k]) { seen[h.k] = 1; saveGame(); after(1.9, () => { if (G.room === room) notice(HAZ_TIP[h.k], '#c8f0ff'); }); return; }
 }
-/* 敵人被柱子擋住時往旁邊繞：回傳要加在追擊角度上的偏移 */
-function steerOff(e, dt) { if (e.avT > 0) { e.avT -= dt; return e.avS * 1.25; } return 0; }
-function steerHit(e, want, moved) { if (e.def.fly || e.boss || e.avT > 0 || moved > want * 0.55) return; if (!(e.avLast > G.t - 1.2)) e.avS = Math.random() < 0.5 ? -1 : 1; e.avLast = G.t; e.avT = 0.55; }
+/* 尋路：從主角的位置往外擴散，算出整間房每一格離主角多遠；看不見主角的敵人就沿著距離變小的方向走。每 0.2 秒重算一次 */
+const NAV = { C: 30, room: null, t: -9, w: 0, h: 0, d: null, wall: null, q: null };
+function navUpdate() {
+  const room = G.room, P = G.P, C = NAV.C;
+  if (NAV.room !== room) {
+    NAV.room = room; NAV.w = Math.ceil(room.W / C); NAV.h = Math.ceil(room.H / C); const n = NAV.w * NAV.h; NAV.d = new Int16Array(n); NAV.wall = new Uint8Array(n); NAV.q = new Int32Array(n);
+    for (let y = 0; y < NAV.h; y++) for (let x = 0; x < NAV.w; x++) { const cx = (x + .5) * C, cy = (y + .5) * C; if (cx < 18 || cy < 18 || cx > room.W - 18 || cy > room.H - 18 || room.pillars.some(p => Math.hypot(p.x - cx, p.y - cy) < p.r + 26)) NAV.wall[y * NAV.w + x] = 1; }
+  } else if (G.t - NAV.t < 0.2 && G.t >= NAV.t) return;
+  NAV.t = G.t; const { w, h, d, wall, q } = NAV; d.fill(-1); let a = 0, b = 0; const px = clamp(P.x / C | 0, 0, w - 1), py = clamp(P.y / C | 0, 0, h - 1);
+  for (let y = py - 1; y <= py + 1; y++) for (let x = px - 1; x <= px + 1; x++) if (x >= 0 && y >= 0 && x < w && y < h && (x === px && y === py || !wall[y * w + x])) { const k = y * w + x; d[k] = x === px && y === py ? 0 : 1; q[b++] = k; }
+  while (a < b) { const k = q[a++], x = k % w, y = k / w | 0, v = d[k] + 1; for (let m = 0; m < 4; m++) { const nx = x + (m === 0) - (m === 1), ny = y + (m === 2) - (m === 3); if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue; const j = ny * w + nx; if (d[j] < 0 && !wall[j]) { d[j] = v; q[b++] = j; } } }
+}
+function seesPlayer(e) {                                    // 和主角之間有沒有柱子擋著（用敵人自己的寬度算）
+  const P = G.P, dx = P.x - e.x, dy = P.y - e.y, L = dx * dx + dy * dy || 1, m = Math.min(e.r, 24) * 0.8;
+  for (const p of G.room.pillars) { const u = clamp(((p.x - e.x) * dx + (p.y - e.y) * dy) / L, 0, 1); if (Math.hypot(e.x + dx * u - p.x, e.y + dy * u - p.y) < p.r + m) return false; } return true;
+}
+function navAng(e) {                                        // 追擊時該往哪個方向走
+  if (e.navT > G.t && e.navT - G.t < 0.3) return e.nav === null ? angTo(e, G.P) : e.nav;
+  e.navT = G.t + 0.14; e.nav = null; if (e.def.fly || e.boss || seesPlayer(e)) return angTo(e, G.P);
+  navUpdate(); const { w, h, d, wall, C } = NAV; let x = clamp(e.x / C | 0, 0, w - 1), y = clamp(e.y / C | 0, 0, h - 1), best = null, bv = 1e9;
+  const from = wall[y * w + x] ? 2 : 1;                     // 貼著柱子時找遠一點的格子
+  for (let j = -from; j <= from; j++) for (let i = -from; i <= from; i++) { if (!i && !j) continue; const nx = x + i, ny = y + j; if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue; const k = ny * w + nx; if (wall[k] || d[k] < 0) continue; if (from === 1 && i && j && (wall[y * w + nx] || wall[ny * w + x])) continue; const v = d[k] + Math.hypot(i, j) * (from === 2 ? 1 : 0.1); if (v < bv) { bv = v; best = [nx, ny]; } }
+  if (!best) return angTo(e, G.P); e.nav = Math.atan2((best[1] + .5) * C - e.y, (best[0] + .5) * C - e.x); return e.nav;
+}
 
 /* ---------- 特殊房型 ---------- */
 function roomSize(type, room, plan) {
