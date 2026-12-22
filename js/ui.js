@@ -15,7 +15,8 @@ const UI = {
   /* ----- 主選單 ----- */
   menu() {
     fixRunes(); const s = SAVE, w = WEAPONS[s.weapon], wins = s.stats.wins, ks = s.keepsake && s.gifts[s.keepsake] ? KS_BY[s.keepsake] : null;
-    const heat = wins > 0 ? `<div class="heat"><span>禁制（蓋許）</span><button class="mini" data-act="heat" data-d="-1">−</button><b>${s.heat || 0}</b><button class="mini" data-act="heat" data-d="1">＋</button><small>立下越多禁制，敵人越強、歐甘石越多（上限 ${Math.min(10, wins)}）</small></div>` : '';
+    fixGeasa(); fateCheck(); const fu = fateUnclaimed(), gt = geisTotal(s.geis);
+    const heat = Story.seen('intro') ? `<div class="row">${wins > 0 ? `<button class="btn" data-act="geasa">${this.img('skull', '#ff9a6a')}誓禁<small>禁制值 ${gt}</small></button>` : ''}<button class="btn" data-act="fates">${this.img('triskele', '#c9a8ff')}預言之書${fu ? '<em class="dot"></em>' : ''}<small>${FATES.filter(p => fs().done[p.id]).length} / ${FATES.length} 應驗</small></button></div>` : '';
     this.show('menu', `
       <div class="logo"><div class="crest">${this.img('triskele', '#f2c14a', 'crest-ic')}</div><h1>HADIS</h1><h2>彼世歸途</h2><p class="tag">倒在戰場上的你，在妖精塚深處醒來。<br>穿過迷霧與佛摩爾的黑塔，殺回人間。</p></div><div class="knot"></div>
       <div class="res"><span>${this.img('dark', '#c08bff')}<b>${s.dark}</b> 歐甘石</span><span>${this.img('key', '#cfe6ff')}<b>${s.keys}</b> 銀枝</span><span>${this.img('rune', '#8fe0c8')}<b>${runeTotal(s.rune)}</b> 盧恩</span></div>
@@ -38,7 +39,7 @@ const UI = {
       weapons: () => this.weapons(), mirror: () => this.mirror(), help: () => this.help(false),
       sfx: () => { SAVE.sfx = !SAVE.sfx; saveGame(); Sfx.init(); this.menu(); },
       music: () => { SAVE.music = !SAVE.music; saveGame(); Sfx.init(); Music.setOn(SAVE.music); this.menu(); },
-      heat: d => { SAVE.heat = clamp((SAVE.heat || 0) + (+d.d), 0, Math.min(10, SAVE.stats.wins)); saveGame(); this.menu(); }
+      geasa: () => this.geasa(), fates: () => this.fates()
     });
   },
   help(thenStart) {
@@ -57,7 +58,7 @@ const UI = {
   codex() {
     const rows = CODEX_ORDER.map(id => {
       const cs = CAST[id], met = Story.met(id);
-      return met ? `<button class="item cx" data-act="see" data-id="${id}" style="--c:${cs.color}"><i class="av big" style="background-image:url(${portraitURL(id, 'n', 200)})"></i><div class="info"><b>${cs.name}</b><span class="sub">${cs.title}</span><p>${cs.bio}</p></div></button>`
+      return met ? `<button class="item cx" data-act="see" data-id="${id}" style="--c:${cs.color}"><i class="av big" style="background-image:url(${portraitURL(id, 'n', 200)})"></i><div class="info"><b>${cs.name}</b><span class="sub">${cs.title}${(bp => bp ? `　·　故事 ${bp[0]} / ${bp[1]}${bp[0] >= bp[1] ? ' 完' : ''}` : '')(Bonds.progress(id))}</span><p>${cs.bio}</p></div></button>`
         : `<div class="item cx unk"><i class="av big"></i><div class="info"><b>？？？</b><span class="sub">尚未相遇</span></div></div>`;
     }).join('');
     this.show('list', `<h3>人物誌</h3><p class="para c">在歸途上遇見的神祇、妖精與敵人。點選可以看立繪與他們的台詞。</p><div class="items">${rows}</div><button class="btn" data-act="back">返回</button>`, {
@@ -107,7 +108,7 @@ const UI = {
       wear: d => { SAVE.keepsake = d.id; saveGame(); Sfx.play('select'); back(); },
       gift: d => {
         const k = KS_BY[d.id], r = SAVE.gifts[d.id] || 0, cost = RUNE_COST[r]; if (r >= 3 || (SAVE.rune[k.rune] || 0) < cost) { Sfx.play('deny'); return; }
-        SAVE.rune[k.rune] -= cost; if (!SAVE.rune[k.rune]) delete SAVE.rune[k.rune]; SAVE.gifts[d.id] = r + 1; if (!SAVE.keepsake || !SAVE.gifts[SAVE.keepsake]) SAVE.keepsake = d.id; saveGame(); Sfx.play('boon');
+        SAVE.rune[k.rune] -= cost; if (!SAVE.rune[k.rune]) delete SAVE.rune[k.rune]; SAVE.gifts[d.id] = r + 1; if (!SAVE.keepsake || !SAVE.gifts[SAVE.keepsake]) SAVE.keepsake = d.id; saveGame(); fateCheck(); Sfx.play('boon');
         const sc = this.el.firstChild.scrollTop, nm = CAST[k.who].name, v = k.voice || k.who; this.hide();
         const rn = RUNES[k.rune], many = cost > 1 ? ` ${cost} 塊` : '';
         Story.play([['narr', 'n', r ? `你把${many}刻著「${rn.mean}」的${rn.name}符石丟進釜火。石頭認得路，自己往${nm}那裡去了。` : `你把刻著「${rn.mean}」的${rn.name}符石丟進達格達的釜火。火苗竄起來，石頭朝著${nm}的方向飛走了——那是${nm}的符號。`], [v, v === 'narr' ? 'n' : 's', k.line[r]],
@@ -125,6 +126,37 @@ const UI = {
       back: () => this.menu(),
       equip: d => { SAVE.weapon = d.id; saveGame(); Sfx.play('select'); this.weapons(); },
       unlock: d => { const w = WEAPONS[d.id]; if (SAVE.keys < w.cost) { Sfx.play('deny'); return; } SAVE.keys -= w.cost; SAVE.weapons[d.id] = true; SAVE.weapon = d.id; saveGame(); Sfx.play('boon'); this.weapons(); }
+    });
+  },
+  /* 誓禁：逐條加減禁制 */
+  geasa() {
+    fixGeasa(); const gs = SAVE.geis, tot = geisTotal(gs);
+    const rows = GEASA.map(g => {
+      const l = gs[g.id] || 0, pips = Array.from({ length: g.max }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('');
+      return `<div class="item geis ${l ? 'cur' : ''}" style="--c:#ff9a6a"><div class="info"><b>${g.name}</b><p>${l ? g.desc(l) : '<span class="off">未立誓</span>　' + g.desc(1)}${l && l < g.max ? `<br><small class="nx">再加一級：${g.desc(l + 1)}</small>` : ''}</p><div class="pips">${pips}</div></div><div class="act"><button class="btn small ${l ? '' : 'dis'}" data-act="dn" data-id="${g.id}">−</button><button class="btn small ${l < g.max ? '' : 'dis'}" data-act="up" data-id="${g.id}">＋</button></div></div>`;
+    }).join('');
+    const set = (id, d) => { const g = GEIS_BY[id], l = SAVE.geis[id] || 0, n = clamp(l + d, 0, g.max); if (n === l) { Sfx.play('deny'); return; } if (n) SAVE.geis[id] = n; else delete SAVE.geis[id]; SAVE.heat = geisTotal(SAVE.geis); saveGame(); Sfx.play('select'); const sc = this.el.firstChild.scrollTop; this.geasa(); this.el.firstChild.scrollTop = sc; };
+    this.show('list', `<h3>誓禁（蓋許）</h3><p class="para c">凱爾特的英雄都背著禁制。立下的禁制越重，路越難走——但神族也更看得起你。</p>
+      <div class="heat"><span>禁制值</span><b>${tot}</b><small>歐甘石 +${15 * tot}%　·　逃脫時另得 ${100 + 20 * tot} 歐甘石${fc('geisWin') ? `　·　最高紀錄：背著 ${fc('geisWin')} 點逃脫` : ''}</small></div>
+      <div class="items">${rows}</div><div class="row"><button class="btn ghost" data-act="clear">全部解除</button><button class="btn" data-act="back">返回</button></div>`, {
+      back: () => this.menu(), up: d => set(d.id, 1), dn: d => set(d.id, -1),
+      clear: () => { SAVE.geis = {}; SAVE.heat = 0; saveGame(); Sfx.play('select'); this.geasa(); }
+    });
+  },
+  /* 預言之書：應驗了就能領賞 */
+  fates(msg) {
+    fateCheck(); const f = fs(), n = FATES.filter(p => f.done[p.id]).length;
+    const rows = FATES.map(p => {
+      const [a, b] = p.need(), done = f.done[p.id], got = f.got[p.id], rt = fateRewardText(p.reward);
+      const act = got ? '<span class="pill on">已領取</span>' : done ? `<button class="btn small" data-act="claim" data-id="${p.id}">領賞</button>` : `<span class="pill">${Math.min(a, b)} / ${b}</span>`;
+      return `<div class="item fate ${done && !got ? 'cur' : ''} ${done ? '' : 'locked'}" style="--c:${done ? '#c9a8ff' : '#5a5068'}"><div class="info"><b>${p.name}</b><p class="fq">${p.text}</p><span class="sub">賞：${rt}</span></div><div class="act">${act}</div></div>`;
+    }).join('');
+    this.show('list', `<h3>預言之書</h3><p class="para c">莫伊拉留在大釜邊的書。她說，裡面寫的都是你會做的事。做到了，渡鴉就會把賞金叼來。</p>
+      <div class="res"><span>${this.img('triskele', '#c9a8ff')}<b>${n}</b> / ${FATES.length} 應驗</span><span>${this.img('dark', '#c08bff')}<b>${SAVE.dark}</b></span><span>${this.img('key', '#cfe6ff')}<b>${SAVE.keys}</b></span></div>
+      ${msg ? `<p class="para c got">${msg}</p>` : ''}<div class="items">${rows}</div><button class="btn" data-act="back">返回</button>`, {
+      back: () => this.menu(),
+      claim: d => { const r = fateClaim(d.id); if (!r) { Sfx.play('deny'); return; } Sfx.play('boon'); const p = FATES.find(x => x.id === d.id), sc = this.el.firstChild.scrollTop;
+        this.fates(`渡鴉叼來了「${p.name}」的賞金：${fateRewardText(p.reward)}${r.length ? '（' + r.map(k => RUNES[k].name).join('、') + '）' : ''}`); this.el.firstChild.scrollTop = sc; }
     });
   },
   mirror() {
@@ -150,6 +182,8 @@ const UI = {
   boonChoice(god, opts, done) {
     const st = Story.st();
     if (!st.met[god]) { st.met[god] = true; saveGame(); G.paused = true; this._metNow = god; Story.play(SCRIPT.god[god], () => this.boonChoice(god, opts, done)); return; }
+    if (this._bondFor !== god) { this._bondFor = god; const bd = Bonds.god(god); if (bd) { G.paused = true; Story.play(bd.lines, () => { bd.after(); this.boonChoice(god, opts, done); }); return; } }
+    this._bondFor = null;
     const g = GODS[god], first = this._metNow === god, line = first ? g.quote : pick(SCRIPT.godLines[god]); this._metNow = null;
     const cards = opts.map(o => {
       if (o.kind === 'up') { const b = o.boon, nv = boonVal({ def: b.def, rarity: b.rarity, lv: b.lv + 1 }); return { icon: god, color: g.color, cls: RARITY[b.rarity].cls, name: b.def.name, tag: `升級　Lv.${b.lv} → Lv.${b.lv + 1}`, desc: b.def.desc(nv), pick: () => { b.lv++; } }; }

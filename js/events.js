@@ -30,7 +30,7 @@ function eventRoll(d, room) {                               // 進房時擲：�
   const run = G.run; if (window.BT || d.type !== 'combat' || run.roomNo < 2 || room.rangerEv || Math.random() > 0.3) return;
   const ks = Object.keys(EVENTS).filter(k => k !== run.lastEv), tot = ks.reduce((s, k) => s + EVENTS[k].w, 0); let r = Math.random() * tot, ev = ks[0];
   for (const k of ks) { r -= EVENTS[k].w; if (r <= 0) { ev = k; break; } }
-  room.ev = ev; run.lastEv = ev; run.evN = (run.evN || 0) + 1;
+  room.ev = ev; run.lastEv = ev; run.evN = (run.evN || 0) + 1; fateSet('ev_' + ev);
   if (EVENTS[ev].when === 'start') after(1.0, () => { if (G.room === room && G.state === 'play') { banner(EVENTS[ev].name, EVENTS[ev].sub, '#c8f0ff'); EV_START[ev](room); } });
 }
 function eventClear(room) { if (room.ev && EVENTS[room.ev].when === 'post' && !room.evPlaced) { room.evPlaced = true; after(1.1, () => { if (G.room === room) EV_POST[room.ev](room); }); } }
@@ -90,7 +90,7 @@ const EV_POST = {
   },
   riddle(room) {
     const p = eventSpot(room), q = pick(RIDDLES); room.objs.push({ kind: 'riddle', x: p.x, y: p.y, r: 22, label: '閱讀奧格姆石碑', fn: o => { o.used = true; UI.riddle(q, ok => {
-      if (ok) { room.pickup = { x: o.x, y: o.y + 70, reward: Math.random() < 0.5 ? { type: 'boon', god: pick(MAIN_GODS), elite: true } : { type: 'pom' }, t: 0 }; gainRune(wantedRune(), 1); ringFx(o.x, o.y, 110, '#8ad0ff', 0.5); notice('石碑的刻痕亮了起來', '#8ad0ff'); }
+      if (ok) { fateAdd('riddle'); room.pickup = { x: o.x, y: o.y + 70, reward: Math.random() < 0.5 ? { type: 'boon', god: pick(MAIN_GODS), elite: true } : { type: 'pom' }, t: 0 }; gainRune(wantedRune(), 1); ringFx(o.x, o.y, 110, '#8ad0ff', 0.5); notice('石碑的刻痕亮了起來', '#8ad0ff'); }
       else { o.cracked = true; hurtPlayer(Math.round(G.P.maxHp * 0.1), null, true); shake(6); notice('石碑裂開了，碎石打在你身上', '#ff9a8a'); }
     }); } });
   },
@@ -140,4 +140,5 @@ function updateEvents(dt) {
 function goldenLoot(e) {                                    // 抓到黃金拉布列康
   const g = Math.round(130 * (1 + 0.5 * G.run.biome)); G.run.gold += g; notice(`抓到了！金罐裡有 ${g} 環幣`, '#ffd76a'); burst(e.x, e.y, 30, '#ffd76a', { s1: 260, vz1: 360 }); Sfx.play('coin');
   if (Math.random() < 0.45) gainRune(wantedRune(), 1, 0.6);
+  fateAdd('lepre');
 }

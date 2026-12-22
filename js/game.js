@@ -29,9 +29,10 @@ function impact(e, ang, big, color) {                       // 打擊點：敵�
 function jumpK(e) { return e.jump ? Math.sin(Math.PI * clamp((e.t - e.jump.t0) / e.jump.dur, 0, 1)) : 0; }   // 躍起時離地的高度比例（0～1）
 /* ===== 流浪 NPC ===== */
 function placeNpc(id, x, y, hidden) {                     // 放一個和平的 NPC：是敵人清單裡的實體（才能被打到），但不行動、不傷人、不鎖定
-  if (id !== 'puca' && !window.BT) { Story.st().met[id] = true; saveGame(); }   // 記下見過誰：人物誌與送禮名單用
+  if (id !== 'puca' && !window.BT) { Story.st().met[id] = true; saveGame(); fateCheck(); }   // 記下見過誰：人物誌與送禮名單用
   const D = NPCS[id], room = G.room, e = spawnEnemy(D.kind, x, y, {}); e.passive = true; e.npc = D; e.mini = D; e.hidden = !!hidden; e.script = null; e.mode = 'still'; e.state = 'active'; e.st = 0; e.contact = 0; e.speed = 0; e.hp = e.maxHp = 1e9; e.armor = e.maxArmor = 0; e.r = D.r; e.facing = Math.PI * 0.75; e.npcHits = 0;
   if (D.offer) room.objs.push({ kind: 'npctalk', npc: e, x, y: y + 30, r: 26, label: D.offer.label, fn: o => {
+    if (!o.talked && !window.BT) { o.talked = true; const bd = Bonds.npc(id); if (bd) { Story.play(bd.lines, () => { bd.after(); o.fn(o); }); return; } }   // 每次邂逅第一次搭話：先聽他的故事
     const P = G.P, run = G.run; if (o.used) return; if (run.gold < D.offer.cost) { say(e, '環幣不夠喔。'); Sfx.play('tele'); return; }
     run.gold -= D.offer.cost; if (D.offer.cost) notice('-' + D.offer.cost + ' 環幣', '#ffd76a'); o.used = true; o.label = '（已經談過了）'; const r = D.offer.fn(); if (typeof r === 'string') say(e, r); else if (r && r.reward) giveReward(r.reward, () => {}); void P;
   } });
@@ -98,7 +99,9 @@ function rangerChat() {
   after(0.5, () => { if (!e.dead && e.passive) say(e, NPCS.ranger.greet); });
   room.objs.push({ kind: 'npctalk', npc: e, x: e.x, y: e.y + 30, r: 26, label: '和艾斯琳聊天', fn: o => {
     o.used = true; const st = Story.st(), i = (st.rangerC = (st.rangerC || 0) + 1) - 1; saveGame();
-    Story.play(RANGER.chat[i % RANGER.chat.length], () => {
+    const bd = Bonds.ranger(i + 1);   // 第 3、6、9 次聊天換成她的心事
+    Story.play(bd ? bd.lines : RANGER.chat[i % RANGER.chat.length], () => {
+      if (bd) bd.after();
       if (e.dead || !e.passive) return; const r = Math.random();
       if (r < 0.5) { healPlayer(G.P.maxHp * 0.15); say(e, '拿去，仙丘的蘋果。別說是我給的。'); } else if (r < 0.8) { G.run.gold += 40; notice('+40 環幣', '#ffd76a'); say(e, '撿到的，給你。'); } else say(e, '跟你說話還不錯。下次見。');
       after(2.2, rangerLeave);
@@ -222,7 +225,7 @@ function newPlayer(weapon) {
   };
 }
 function healPlayer(n) {
-  const P = G.P, before = P.hp; P.hp = Math.min(P.maxHp, P.hp + Math.round(n));
+  const P = G.P, before = P.hp; n *= 1 - 0.2 * gv('hunger'); P.hp = Math.min(P.maxHp, P.hp + Math.round(n));   // 空釜之誓
   if (P.hp > before) { floatText(P.x, P.y, '+' + (P.hp - before), '#7dff9a'); burst(P.x, P.y, 8, '#7dff9a', { g: -200, vz0: 60, vz1: 160 }); }
 }
 function nearestEnemy(from, range, skip) {
@@ -457,7 +460,7 @@ function hurtPlayer(dmg, src, quiet) {
   dmg *= 1 - ksv('dragon') / 100;
   const fl = ksv('queen'); if (fl && G.room && !G.room.ksHit) { G.room.ksHit = true; dmg *= 1 - fl / 100; floatText(P.x, P.y - 34, '花冠', '#ffc8ec'); burst(P.x, P.y, 12, '#ffc8ec', { g: -120 }); }   // 每間房第一下由花冠擋掉大半
   dmg = Math.max(1, Math.round(dmg * (1 - bv('br_guard') / 100)));
-  P.hp -= dmg; P.inv = 0.5; G.hurtFlash = 1; shake(11); hitstop(0.09); Sfx.play('hurt'); buzz(45);
+  P.hp -= dmg; if (G.room && G.room.trial && G.room.trial.state === 'run') trialHurt(); P.inv = 0.5; G.hurtFlash = 1; shake(11); hitstop(0.09); Sfx.play('hurt'); buzz(45);
   floatText(P.x, P.y, '-' + dmg, '#ff5a5a', true); burst(P.x, P.y, 10, '#ff4a4a');
   if (src) { const a = angTo(src, P); P.px += Math.cos(a) * 240; P.py += Math.sin(a) * 240; kick(a, 12); sparks(P.x, P.y, a, 8, '#ff7a6a', 520); }
   const st = bv('ta_static');
@@ -532,7 +535,7 @@ function killEnemy(e) {
   burst(e.x, e.y, e.boss ? 70 : 16, col, { s1: e.boss ? 480 : 240, l1: e.boss ? 1.4 : 0.7, g: e.boss ? 200 : 300 });
   burst(e.x, e.y, 6, '#1a1a22', { glow: false, z1: 8 }); ringFx(e.x, e.y, e.r * 3, col, 0.3);
   Sfx.play('kill');
-  if (e.mini && e.mini.loot) after(1.2, () => npcLoot(e));
+  if (e.mini && e.mini.loot) { after(1.2, () => npcLoot(e)); fateAdd('provoke'); } else if (e.mini && !e.fled) { if (e.mini.id === 'mimic') fateSet('mimic'); else fateMini(e.mini.id); }
   if (e.mini) { say(e, e.mini.say[2]); flashScreen(e.mini.color, 0.3, 0.45); G.slowT = Math.max(G.slowT, 0.8); shake(14); buzz([30, 40, 90]); notice(e.mini.name + ' 倒下了', '#ffd76a'); burst(e.x, e.y, 36, e.mini.color, { s1: 420, l1: 1 }); if (G.mini === e) G.mini = null; }
   if (e.def.deathLava && !e.fled) G.zones.push({ from: 'e', kind: 'lava', x: e.x, y: e.y, r: e.def.deathLava, dur: 4.5, t: 0, tick: 0.5, acc: 0 });   // 餘燼屍倒下的地方留一灘熔岩
   if (!e.boss && !e.fled) { hitstop(e.elite ? 0.11 : 0.07); shake(e.elite ? 9 : 6); buzz(e.elite ? 26 : 16); if (e.hitT > 0) sparks(e.x, e.y, e.hitAng, 12, col, 720); }   // 擊殺的那一下再頓一次
@@ -543,7 +546,7 @@ function killEnemy(e) {
   if (e.boss) {
     if (!window.BT) { const first = !Story.st().kills[e.kind]; gainRune(ownerRune(e.kind), first ? 3 : 1, 2.2); }   // 首領掉自己的符號：第一次打倒給 3 塊，之後 1 塊
     Music.set('calm');                                       // 首領倒下：配樂淡出
-    Story.bossKill(e.kind); G.slowT = 1.6; shake(22); flashScreen('#ffffff', 0.55, 0.6); Sfx.play('explode'); hitstop(0.2); buzz([40, 60, 140]);
+    Story.bossKill(e.kind); fateCheck(); G.slowT = 1.6; shake(22); flashScreen('#ffffff', 0.55, 0.6); Sfx.play('explode'); hitstop(0.2); buzz([40, 60, 140]);
     for (const o of G.enemies) if (o !== e && !o.dead) { o.dead = true; burst(o.x, o.y, 10, '#9fffd8'); }
     G.projs = G.projs.filter(p => p.from !== 'e'); G.teles = G.teles.filter(t => t.from === 'p'); G.zones = G.zones.filter(z => z.from === 'p');
   }
@@ -666,11 +669,12 @@ function startRun() {
   if (SAVE.style !== '3d' && !PX.ready && !PX.failed) { UI.show('load', '<h2>彼世歸途</h2><p class="tip">正在載入像素素材……</p>'); PX.wait(() => { UI.hide(); startRun(); }); return; }
   PX.clear();
   if (!PX.on && GFX.state === 'loading') { UI.show('load', '<h2>彼世歸途</h2><p class="tip">正在載入 3D 模型……</p>'); GFX.wait(() => { UI.hide(); startRun(); }); return; }   // 模型還沒到齊就先等
-  Sfx.init(); fixRunes(); const heat = Math.min(SAVE.heat || 0, SAVE.stats.wins);
+  Sfx.init(); fixRunes(); fixGeasa(); const geis = SAVE.stats.wins ? Object.assign({}, SAVE.geis) : {}, heat = geisTotal(geis);
   const kw = SAVE.keepsake, kr = (kw && SAVE.gifts[kw]) || 0, kd = kr ? KS_BY[kw] : null;
-  G.run = { weapon: SAVE.weapon, biome: 0, roomNo: 0, depth: 0, gold: 40 * (SAVE.mirror.gold || 0), dark: 0, keys: 0, runes: {}, kills: 0, hammers: 0, heat, time: 0, hpScale: 1, dmgScale: 1,
+  G.run = { weapon: SAVE.weapon, biome: 0, roomNo: 0, depth: 0, gold: 40 * (SAVE.mirror.gold || 0), dark: 0, keys: 0, runes: {}, kills: 0, hammers: 0, heat, geis, time: 0, hpScale: 1, dmgScale: 1,
     ks: kd ? { who: kw, rank: kr, v: kd.v[kr - 1], first: true } : null };
   G.P = newPlayer(SAVE.weapon); SAVE.stats.runs++; saveGame();
+  const fr = gv('frail'); if (fr) { G.P.maxHp = Math.round(G.P.maxHp * (1 - 0.1 * fr)); G.P.hp = G.P.maxHp; }   // 薄命之誓
   const lad = ksv('dagda'); if (lad) { G.P.maxHp += lad; G.P.hp += lad; }
   G.state = 'play'; G.paused = false; UI.hide(); Input.clear();
   G.fade.a = 1; G.fade.dir = -1;
@@ -682,8 +686,8 @@ function enterRoom(d) {
   const run = G.run, P = G.P;
   if (d.nextBiome) { run.biome++; run.roomNo = 0; }
   run.roomNo++; run.depth++;
-  run.hpScale = [1, 1.9, 3.0][run.biome] * (1 + 0.04 * (run.roomNo - 1)) * (1 + 0.12 * run.heat);
-  run.dmgScale = [1, 1.5, 2.0][run.biome] * (1 + 0.1 * run.heat);
+  run.hpScale = [1, 1.9, 3.0][run.biome] * (1 + 0.04 * (run.roomNo - 1)) * (1 + 0.15 * gv('hide'));
+  run.dmgScale = [1, 1.5, 2.0][run.biome] * (1 + 0.15 * gv('fang'));
   if (run.curse > 0 && (d.type === 'combat' || d.type === 'boss')) { run.hpScale *= 1.35; run.dmgScale *= 1.25; run.curse--; after(1.2, () => notice('血誓：敵人更強（還剩 ' + run.curse + ' 間）', '#ff6a6a')); }   // 血誓祭壇的代價
   resetLists();
   const room = G.room = buildRoom(d.type, d.reward, d.elite);
@@ -695,6 +699,8 @@ function enterRoom(d) {
   if (run.roomNo === 1) banner(b.name, b.sub, b.pal.trim);
   else if (d.type === 'rest') notice('普卡的營火');
   else if (d.elite) notice('菁英房間', '#ff8a5a');
+  else if (d.type === 'trial') notice('英雄試煉　碰觸中央的立石開始', '#7fe0ff');
+  if (run.gold >= 600) fateSet('rich');
   if (d.type === 'rest') { openDoors(); placeNpc('puca', room.W * 0.64, room.H * 0.3, true); }
   rangerRoll(d, room); eventRoll(d, room);
   if (d.type === 'npc') { const left = WANDERERS.filter(k => !(run.npcs || []).includes(k)), id = pick(left.length ? left : WANDERERS); (run.npcs = run.npcs || []).push(id); placeNpc(id, room.W / 2, room.H * 0.36); notice('邂逅　' + NPCS[id].name, NPCS[id].color); openDoors(); }
@@ -706,9 +712,9 @@ function buildRoom(type, reward, elite) {
   if (type === 'boss') room.W = room.H = 1260; else if (type === 'rest' || type === 'npc') room.W = room.H = 760; else { room.W = randi(10, 13) * 90; room.H = randi(10, 13) * 90; }
   const W = room.W, H = room.H, cx = W / 2, cy = H / 2, add = (x, y, r = 34) => room.pillars.push({ x, y, r });
   const scs = SCENES[run.biome]; let si = 0;                    // 這個房間的場景：戰鬥房在該區幾種場景間輪換（不連續重複），首領房看是誰
-  if (type === 'boss') si = BOSS_SCENE[bossDef().id] || 0; else if (type === 'combat') { si = randi(0, scs.length - 1); if (si === run.lastScene) si = (si + 1) % scs.length; run.lastScene = si; }
+  if (type === 'boss') si = BOSS_SCENE[bossDef().id] || 0; else if (type === 'combat' || type === 'trial') { si = randi(0, scs.length - 1); if (si === run.lastScene) si = (si + 1) % scs.length; run.lastScene = si; }
   room.scene = scs[si]; room.pal = Object.assign({}, BIOMES[run.biome].pal, room.scene.pal);
-  if (type === 'combat') {
+  if (type === 'combat' || type === 'trial') {
     const lay = pick(room.scene.lay || ['none', 'four', 'two', 'diag', 'ring', 'four']);
     if (lay === 'four') { add(cx - W * 0.25, cy - H * 0.25); add(cx + W * 0.25, cy - H * 0.25); add(cx - W * 0.25, cy + H * 0.25); add(cx + W * 0.25, cy + H * 0.25); }
     else if (lay === 'two') { add(cx - W * 0.22, cy + H * 0.02); add(cx + W * 0.22, cy - H * 0.02); }
@@ -725,6 +731,7 @@ function buildRoom(type, reward, elite) {
       }
     }
     room.waves = makeWaves(elite);
+    if (type === 'trial') trialSetup(room);
   } else if (type === 'boss') {
     if (run.biome === 1) { for (let i = 0; i < 12; i++) { const an = i / 12 * TAU + 0.26; add(cx + Math.cos(an) * W * 0.465, cy + Math.sin(an) * H * 0.465, 24); } }
     else { const k = 0.34; add(cx - W * k, cy - H * k, 38); add(cx + W * k, cy - H * k, 38); add(cx - W * k, cy + H * k, 38); add(cx + W * k, cy + H * k, 38); }
@@ -748,7 +755,7 @@ function makeWaves(elite) {
   const run = G.run, b = run.biome, n = run.roomNo, pool = BIOME_POOL[b], waves = [];
   const nW = n <= 1 ? 2 : (n >= 4 ? 3 : randi(2, 3));
   for (let w = 0; w < nW; w++) {
-    let budget = [3.3, 6, 8.2][b] + n * 0.75 + w * 0.5 + run.heat * 0.4; const list = [];
+    let budget = [3.3, 6, 8.2][b] + n * 0.75 + w * 0.5 + gv('horde') * 1.3; const list = [];
     for (let g = 0; budget > 0.5 && list.length < 9 && g < 60; g++) {
       const k = pick(pool), c = ENEMIES[k].cost; if (c > budget + 0.4) continue;
       if (b === 0 && n < 3 && k === 'fomor') continue;
@@ -806,8 +813,9 @@ function openDoors() {
   else {
     const ex = new Set(), k = Math.random() < 0.3 ? 3 : 2; opts = [];
     for (let i = 0; i < k; i++) opts.push({ type: 'combat', reward: weightedReward(ex) });
-    if (n >= 3 && Math.random() < 0.5) { const o = pick(opts); if (o.reward.type !== 'hammer') { o.elite = true; o.reward.elite = true; } }
+    if (n >= 3 && Math.random() < 0.5 + 0.15 * gv('elite')) { const o = pick(opts); if (o.reward.type !== 'hammer') { o.elite = true; o.reward.elite = true; } }
     if (n >= 2 && n <= ROOMS_PER_BIOME - 2 && room.type !== 'npc' && Math.random() < 0.35 && (run.npcs || []).length < WANDERERS.length) { const o = opts.find(x => !x.elite) || opts[0]; o.type = 'npc'; o.reward = { type: 'npc' }; o.elite = false; }   // 中段有機會遇上流浪 NPC
+    trialDoor(opts, n);
   }
   const order = opts.length === 1 ? [0] : shuffle([0, 1, 2]).slice(0, opts.length).sort();
   opts.forEach((o, i) => { const d = room.doors[order[i]]; Object.assign(d, o, { open: true }); });
@@ -821,7 +829,7 @@ function giveReward(r, done) {
   const run = G.run, P = G.P, wealth = goldMul(), em = r.elite ? 1.8 : 1;
   const gold = () => { const n = Math.round(rand(70, 100) * (1 + 0.25 * run.biome) * em * wealth); run.gold += n; notice('+' + n + ' 環幣', '#ffd76a'); Sfx.play('coin'); };
   switch (r.type) {
-    case 'boon': { const opts = rollBoons(r.god, r.elite); if (opts.length) { UI.boonChoice(r.god, opts, done); return; } gold(); break; }
+    case 'boon': { let opts = rollBoons(r.god, r.elite); if (gv('stingy')) opts = opts.slice(0, 2); if (opts.length) { UI.boonChoice(r.god, opts, done); return; } gold(); break; }
     case 'pom': { const opts = rollPoms(); if (opts.length) { UI.pomChoice(opts, done); return; } gold(); break; }
     case 'hammer': { const opts = rollHammers(); if (opts.length) { UI.hammerChoice(opts, done); return; } gold(); break; }
     case 'gold': gold(); break;
@@ -834,7 +842,7 @@ function giveReward(r, done) {
   done();
 }
 function makeShop() {
-  const run = G.run, m = (1 + 0.25 * run.biome) * (1 - ksv('puca') / 100), items = [];
+  const run = G.run, m = (1 + 0.25 * run.biome) * (1 - ksv('puca') / 100) * (1 + 0.3 * gv('miser')), items = [];
   items.push({ id: 'food', name: '大釜肉粥', desc: '回復 40% 生命。', icon: 'heal', color: '#7dff9a', price: Math.round(45 * m) });
   const pool = [
     { id: 'boon', name: '德魯伊的低語', desc: '隨機一位神祇的祝福。', icon: 'boonq', color: '#ffe066', price: Math.round(95 * m) },
@@ -866,12 +874,13 @@ function useDoor(d) {
   fadeTo(() => enterRoom(d));
 }
 function endRun(win) {
-  const run = G.run; const bonus = win ? 100 : 0;
+  const run = G.run; const bonus = win ? 100 + 20 * run.heat : 0;   // 禁制越重，逃脫加賞越多
   run.dark += bonus; run.seerBonus = Math.round(run.dark * ksv('seer') / 100); run.dark += run.seerBonus;
   SAVE.dark += run.dark; SAVE.keys += run.keys; for (const k in run.runes || {}) SAVE.rune[k] = (SAVE.rune[k] || 0) + run.runes[k];
   if (!win) Story.st().deaths++;
   Story.hideBark();
-  if (win) { SAVE.stats.wins++; SAVE.heat = Math.min(SAVE.stats.wins, Math.max(SAVE.heat, run.heat)); Sfx.play('win'); }
+  if (win) { SAVE.stats.wins++; Sfx.play('win'); if (!window.BT) { fs().c['win_' + run.weapon] = 1; fateMax('geisWin', run.heat); } }
+  fateCheck();
   saveGame(); G.state = 'menu'; Music.set('hub'); resetLists();
   UI.end(win, run);
 }
@@ -926,7 +935,7 @@ function update(rawDt) {
   for (const t of G.texts) { t.t += dt; t.z += 70 * dt; t.x += t.vx * dt; } G.texts = G.texts.filter(t => t.t < 0.8);
   for (const s of G.slashes) s.t += dt; G.slashes = G.slashes.filter(s => s.t < s.dur);
   for (const s of G.cuts) s.t += dt; G.cuts = G.cuts.filter(s => s.t < s.dur);
-  updateArrows(dt); updateRanger(dt); motionFx(dt); updateEvents(dt);
+  updateArrows(dt); updateRanger(dt); motionFx(dt); updateEvents(dt); updateTrials(dt);
   for (const k of G.cracks || []) k.t += dt; if (G.cracks) G.cracks = G.cracks.filter(k => k.t < k.dur);
   for (const h of G.hits) h.t += dt; G.hits = G.hits.filter(h => h.t < h.dur);
   if (G.booms) { for (const b of G.booms) b.t += dt; G.booms = G.booms.filter(b => b.t < 1.4); }

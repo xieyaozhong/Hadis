@@ -343,7 +343,7 @@ const REWARD_INFO = {
   boon: { name: '神族祝福' }, pom: { name: '智慧榛果', color: '#e0a060', icon: 'pom' }, hammer: { name: '戈布紐之鎚', color: '#ffb347', icon: 'hammer' },
   gold: { name: '環幣', color: '#ffd76a', icon: 'gold' }, dark: { name: '歐甘石', color: '#c08bff', icon: 'dark' }, heart: { name: '生命之心', color: '#ff5a6e', icon: 'heart' },
   key: { name: '銀枝', color: '#cfe6ff', icon: 'key' }, shop: { name: '普卡的營火', color: '#ffd76a', icon: 'shop' }, boss: { name: '首領', color: '#ff4a4a', icon: 'skull' },
-  bossloot: { name: '首領的遺寶', color: '#c08bff', icon: 'dark' }, rune: { name: '盧恩符石', color: '#8fe0c8', icon: 'rune' }, npc: { name: '邂逅', color: '#9fffd8', icon: 'hand' }
+  bossloot: { name: '首領的遺寶', color: '#c08bff', icon: 'dark' }, rune: { name: '盧恩符石', color: '#8fe0c8', icon: 'rune' }, trial: { name: '英雄試煉', color: '#7fe0ff', icon: 'triskele' }, npc: { name: '邂逅', color: '#9fffd8', icon: 'hand' }
 };
 function rewardColor(r) { return r.type === 'boon' ? GODS[r.god].color : r.type === 'rune' && r.rune ? runeColor(r.rune) : REWARD_INFO[r.type].color; }
 function rewardIcon(r) { return r.type === 'boon' ? r.god : r.type === 'rune' && r.rune ? 'rune:' + r.rune : REWARD_INFO[r.type].icon; }

@@ -226,7 +226,8 @@ const Story = {
   talkDagda(done) { const h = this.hubNext(); if (h) this.play(h.lines, () => { this.mark(h.id); done(); }); else this.play([['dagda', 's', pick(SCRIPT.hubIdle)]], done); },
   bossIntro(done) {
     const id = bossDef().id, s = this.st(), b = SCRIPT.boss[id], key = 'boss_' + id;
-    const lines = !s.seen[key] ? b.first : s.kills[id] ? b.won : b.again; this.play(lines, () => { this.mark(key); done(); });
+    const deep = s.seen[key] && (s.kills[id] || 0) >= 3 && BOSS_DEEP[id] && !s.seen['deep_' + id] && !window.BT;   // 打倒三次以後：一段真心話
+    const lines = !s.seen[key] ? b.first : deep ? BOSS_DEEP[id] : s.kills[id] ? b.won : b.again; this.play(lines, () => { this.mark(key); if (deep) { this.mark('deep_' + id); fateCheck(); } done(); });
   },
   bossKill(id) { const s = this.st(); s.kills[id] = (s.kills[id] || 0) + 1; saveGame(); const b = SCRIPT.boss[id]; if (b && b.dead) setTimeout(() => this.bark(b.deadWho || id, b.dead, b.deadWho ? 'n' : 'a'), 500); },
   lowHp() { if (G.t - this.lastLow < 25) return; this.lastLow = G.t; this.bark('cael', pick(SCRIPT.lowHp), 'a'); },

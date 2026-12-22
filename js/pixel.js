@@ -266,6 +266,19 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
       R(OUT, x - 4, y - 16, 8, 4); R('#6a1a1a', x - 3, y - 15, 6, 2); R(o.lit ? '#ff2a2a' : '#a01818', x - 2, y - 15, 4, 1);   // 血碗
       for (const sx of [-11, 10]) { R('#e8e0c8', x + sx, y - 17, 2, 4); R('#ffd76a', x + sx, y - 19 - (Math.sin(t * 9 + sx) > 0 ? 1 : 0), 2, 2); }   // 蠟燭
       if (!o.used || o.lit) glowPx(c, x, y - 12, 12, '#ff4a4a');
+    } else if (o.kind === 'trialstone') {                     // 英雄之石：高大的立石，刻著三曲旋紋；試煉中脈動，結束後黯淡
+      const tr = G.room && G.room.trial, T = TRIALS[tr ? tr.kind : o.trial], st = tr ? tr.state : 'idle', on = st !== 'done', pulse = st === 'run' ? 0.5 + 0.5 * Math.sin(t * 8) : 0.5 + 0.5 * Math.sin(t * 2.2);
+      const col = st === 'done' && !tr.ok ? '#6a7078' : T.color;
+      shadow(c, x, y, 14); R(OUT, x - 10, y - 3, 20, 5); R('#4a4e56', x - 9, y - 2, 18, 3);   // 底座
+      R(OUT, x - 8, y - 46, 16, 45); R(OUT, x - 6, y - 49, 12, 4); R('#7a8088', x - 7, y - 45, 14, 43); R('#7a8088', x - 5, y - 48, 10, 4);   // 石身（上窄下寬）
+      R('#9aa0a8', x - 7, y - 45, 4, 43); R('#5a6068', x + 4, y - 45, 3, 43); R('#5a6068', x - 2, y - 12, 1, 6); R('#5a6068', x + 1, y - 30, 1, 5);
+      R('#4e7a4a', x - 7, y - 6, 5, 4); R('#4e7a4a', x + 3, y - 4, 4, 2);   // 青苔
+      const g = on ? col : '#4a5058', sp = [[0, -32], [-3, -30], [-3, -27], [0, -25], [3, -27], [3, -30], [0, -36], [-4, -36], [-6, -33], [4, -22], [6, -19], [2, -18], [-4, -22], [-6, -19], [-2, -18]];   // 三曲旋紋
+      for (const [dx, dy] of sp) R(g, x + dx, y + dy, 2, 2);
+      for (let i = 0; i < 4; i++) R(g, x - 1, y - 14 + i * 2, 2, 1);   // 奧格姆刻痕
+      if (on) { c.globalAlpha = 0.55 + 0.45 * pulse; glowPx(c, x, y - 28, 14 + pulse * (st === 'run' ? 10 : 4), col); c.globalAlpha = 1; }
+      if (st === 'run') for (let i = 0; i < 3; i++) { const a = t * 2.4 + i * 2.1, rr = 16 + 3 * Math.sin(t * 5 + i); R(col, x + Math.cos(a) * rr, y - 28 + Math.sin(a) * rr * 0.6, 2, 2); }
+      if (st === 'idle' && Math.sin(t * 3) > 0.7) R('#ffffff', x + 4, y - 40, 1, 1);
     }
   }
   /* 弓：逐格點出來（不旋轉貼圖，保持像素銳利）。pull＝拉弓程度 0→1，rel＝放箭後經過的秒數（弦會抖） */

@@ -17,14 +17,14 @@ function spawnEnemy(kind, x, y, o = {}) {
   if (o.mini) {                                              // 小首領：有名字、有血條、不會被打斷
     const M = e.mini = o.mini; e.def = Object.assign({}, d, { name: M.name, heavy: true, gold: 30, fly: d.fly || M.id === 'aibell' }); e.hp = e.maxHp = Math.round(MINI_HP * (M.hp || 1) * run.hpScale * [1, 0.92, 0.75][b]);   // 後兩層的小首領不要比正首領還耐打 e.armor = e.maxArmor = Math.round(e.maxHp * 0.2); e.r = M.r || d.r * 1.5; e.st = 1.2;
     e.speed = (M.speed || d.speed) * [1, 1.1, 1.2][b]; e.keep = M.keep || 260; e.D = (M.dmg || 10) * e.dmgMul / 1.25; e.phase = 0;
-    e.script = AI.mini(e); G.mini = e; banner(M.name, M.title, M.color, 2.4); Sfx.play('roar'); G.enemies.push(e); after(1.3, () => { if (!e.dead) say(e, M.say[0]); }); return e;
+    geisEnemy(e, o); e.script = AI.mini(e); G.mini = e; banner(M.name, M.title, M.color, 2.4); Sfx.play('roar'); G.enemies.push(e); after(1.3, () => { if (!e.dead) say(e, M.say[0]); }); return e;
   }
-  e.script = AI[d.ai](e);
+  e.script = AI[d.ai](e); geisEnemy(e, o);
   G.enemies.push(e); return e;
 }
 function spawnBoss() {
-  const run = G.run, room = G.room, d = bossDef(), hs = 1 + 0.12 * run.heat;
-  const b = baseEnemy({ kind: d.id, def: { name: d.name, title: d.title, heavy: true, gold: 60 }, boss: true, x: room.W * 0.4, y: room.H * 0.4, r: d.r, hp: d.hp * hs, maxHp: d.hp * hs, speed: d.speed, st: 1.5, dmgMul: 1 + 0.1 * run.heat, phase: 0, head: Math.PI * 0.25 });
+  const run = G.run, room = G.room, d = bossDef(), hs = (1 + 0.15 * gv('boss')) * (1 + 0.08 * gv('hide'));   // 王者之誓
+  const b = baseEnemy({ kind: d.id, def: { name: d.name, title: d.title, heavy: true, gold: 60 }, boss: true, x: room.W * 0.4, y: room.H * 0.4, r: d.r, hp: d.hp * hs, maxHp: d.hp * hs, speed: d.speed, st: 1.5, dmgMul: (1 + 0.1 * gv('boss')) * (1 + 0.1 * gv('fang')), phase: 0, head: Math.PI * 0.25 });
   if (d.id === 'crom') { b.segs = []; for (let i = 0; i < 13; i++) b.segs.push({ x: b.x - i * 6, y: b.y - i * 6, r: Math.max(16, 32 - i * 1.3), gap: 34 - i * 0.7 }); }
   if (d.id === 'balor') b.onZero = balorPhase2;
   if (d.id === 'queen') { b.def.fly = true; b.keep = 235; }
