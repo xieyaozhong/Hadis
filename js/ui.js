@@ -2,6 +2,27 @@
 /* ===== HADIS 彼世歸途 — 介面（DOM 疊層） ===== */
 /* 有沒有買得起的禮可送（主選單「信物」上的小紅點） */
 function ksCanGift() { return KEEPSAKES.some(k => { const r = SAVE.gifts[k.who] || 0; return r < 3 && (SAVE.rune[k.rune] || 0) >= RUNE_COST[r] && Story.met(k.who); }); }
+/* 神器以武器代號、信物以贈禮者代號對應透明圖檔。 */
+function itemArt(id, mode = '') {
+  const w = WEAPONS[id], name = (w || KS_BY[id]).name, color = (w || CAST[id]).color;
+  const art = `<img class="relic-img" data-item="${id}" src="assets/items/${id}.webp" alt="${name}" draggable="false">`;
+  if (mode === 'large') return `<div class="relic-large" style="--c:${color}"><canvas width="800" height="800" aria-hidden="true"></canvas>${art}</div>`;
+  if (mode === 'small') return `<span class="relic-small" style="--c:${color}">${art}</span>`;
+  return `<button class="relic-thumb" style="--c:${color}" data-act="inspect" data-id="${id}" aria-label="放大查看${name}">${art}</button>`;
+}
+function itemHalo(container, color) {
+  const c = container.querySelector('.relic-large canvas').getContext('2d');
+  c.scale(2, 2); c.translate(0, 4); c.globalCompositeOperation = 'destination-over';
+  ptKnotHalo(c, color);
+}
+// 離線素材尚未下載時顯示原武器圖示或信物所屬符石。
+document.addEventListener('error', e => {
+  const img = e.target;
+  if (!img.matches?.('img.relic-img[data-item]') || img.src.startsWith('data:')) return;
+  const id = img.dataset.item, w = WEAPONS[id];
+  img.src = iconURL(w ? w.icon : 'rune:' + KS_BY[id].rune, (w || CAST[id]).color, 256);
+}, true);
+
 const UI = {
   el: document.getElementById('ui'), open: false, on: {}, screen: '',
   show(name, html, handlers = {}) {
@@ -162,6 +183,62 @@ const UI = {
       yes: () => { this.hide(); done(true); }, no: () => { this.hide(); done(false); }
     });
   },
+  /* 從列表點開立繪，左右切換只瀏覽、不變更裝備或消耗符石。 */
+  inspectItem(start) {
+    const weapon = !!WEAPONS[start], top = this.el.firstChild.scrollTop;
+    const order = weapon ? WEAPON_ORDER : KEEPSAKES.filter(k => Story.met(k.who)).map(k => k.who);
+    if (!order.includes(start)) return;
+    let index = order.indexOf(start);
+    const back = () => {
+      if (weapon) this.weapons(); else this.keepsakes();
+      this.el.firstChild.scrollTop = top;
+      this.el.querySelector(`.relic-thumb[data-id="${start}"]`)?.focus({ preventScroll: true });
+    };
+    const move = d => { index = (index + d + order.length) % order.length; render(); };
+    const disabled = order.length === 1 ? 'disabled' : '';
+    this.show('relic', `
+      <div class="cx-bar"><button data-act="back">‹ 返回</button><h3>${weapon ? '神器庫' : '盧恩信物'}</h3><span></span></div>
+      <div class="relic-view">
+        <div class="relic-stage"></div>
+        <div class="relic-info">
+          <div class="cx-step"><span></span>
+            <button class="mini" data-act="prev" aria-label="上一件" ${disabled}>‹</button>
+            <button class="mini" data-act="next" aria-label="下一件" ${disabled}>›</button>
+          </div>
+          <div class="relic-copy" aria-live="polite"></div>
+        </div>
+      </div>
+      <div class="relic-strip" role="group" aria-label="切換物品">${order.map(id => itemArt(id)).join('')}</div>`, {
+      back, resume: back, prev: () => move(-1), next: () => move(1),
+      inspect: d => { index = order.indexOf(d.id); render(); },
+      key: code => {
+        if (code !== 'ArrowLeft' && code !== 'ArrowRight') return false;
+        move(code === 'ArrowLeft' ? -1 : 1); return true;
+      }
+    });
+    const screen = this.el.firstChild;
+    const render = () => {
+      const id = order[index], w = WEAPONS[id], k = KS_BY[id], cs = w || CAST[id];
+      screen.style.setProperty('--c', cs.color);
+      screen.querySelector('.relic-stage').innerHTML = itemArt(id, 'large');
+      itemHalo(screen, cs.color);
+      screen.querySelector('.cx-step span').textContent = `${String(index + 1).padStart(2, '0')} / ${order.length}`;
+      let info;
+      if (w) {
+        const state = SAVE.weapon === id ? '已裝備' : SAVE.weapons[id] ? '已喚醒' : `喚醒需 ${w.cost} 銀枝`;
+        info = `<div class="relic-source">${w.tag}</div><p>${w.info}</p><small>${state}</small>`;
+      } else {
+        const level = SAVE.gifts[id] || 0, rn = RUNES[k.rune];
+        const ranks = k.v.map((v, i) => `<li class="${level === i + 1 ? 'current' : ''}"><b>第 ${i + 1} 級</b>${k.desc(v)}</li>`).join('');
+        info = `<div class="relic-source">${portraitAvatar(id, 's')}${cs.name}的回禮</div>
+          <ol>${ranks}</ol><small>${this.img('rune:' + k.rune, cs.color)}${rn.name}（${rn.mean}） · ${level ? (SAVE.keepsake === id ? '佩戴中' : '已獲得') + ' · 第 ' + level + ' 級' : '尚未獲得'}</small>`;
+      }
+      screen.querySelector('.relic-copy').innerHTML = `<h2>${(w || k).name}</h2>${info}`;
+      for (const b of screen.querySelectorAll('.relic-thumb')) b.setAttribute('aria-pressed', b.dataset.id === id);
+      screen.scrollTop = 0;
+    };
+    render();
+  },
   /* 盧恩信物：把符石送給見過的人，換一件開局佩戴的信物 */
   keepsakes() {
     fixRunes(); const s = SAVE, img = this.img.bind(this), bag = s.rune;
@@ -173,17 +250,18 @@ const UI = {
         const pips = [0, 1, 2].map(i => `<i class="${i < r ? 'on' : ''}"></i>`).join('');
         const gift = r < 3 ? `<button class="btn small ${have >= cost ? '' : 'dis'}" data-act="gift" data-id="${k.who}">${ri}${cost} 贈送</button>` : '<span class="pill on">已滿</span>';
         const wear = !r ? '' : cur ? '<span class="pill on">佩戴中</span>' : `<button class="btn small" data-act="wear" data-id="${k.who}">佩戴</button>`;
-        const txt = r ? `<b class="ksn">${k.name}</b>　${k.desc(k.v[r - 1])}` : `送一塊符石，換得「${k.name}」：${k.desc(k.v[0])}`;
+        const txt = (r ? '' : '贈送一塊符石即可獲得。') + k.desc(k.v[Math.max(0, r - 1)]);
         const next = r && r < 3 ? `<small class="nx">再送 ${cost} 塊升級：${k.desc(k.v[r])}</small>` : '';
-        return `<div class="item ks ${cur ? 'cur' : ''}" style="--c:${cs.color}">${portraitAvatar(k.who, 's', 'av big')}<div class="info"><b>${cs.name}</b><span class="sub">${cs.title}</span><span class="need">${ri}收「${rn.name}」符石（${rn.mean}）　持有 <b>${have}</b></span><p>${txt}</p>${next}<div class="pips">${pips}</div></div><div class="act">${gift}${wear}</div></div>`;
+        return `<div class="item ks relic-row ${cur ? 'cur' : ''}" style="--c:${cs.color}">${itemArt(k.who)}<div class="info"><b>${k.name}</b><span class="sub">${portraitAvatar(k.who, 's')}${cs.name} · ${cs.title}</span><span class="need">${ri}收「${rn.name}」符石（${rn.mean}）　持有 <b>${have}</b></span><p>${txt}</p>${next}<div class="pips">${pips}</div></div><div class="act">${gift}${wear}</div></div>`;
       }).join('');
       return `<h4>${title}</h4><div class="items">${list}</div>`;
     }).join('');
     const back = () => { const sc = this.el.firstChild.scrollTop; this.keepsakes(); this.el.firstChild.scrollTop = sc; };
     const chips = KEEPSAKES.filter(k => bag[k.rune]).map(k => `<span style="--c:${CAST[k.who].color}">${img('rune:' + k.rune, CAST[k.who].color)}<b>${bag[k.rune]}</b> ${RUNES[k.rune].name}</span>`).join('');
-    this.show('list', `<h3>盧恩信物</h3><p class="para c">每塊符石只刻一個符號，每個符號只認一個人。把符石丟進達格達的釜火，它會自己找到主人；收到禮的人會回你一件信物——出發前挑一件帶上。</p>
+    this.show('keepsakes', `<h3>盧恩信物</h3><p class="para c">贈送符石換取信物，出發前可佩戴一件。<br>點選插畫可放大查看各級效果。</p>
       <div class="res bag">${chips || '<span>手上還沒有符石</span>'}</div>${groups}<button class="btn" data-act="back">返回</button>`, {
       back: () => this.menu(),
+      inspect: d => this.inspectItem(d.id), resume: () => this.menu(),
       wear: d => { SAVE.keepsake = d.id; saveGame(); Sfx.play('select'); back(); },
       gift: d => {
         const k = KS_BY[d.id], r = SAVE.gifts[d.id] || 0, cost = RUNE_COST[r]; if (r >= 3 || (SAVE.rune[k.rune] || 0) < cost) { Sfx.play('deny'); return; }
@@ -191,7 +269,7 @@ const UI = {
         const sc = this.el.firstChild.scrollTop, nm = CAST[k.who].name, v = k.voice || k.who; this.hide();
         const rn = RUNES[k.rune], many = cost > 1 ? ` ${cost} 塊` : '';
         Story.play([['narr', 'n', r ? `你把${many}刻著「${rn.mean}」的${rn.name}符石丟進釜火。石頭認得路，自己往${nm}那裡去了。` : `你把刻著「${rn.mean}」的${rn.name}符石丟進達格達的釜火。火苗竄起來，石頭朝著${nm}的方向飛走了——那是${nm}的符號。`], [v, v === 'narr' ? 'n' : 's', k.line[r]],
-          ['narr', 'n', r ? `「${k.name}」升到第 ${r + 1} 級。` : `釜火裡浮出一件東西——你得到了信物「${k.name}」。`]], () => { this.keepsakes(); this.el.firstChild.scrollTop = sc; });
+          ['narr', 'n', r ? `「${k.name}」升到第 ${r + 1} 級。` : `釜火裡浮出一件東西——你得到了信物「${k.name}」。`, { reward: k.who }]], () => { this.keepsakes(); this.el.firstChild.scrollTop = sc; });
       }
     });
   },
@@ -199,10 +277,11 @@ const UI = {
     const cards = WEAPON_ORDER.map(id => {
       const w = WEAPONS[id], own = SAVE.weapons[id], cur = SAVE.weapon === id;
       const act = cur ? `<span class="pill on">已裝備</span>` : own ? `<button class="btn small" data-act="equip" data-id="${id}">裝備</button>` : `<button class="btn small ${SAVE.keys >= w.cost ? '' : 'dis'}" data-act="unlock" data-id="${id}">${this.img('key', '#cfe6ff')}${w.cost} 喚醒</button>`;
-      return `<div class="item ${cur ? 'cur' : ''} ${own ? '' : 'locked'}"><div class="swatch" style="--c:${w.color}">${this.img(w.icon, w.color)}</div><div class="info"><b>${w.name}</b><span class="sub">${w.tag}</span><p>${w.info}</p></div><div class="act">${act}</div></div>`;
+      return `<div class="item weapon-card ${cur ? 'cur' : ''} ${own ? '' : 'locked'}" style="--c:${w.color}">${itemArt(id)}<div class="info"><b>${w.name}</b><span class="sub">${w.tag}</span><p>${w.info}</p></div><div class="act">${act}</div></div>`;
     }).join('');
-    this.show('list', `<h3>神器庫</h3><p class="para c">達努神族與英雄留下的武具，以銀枝喚醒。</p><div class="res"><span>${this.img('key', '#cfe6ff')}<b>${SAVE.keys}</b> 銀枝</span></div><div class="items">${cards}</div><button class="btn" data-act="back">返回</button>`, {
+    this.show('armory', `<h3>神器庫</h3><p class="para c">以銀枝喚醒武具，點選插畫放大查看。</p><div class="res"><span>${this.img('key', '#cfe6ff')}<b>${SAVE.keys}</b> 銀枝</span></div><div class="items">${cards}</div><button class="btn" data-act="back">返回</button>`, {
       back: () => this.menu(),
+      inspect: d => this.inspectItem(d.id), resume: () => this.menu(),
       equip: d => { SAVE.weapon = d.id; saveGame(); Sfx.play('select'); this.weapons(); },
       unlock: d => { const w = WEAPONS[d.id]; if (SAVE.keys < w.cost) { Sfx.play('deny'); return; } SAVE.keys -= w.cost; SAVE.weapons[d.id] = true; SAVE.weapon = d.id; saveGame(); Sfx.play('boon'); this.weapons(); }
     });
@@ -309,9 +388,9 @@ const UI = {
   pause() {
     G.paused = true; const P = G.P, run = G.run;
     const boons = Object.values(P.boons).map(b => { const g = GODS[b.def.god]; return `<div class="item ${RARITY[b.rarity].cls}" style="--c:${g.color}"><div class="swatch">${this.img(b.def.god, g.color)}</div><div class="info"><b>${b.def.name}${b.lv > 1 ? ' <em>Lv.' + b.lv + '</em>' : ''}</b><span class="sub">${g.name}　·　${SLOT_NAME[b.def.slot]}</span><p>${b.def.desc(boonVal(b))}</p></div></div>`; }).join('');
-    const k = run.ks, kd = k && KS_BY[k.who], ksRow = kd ? `<div class="item ks" style="--c:${CAST[k.who].color}">${portraitAvatar(k.who, 's', 'av big')}<div class="info"><b class="ksn">${kd.name}</b><span class="sub">信物．${CAST[k.who].name}的回禮．第 ${k.rank} 級</span><p>${kd.desc(k.v)}</p></div></div>` : '';
+    const k = run.ks, kd = k && KS_BY[k.who], ksRow = kd ? `<div class="item ks" style="--c:${CAST[k.who].color}">${itemArt(k.who, 'small')}<div class="info"><b class="ksn">${kd.name}</b><span class="sub">信物．${CAST[k.who].name}的回禮．第 ${k.rank} 級</span><p>${kd.desc(k.v)}</p></div></div>` : '';
     const mods = HAMMERS[P.weapon].filter(h => P.mods[h.id]).map(h => `<div class="item r1" style="--c:#ffb347"><div class="swatch">${this.img('hammer', '#ffb347')}</div><div class="info"><b>${h.name}</b><p>${h.desc}</p></div></div>`).join('');
-    this.show('list', `<h3>暫停</h3><p class="para c">${BIOMES[run.biome].name}　第 ${run.roomNo} 間　·　${WEAPONS[P.weapon].name}</p>
+    this.show('list', `<h3>暫停</h3><p class="para c">${BIOMES[run.biome].name}　第 ${run.roomNo} 間　·　${itemArt(P.weapon, 'small')}${WEAPONS[P.weapon].name}</p>
       ${run.route ? `<div class="route">${routeNodes().map(n => `<span class="${n.cur ? 'cur' : ''} ${n.done ? 'done' : ''} ${n.elite ? 'el' : ''}" style="--c:${n.col}">${n.icon ? this.img(n.icon, n.col) : ''}</span>`).join('')}</div>` : ''}
       <button class="btn primary" data-act="resume">繼續</button>
       ${window.BT ? '' : '<button class="btn" data-act="leave">離開，下次再繼續<small>會從這間房的門口重新開始</small></button>'}

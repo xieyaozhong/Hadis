@@ -49,7 +49,7 @@ const RANGER = {
 };
 const CODEX_ORDER = ['cael', 'dagda', 'taranis', 'manannan', 'morrigan', 'lugh', 'brigid', 'cailleach', 'epona', 'puca', 'bard', 'smith', 'pilgrim', 'seer', 'ranger', 'queen', 'dullahan', 'crom', 'dragon', 'beowulf', 'cethlenn', 'balor'];
 
-/* 劇本：每句為 [角色, 表情, 台詞] */
+/* 劇本：每句為 [角色, 表情, 台詞]，信物旁白另附 { reward: 贈禮者代號 } */
 const SCRIPT = {
   intro: [
     ['narr', 'n', '戰鼓停了。'],
@@ -183,8 +183,9 @@ const Story = {
   mark(id) { this.st().seen[id] = true; saveGame(); },
   init() {
     const d = this.el = document.createElement('div'); d.id = 'dlg';
-    d.innerHTML = '<button class="dlg-skip" type="button">略過</button><div class="dlg-pt"><canvas width="800" height="1040"></canvas></div><div class="dlg-box"><div class="dlg-name"></div><div class="dlg-text"></div><div class="dlg-hint">輕觸繼續</div></div>';
+    d.innerHTML = '<button class="dlg-skip" type="button">略過</button><div class="dlg-pt"><canvas width="800" height="1040"></canvas></div><div class="dlg-reward"></div><div class="dlg-box"><div class="dlg-name"></div><div class="dlg-text"></div><div class="dlg-hint">輕觸繼續</div></div>';
     document.body.appendChild(d);
+    this.rewardEl = d.querySelector('.dlg-reward');
     this.cv = d.querySelector('canvas'); this.nameEl = d.querySelector('.dlg-name'); this.textEl = d.querySelector('.dlg-text'); this.ptEl = d.querySelector('.dlg-pt');
     d.addEventListener('click', e => { if (e.target.closest('.dlg-skip')) this.skip(); else this.tap(); });
     const b = this.barkEl = document.createElement('div'); b.id = 'bark'; document.body.appendChild(b);
@@ -206,6 +207,9 @@ const Story = {
       showPortrait(this.cv, who, ln[1] || 'n', () => this.active && this.lines[this.i] === ln);
       this.ptEl.classList.remove('in'); void this.ptEl.offsetWidth; this.ptEl.classList.add('in');
     }
+    const reward = ln[3]?.reward;
+    this.rewardEl.innerHTML = reward ? itemArt(reward, 'large') : '';
+    if (reward) itemHalo(this.rewardEl, CAST[reward].color);
     this.full = ln[2]; this.shown = 0; this.typing = true; this.textEl.textContent = ''; this.who = who;
     clearInterval(this.timer); this.timer = setInterval(() => {
       this.shown++; this.textEl.textContent = this.full.slice(0, this.shown);
