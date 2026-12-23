@@ -25,8 +25,17 @@ const BFX = (function () {
     muirdris: { rock: ['#3a6a72', '#24484f', '#6fb0b8'], sp: 'water', ex: 'drop', dust: '#a8d8dc' }, greenknight: { sp: 'thorn', ex: 'petal', exc: ['#3a8a3a', '#7ad07a', '#c03a3a'], dust: '#a8c8a0', th: ['#2a6a2a', '#5aa84a', '#d8f0c0', '#ff4a4a'] }, fintan: { rock: ['#8a7a5a', '#5e5038', '#c8b48a'], ex: 'petal', exc: ['#c8a070', '#6a4a2a', '#f0e0c0'], dust: '#d8ccb0' }, bricriu: { rock: ['#5a3a6a', '#38224a', '#8a62a0'], sp: 'flame', ex: 'petal', exc: ['#c0304a', '#e8b030', '#7a3ab0', '#2a8a7a'] },
     mimic: { ex: 'gold' }, bard: { ex: 'spark' }, smith: { rock: ['#5a5a66', '#3a3a44', '#8a8a98'], ex: 'ember', glow: '#ff8a2a', core: '#ffe08a' }, pilgrim: { sp: 'flame', ex: 'ember', core: '#ffffff' }, seer: { sp: 'flame', ex: 'petal', exc: ['#1a1424', '#3a2e4a', '#c9a8ff'] }, ranger: { sp: 'thorn', ex: 'petal', exc: LEAF }, pucabeast: { rock: ['#4a4252', '#2c2634', '#d8a83a'], ex: 'gold' }
   };
+  /* 一般小怪的地面反應：比首領輕很多，但每一種的碎屑不同 */
+  const EL_FOE = {
+    sluagh: { rock: ['#3d6f66', '#24443f', '#8fb8a8'], dust: '#9cc4b4', glow: '#5fe0c0', core: '#dffff4', sp: 'flame', ex: 'ember' }, hound: { ex: 'petal', exc: ['#ffffff', '#d8d2c4', '#d42a24'], dust: '#d8d0c0' }, hunter: { ex: 'petal', exc: ['#8a6a3a', '#d8c89a', '#35543c'] },
+    bogman: { rock: ['#5a3f28', '#3a2818', '#7a5a3a'], dust: '#6a5a3a', glow: '#8ab04a', core: '#d8e8a0', ex: 'petal', exc: ['#5a3f28', '#3f5a2a', '#7a8a3a'] }, fomor: { rock: ['#6a7a80', '#46545a', '#98a8ae'], dust: '#a8b8b8' }, banshee: { glow: '#c77dff', core: '#f4e4ff', sp: 'flame', ex: 'ember', dust: '#c8c0d8' }, darkman: { glow: '#8a5ad8', core: '#e0d0ff', sp: 'flame', ex: 'petal', exc: ['#1c1628', '#3a2a5a', '#6a4aa0'], dust: '#6a5a8a' },
+    stag: { sp: 'thorn', ex: 'petal', exc: ['#ffffff', '#ffd0e0', '#8fd07a'], dust: '#e8e4d8', glow: '#bfffd0' }, elf: { sp: 'thorn', ex: 'petal', exc: LEAF, dust: '#cfe8c8', glow: '#9ff5d0' }, lepre: { ex: 'gold', glow: '#ffd76a' }, raider: { rock: ['#7a6a58', '#4e4438', '#a89880'], ex: 'spark' }, bull: { rock: ['#7a5a40', '#4e3828', '#a8845e'], dust: '#c8a888' },
+    druid: { sp: 'thorn', ex: 'petal', exc: LEAF, dust: '#b8c8a0', glow: '#9be86b' }, ogham: { rock: ['#76828a', '#4a545c', '#a8b4bc'], glow: '#9fb4ff', core: '#eef2ff' }, redcap: { ex: 'petal', exc: ['#b81c1c', '#7a1010', '#e04040'], dust: '#a89878' }, wisp: { glow: '#9ff5ff', core: '#ffffff', sp: 'flame', ex: 'ember' }, catsith: { glow: '#b8ff5a', core: '#f4ffd8', ex: 'petal', exc: ['#1c1a24', '#34303f', '#b8ff5a'] },
+    kelpie: { sp: 'water', ex: 'drop', rock: ['#2f5a5e', '#1c383c', '#7fe0c8'], dust: '#a8d8d0', glow: '#7fe0c8' }, ember: { sp: 'flame', ex: 'ember', rock: ['#4a2014', '#2a100a', '#7a3a24'], dust: '#8a6a5a', glow: '#ff7a1a', core: '#ffe08a' }, selkie: { sp: 'water', ex: 'drop', dust: '#c8dce0', glow: '#9fd8e8', core: '#ffffff', rock: ['#5a6e7c', '#3e505c', '#8aa0ac'] }, shaman: { glow: '#8fe6d6', core: '#eafff8', ex: 'petal', exc: ['#e8e0c8', '#8fe6d6', '#4a3a6a'], rock: ['#7a6a58', '#4e4438', '#e8e0c8'], dust: '#a8a0b8' }
+  };
   const MINI_EL = {}, BASE = { rock: ['#7a7468', '#4e4a42', '#9a9484'], dust: '#b8a888', glow: '#ffb060', core: '#fff0d0', sp: 'rock', ex: 'spark' };
-  const elOf = e => !e ? BASE : e.mini ? MINI_EL[e.mini.id] || (MINI_EL[e.mini.id] = Object.assign({}, BASE, { glow: e.mini.color, core: mixHex(e.mini.color, '#ffffff', 0.7) }, MEL[e.mini.id])) : EL[e.kind] || BASE;
+  for (const k in EL_FOE) EL_FOE[k] = Object.assign({}, BASE, EL_FOE[k]);
+  const elOf = e => !e ? BASE : e.mini ? MINI_EL[e.mini.id] || (MINI_EL[e.mini.id] = Object.assign({}, BASE, { glow: e.mini.color, core: mixHex(e.mini.color, '#ffffff', 0.7) }, MEL[e.mini.id])) : EL[e.kind] || EL_FOE[e.kind] || BASE;
 
   /* ---------- 小碎片 ---------- */
   function bit(o) { const a = G.bits; if (a.length > 340) a.splice(0, 20); o.t = 0; o.l = o.l || 0.8; o.z = o.z || 0; o.vx = o.vx || 0; o.vy = o.vy || 0; o.vz = o.vz || 0; a.push(o); return o; }
@@ -86,8 +95,8 @@ const BFX = (function () {
 
   /* ---------- 引爆 ---------- */
   function impact(t) {
-    const o = t.owner, b = o || (G.room && G.room.type === 'boss' ? G.boss : G.mini), E = elOf(o || b), pw = !o ? 0.5 : o.boss ? 1 : o.mini ? 0.72 : 0.42, self = o && t.type !== 'line' && (t.self === undefined ? Math.hypot(t.x - o.x, t.y - o.y) < 34 : t.self), heavy = self && (o.boss || o.mini);
-    if (!b || (!b.boss && !b.mini)) return;                 // 一般小怪維持原本的輕量效果
+    const o = t.owner, b = o || t.by || (G.room && G.room.type === 'boss' ? G.boss : G.mini), E = elOf(o || b), pw = !o ? 0.5 : o.boss ? 1 : o.mini ? 0.72 : 0.42, self = o && t.type !== 'line' && (t.self === undefined ? Math.hypot(t.x - o.x, t.y - o.y) < 34 : t.self), heavy = self && (o.boss || o.mini);
+    if (!b || (!b.boss && !b.mini)) { if (o || t.by) foeImpact(t, o || t.by, near0()); return; }   // 一般小怪：同樣有因果，但輕得多
     const near = G.scars.length < 12;
     if (t.fx === 'none') { shake(2 * pw + 1); return; }
     if (t.fx === 'snd') {                                    // 音波：地面不裂，一圈起伏的聲浪推出去，音符飄起來
@@ -115,6 +124,15 @@ const BFX = (function () {
       for (let i = 1, n = R(L / 62); i <= n; i++) { const d = s0 + i * L / n * 0.96, sd = i % 2 ? 1 : -1; if (i % 2 || t.w > 70) spike(t.x + cs * d - sn * sd * t.w * 0.28, t.y + sn * d + cs * sd * t.w * 0.28, rand(9, 16), E, i * 0.012, rand(0.5, 0.75), sd * 0.3 * -sn); if (i % 3 === 0) debris(t.x + cs * d, t.y + sn * d, 2, E, 0.6); }
       if (o && (o.boss || o.mini)) { kick(t.ang, 6 * pw); shake(4 * pw); }
     }
+  }
+  /* 小怪的一擊：一小塊裂痕、幾粒碎屑、一根小尖刺。場上人多時自動減量 */
+  const near0 = () => G.scars.length < 9;
+  function foeImpact(t, o, near) {
+    if (t.fx === 'none') return; const E = elOf(o), busy = G.bits.length > 200, n = busy ? 2 : 5;
+    if (t.type === 'circle') { if (near && !t.air) scar(t.x, t.y, E, { r: t.r * 0.62, dur: 1.2, hot: 0.5 }); debris(t.x, t.y, busy ? 2 : 4, E, 0.6); extra(t.x, t.y, t.r * 0.5, n, E); if (E.sp && E.sp !== 'rock') spike(t.x, t.y + 3, clamp(t.r * PX.K * 0.62, 9, 24), E, 0, 0.6, rand(-0.3, 0.3)); shake(2.5); }
+    else if (t.type === 'ring') { const m = (t.r + t.r0) / 2, k = busy ? 5 : 9, a0 = rand(TAU); for (let i = 0; i < k; i++) { const a = a0 + i / k * TAU; spike(t.x + Math.cos(a) * m, t.y + Math.sin(a) * m, rand(8, 13), E, 0, 0.5, Math.cos(a) * 0.4); } dustWave(t.x, t.y, t.r, E, 0.4); shake(3.5); }
+    else if (t.type === 'cone') { for (let i = 0; i < n + 1; i++) { const a = t.ang + rand(-t.half, t.half), d = t.r * rand(0.6, 0.9); bit({ k: 'streak', x: t.x + Math.cos(a) * d, y: t.y + Math.sin(a) * d, z: 10, vx: Math.cos(a) * 320, vy: Math.sin(a) * 320, vz: rand(20, 90), g: 200, dr: 4, s: 1, col: i % 2 ? E.core || '#fff' : E.glow || '#ffb060', l: rand(0.14, 0.28) }); } if (t.heavy) debris(t.x + Math.cos(t.ang) * t.r * 0.7, t.y + Math.sin(t.ang) * t.r * 0.7, 4, E, 0.6, t.ang, t.half); }
+    else if (t.type === 'line' && !t.visual) { const L = Math.min(t.len, 420), k = Math.max(2, R(L / 90)); for (let i = 1; i <= k; i++) { const d = i * L / k * 0.95; if (i % 2) debris(t.x + Math.cos(t.ang) * d, t.y + Math.sin(t.ang) * d, 2, E, 0.5); if (t.spikes) spike(t.x + Math.cos(t.ang) * d, t.y + Math.sin(t.ang) * d, rand(8, 13), E, i * 0.015, 0.5, 0); } shake(2); }
   }
   /* 首領親自砸在地上：短暫定格、鏡頭往下沉、畫面一震 */
   function slam(o, col) {
@@ -185,7 +203,7 @@ const BFX = (function () {
   function shrooms(x, y, r, dur, n) { Sfx.at('mushroom', { x, y }); for (let i = 0; i < n; i++) { const a = i / n * TAU, X0 = x + Math.cos(a) * r, Y0 = y + Math.sin(a) * r, h = 5 + (i % 3) * 2, red = i % 2; act({ x: X0, y: Y0, delay: i * 0.012, dur, draw(c, k) { const up = Math.min(1, k * 8, (1 - k) * 8), H = R(h * up), [X, Y] = P2(X0, Y0); if (H < 1) return; px(c, X - 1, Y - H, 3, H, '#f0e4cc'); px(c, X - 4, Y - H - 3, 9, 4, OUT); px(c, X - 3, Y - H - 3, 7, 3, red ? '#e0586a' : '#b88aff'); px(c, X - 2, Y - H - 4, 5, 1, red ? '#ff9aa8' : '#e0c8ff'); px(c, X - 1, Y - H - 2, 1, 1, '#ffffff'); px(c, X + 2, Y - H - 2, 1, 1, '#ffffff'); } }); } }
   /* 亡者之手：從地裡伸出來往上抓 */
   const handSpr = (() => { const S = {}; return v => S[v || 0] || (S[v || 0] = PB.make(34, 46, q => { const H = v ? ['#8a7a5e', '#b0a07c', '#cfc19a', '#5e5040'] : ['#7ac08a', '#9fe0a8', '#bff5c0', '#4a8a5a']; q.r(-4, -18, 8, 20, H[0]).p([[-8, -26], [8, -26], [6, -16], [-6, -16]], H[1]); for (const [x, y, x1, y1] of [[-7, -25, -11, -34], [-3, -26, -4, -38], [2, -26, 3, -39], [6, -25, 9, -35], [-8, -20, -14, -24]]) q.l(x, y, x1, y1, H[2], 3).d(x1, y1 - 1, v ? '#2a2030' : '#ffffff'); q.l(-2, -14, -2, -2, H[3]).l(2, -14, 2, -2, H[3]); })); })();
-  function hand(t, v) { act({ x: t.x, y: t.y + 6, delay: Math.max(0, t.delay - 0.12), dur: 0.8, draw(c, k) { const s = handSpr(v), up = k < 0.2 ? easeO(k / 0.2) : k > 0.6 ? 1 - (k - 0.6) / 0.4 : 1, h = Math.max(1, R(s.height * up)); for (const [dx, dy, sc] of [[0, 0, 1], [-34, 12, 0], [36, 8, 0]]) { if (v && !sc) continue; const [X, Y] = P2(t.x + dx, t.y + dy + 6), hh = sc ? h : R(h * 0.7); c.drawImage(s, 0, 0, s.width, hh, X - 17, Y - hh, s.width, hh); } } }); }
+  function hand(t, v, small) { act({ x: t.x, y: t.y + 6, delay: Math.max(0, t.delay - 0.12), dur: 0.8, draw(c, k) { const s = handSpr(v), up = k < 0.2 ? easeO(k / 0.2) : k > 0.6 ? 1 - (k - 0.6) / 0.4 : 1, h = Math.max(1, R(s.height * up)); for (const [dx, dy, sc] of [[0, 0, 1], [-34, 12, 0], [36, 8, 0]]) { if ((v || small) && !sc) continue; const [X, Y] = P2(t.x + dx, t.y + dy + 6), hh = sc ? h : R(h * 0.7), z = small ? 0.55 : 1; c.drawImage(s, 0, 0, s.width, hh, R(X - 17 * z), R(Y - hh * z), R(s.width * z), R(hh * z)); } } }); }
   /* 骨鞭：一節節脊骨從手裡甩出去，掃過整個扇形 */
   function whip(t, sd) { after(Math.max(0, t.delay - 0.15), () => { if (!t.cancel) Sfx.at('whipcrack', t); }); act({ x: t.x, y: t.y + 30, delay: Math.max(0, t.delay - 0.1), dur: 0.34, draw(c, k) { const n = 17, a1 = t.ang - sd * t.half + sd * t.half * 2 * easeO(k), L = t.r * Math.min(1, 0.45 + k * 1.6) * (k > 0.8 ? 1 - (k - 0.8) * 3 : 1); for (let i = 1; i <= n; i++) { const u = i / n, a = a1 - sd * (1 - easeO(k)) * u * u * 1.2, [X, Y] = P2(t.x + Math.cos(a) * L * u, t.y + Math.sin(a) * L * u, 105 * (1 - u) * (1 - u) + 8), w = i % 2 ? 4 : 3; px(c, X - w / 2 - 1, Y - 3, w + 2, 5, OUT); px(c, X - w / 2, Y - 2, w, 3, '#efe8d4'); if (i % 2) px(c, X, Y - 4, 1, 2, '#8dff9a'); if (i === n) { px(c, X - 3, Y - 4, 7, 7, OUT); px(c, X - 2, Y - 3, 5, 5, '#cdd6b8'); px(c, X - 1, Y - 2, 1, 2, '#2f9a46'); px(c, X + 1, Y - 2, 1, 2, '#2f9a46'); } } } }); }
   /* 火龍甩尾：尾巴繞著身體掃一整圈 */
@@ -298,5 +316,5 @@ const BFX = (function () {
     else { c.globalCompositeOperation = 'lighter'; c.globalAlpha = Math.min(1, (1 - k) * 2.5); px(c, X + (b.g < 100 ? Math.sin(b.t * 6 + b.p) * 1.5 : 0), Y, b.s, b.s, b.col); }
   }
   const reset = () => { G.acts = []; G.bits = []; G.scars = []; G.mvName = null; G.zoomFx = null; };
-  return { impact, slam, act, bit, debris, extra, puff, scar, spike, dustWave, zoom, applyZoom, boomerang, drop, coach, riders, tide, ghost, shrooms, hand, whip, tailSweep, gazeBeam, aimSpear, stuckSpear, volleyUp, bolt, arcLine, rays, pillar, ravens, vortex, wake, words, pop, tongue, sons, eagles, pierce, tooth, headFall, anvilDraw, coinDraw, ravenPx, morph, lift, boulderDraw, crash, flap, fireTrail, name, drawName, update, ground, tall, reset, elOf, EL, warm };
+  return { impact, slam, act, bit, debris, extra, puff, scar, spike, dustWave, zoom, applyZoom, boomerang, drop, coach, riders, tide, ghost, shrooms, hand, whip, tailSweep, gazeBeam, aimSpear, stuckSpear, volleyUp, bolt, arcLine, rays, pillar, ravens, vortex, wake, words, pop, tongue, sons, eagles, pierce, tooth, headFall, anvilDraw, coinDraw, ravenPx, morph, lift, boulderDraw, crash, flap, fireTrail, name, drawName, update, ground, tall, reset, elOf, EL, EL_FOE, parade, warm, word, tint, rock, spr };
 })();

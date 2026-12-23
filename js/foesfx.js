@@ -198,7 +198,7 @@ const foeOf = o => o ? FOE_SND[o.kind] : null, byAct = (q, act, e) => { if (q &&
 function foeSounds(e) {
   const an = e.anim || '', j = !!e.jump; if (an === e._sa0 && j === !!e._sj) return; const was = e._sa0, wj = e._sj; e._sa0 = an; e._sj = j; if (e.mini || e.passive) return; const S = foeOf(e); if (!S) return;
   if (wj && !j && S.land) Sfx.at(S.land, e); if (an === was) return; const v = e.boss ? 1 : e.elite ? 0.9 : 0.7;
-  if (an === 'windup') Sfx.at(byAct(S.w, e.act, e), e, v); else if (an === 'strike' || an === 'whirl') Sfx.at(byAct(S.s, e.act, e), e, v); else if (an === 'vanish') Sfx.at(S.vanish, e, v); else if (an === 'dive') Sfx.at(S.dive, e, v); else if (an === 'land') Sfx.at(S.land, e, v); else if (an === 'tired') Sfx.at('pant', e, 0.8);
+  if (an === 'windup') Sfx.at(byAct(S.w, e.act, e), e, v); else if (an === 'strike' || an === 'whirl') Sfx.at(byAct(S.s, e.act, e), e, v); else if (an === 'vanish') Sfx.at(S.vanish, e, v); else if (an === 'dive') Sfx.at(S.dive, e, v); else if (an === 'land') Sfx.at(S.land, e, v); else if (an === 'tired' && (e.boss || Math.random() < 0.28)) Sfx.at('pant', e, e.boss ? 0.8 : 0.45);   // 小怪偶爾才喘，不然場上全是喘氣聲
 }
 const foeShot = (e, v) => { const S = foeOf(e); Sfx.at(S && S.shot || 'shoot', e, v || (e.boss ? 1 : 0.8)); };
 const foeRoar = e => { const S = foeOf(e); Sfx.at(e.mini ? (MINI_SET[e.mini.id] || {}).roar || 'roar' : S && S.r || 'roar', e, 1.15); };

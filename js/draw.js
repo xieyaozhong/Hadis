@@ -240,10 +240,15 @@ function drawGround(t) {
   for (const d of room.doors) if (d.glow > 0.02) { c.globalCompositeOperation = 'lighter'; glow(c, d.ix, d.iy, 150, rewardColor(d.reward), 0.28 * d.glow); c.globalCompositeOperation = 'source-over'; }
   // 熔岩
   const lavaDraw = (l, a) => {
-    const g = c.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r); g.addColorStop(0, rgba('#ffd76a', a)); g.addColorStop(0.55, rgba('#ff6a1a', a)); g.addColorStop(1, rgba('#7a1505', a));
+    if (l.ghost) {                                           // 鬼火：地上一片暗綠，上面竄著幾簇火苗
+      c.fillStyle = rgba('#14402a', 0.5 * a); circ(c, l.x, l.y, l.r); c.fillStyle = rgba('#3fae5a', 0.32 * a); circ(c, l.x, l.y, l.r * 0.72);
+      for (let i = 0; i < 5; i++) { const an = i * 2.51 + l.x * 0.1, x = l.x + Math.cos(an) * l.r * 0.55, y = l.y + Math.sin(an) * l.r * 0.5 + 8, h = l.r * (0.62 + Math.sin(t * 11 + i * 2.3 + l.y) * 0.24), w = l.r * 0.17; for (const [k, col] of [[1, '#3fae5a'], [0.66, '#8dff9a'], [0.32, '#f0ffe8']]) { c.fillStyle = rgba(col, a); c.beginPath(); c.moveTo(x - w * k, y); c.quadraticCurveTo(x - w * k, y - h * k * 0.5, x + Math.sin(t * 9 + i) * 4, y - h * k); c.quadraticCurveTo(x + w * k, y - h * k * 0.5, x + w * k, y); c.fill(); } }
+      return;
+    }
+    const C = ['#ffd76a', '#ff6a1a', '#7a1505', '#fff3c0', '#ff6a1a'], g = c.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r); g.addColorStop(0, rgba(C[0], a)); g.addColorStop(0.55, rgba(C[1], a)); g.addColorStop(1, rgba(C[2], a));
     c.fillStyle = g; c.beginPath(); for (let i = 0; i <= 24; i++) { const an = i / 24 * TAU, rr = l.r * (1 + Math.sin(an * 5 + t * 1.5 + l.x) * 0.045); i ? c.lineTo(l.x + Math.cos(an) * rr, l.y + Math.sin(an) * rr) : c.moveTo(l.x + Math.cos(an) * rr, l.y + Math.sin(an) * rr); } c.fill();
-    c.fillStyle = rgba('#fff3c0', 0.5 * a); for (let i = 0; i < 3; i++) { const k = (t * 0.4 + i * 0.37 + l.x * 0.01) % 1; c.beginPath(); c.arc(l.x + Math.cos(i * 2.2 + l.y) * l.r * 0.5, l.y + Math.sin(i * 2.9 + l.x) * l.r * 0.5, 2 + k * 7, 0, TAU); c.globalAlpha = 1 - k; c.fill(); } c.globalAlpha = 1;
-    c.globalCompositeOperation = 'lighter'; glow(c, l.x, l.y, l.r * 1.7, '#ff6a1a', 0.22 * a); c.globalCompositeOperation = 'source-over';
+    c.fillStyle = rgba(C[3], 0.5 * a); for (let i = 0; i < 3; i++) { const k = (t * 0.4 + i * 0.37 + l.x * 0.01) % 1; c.beginPath(); c.arc(l.x + Math.cos(i * 2.2 + l.y) * l.r * 0.5, l.y + Math.sin(i * 2.9 + l.x) * l.r * 0.5, 2 + k * 7, 0, TAU); c.globalAlpha = 1 - k; c.fill(); } c.globalAlpha = 1;
+    c.globalCompositeOperation = 'lighter'; glow(c, l.x, l.y, l.r * 1.7, C[4], 0.22 * a); c.globalCompositeOperation = 'source-over';
   };
   for (const l of room.lava) lavaDraw(l, 1);
   for (const z of G.zones) {
@@ -307,7 +312,7 @@ function drawGround(t) {
     c.strokeStyle = 'rgba(255,240,220,0.22)'; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, 30, -0.5, 0.5); c.stroke(); c.restore();
   }
   if (GFX.on || PX.on) {   // 3D 與像素模式：菁英腳下的金環與衝刺殘影畫在地面
-    for (const e of G.enemies) if (e.elite && e.state !== 'spawn') { c.strokeStyle = rgba('#ffd76a', 0.8); c.lineWidth = 3; c.beginPath(); c.arc(e.x, e.y, e.r * 1.75, 0, TAU); c.stroke(); c.lineWidth = 1.4; c.beginPath(); c.arc(e.x, e.y, e.r * 2.05, 0, TAU); c.stroke(); }
+    for (const e of G.enemies) if (e.elite && e.state !== 'spawn' && e.alpha > 0.3) { c.strokeStyle = rgba('#ffd76a', 0.8); c.lineWidth = 3; c.beginPath(); c.arc(e.x, e.y, e.r * 1.75, 0, TAU); c.stroke(); c.lineWidth = 1.4; c.beginPath(); c.arc(e.x, e.y, e.r * 2.05, 0, TAU); c.stroke(); }
     if (!PX.on) c.fillStyle = '#ff9a5a'; if (!PX.on) for (const tr of P.trail) { c.globalAlpha = 0.4 * (1 - tr.t / 0.25); circ(c, tr.x, tr.y, 17); } c.globalAlpha = 1;
   }
   if (room.pickup) { const pk = room.pickup; c.globalCompositeOperation = 'lighter'; glow(c, pk.x, pk.y, 130, rewardColor(pk.reward), 0.4 + 0.1 * Math.sin(t * 3)); c.globalCompositeOperation = 'source-over'; }

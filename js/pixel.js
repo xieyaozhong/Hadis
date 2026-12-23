@@ -32,26 +32,35 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
     { bob: 0, arm: [1, -8], barm: [-1, -8] }, { bob: 1, arm: [2, -9], barm: [-2, -9] },                                                             // 施法：雙手舉起
     { lean: 4, bob: 2, arm: [-4, -1], barm: [-5, -1], legs: [[-4, 1], [-1, 2]] },                                                                   // 衝刺：壓低身子
     { lean: 2, bob: 1, arm: [1, 0], barm: [2, 1] }, { lean: 2, bob: 2, arm: [1, 0], barm: [2, 0] },                                                 // 喘氣（主角血量低時）
-    { arm: [1, 0], barm: [4, 1], legs: [[-1, 0], [1, 0]] }                                                                                        // 拄劍休息
+    { arm: [1, 0], barm: [4, 1], legs: [[-1, 0], [1, 0]] },                                                                                       // 拄劍休息
+    /* 20 起是小怪專用的出招姿勢，第一次用到才畫 */
+    { lean: -3, head: -1, arm: [-1, 0], barm: [-3, -1], legs: [[-2, 0], [2, 0]] }, { lean: 4, head: 2, bob: 1, arm: [-3, 0], barm: [-5, -1], legs: [[-3, 0], [3, 0]] },   // 20 吸氣、21 往前噴
+    { lean: 3, bob: 3, arm: [4, 3], barm: [2, 3], legs: [[-3, 0], [3, 0]] }, { lean: 2, arm: [5, -4], barm: [6, -4], legs: [[-2, 0], [3, 0]] },        // 22 砸在地上、23 雙手推出
+    { lean: 2, bob: 1, arm: [-5, -1], barm: [-3, -2], legs: [[-1, 0], [3, 0]] }, { arm: [4, -7], barm: [-3, 0], legs: [[-3, 0], [2, 0]] },              // 24 反手收、25 反手撩
+    { lean: -4, bob: 1, arm: [-5, -7], barm: [3, -4], legs: [[-3, 0], [2, 1]] }, { arm: [2, -6], barm: [-3, -6], legs: [[-2, 3], [1, 4]] },             // 26 投擲蓄力、27 騰空
+    { bob: 3, lean: 1, arm: [-2, 2], barm: [-3, 1], legs: [[-2, 0], [2, 0]] }, { lean: -2, arm: [-1, -10], barm: [-3, -10], legs: [[-2, 0], [2, 0]] },   // 28 蹲低、29 雙手高舉
+    { lean: -2, bob: 1, arm: [-5, -1], barm: [2, -2], legs: [[-3, 0], [1, 0]] }, { lean: 4, bob: 1, arm: [6, -2], barm: [-4, -2], legs: [[-4, 0], [3, 0]] }   // 30 突刺蓄力、31 突刺
   ];
   const ANIM = { idle: [0, 1], run: [2, 4, 5, 3, 6, 7], blink: 8, wind: [9, 10], strike: [11, 12], hurt: 13, cast: [14, 15], dash: 16, tired: [17, 18], rest: 19 };
   /* 四足動物：朝右。腿用相位錯開，奔跑時前後腿收攏再伸展 */
   function quad(o) {
-    const out = [];
+    const out = []; out.o = o; out.mk = quad;
     for (let i = 0; i < POSES.length; i++) {
-      const S = POSES[i], up = o.up || 0, w = o.L + o.hw + 17, h = o.H + o.leg + o.neck + o.hh + up + 6, c = mk(w, h), x = c.getContext('2d'), R = (col, X, Y, W, H) => { if (W <= 0 || H <= 0) return; x.fillStyle = col; x.fillRect(Math.round(X), Math.round(Y), W, H); };
-      const run = !!S.run, ph = S.ph || 0, wind = i === 9 || i === 10, stk = i === 11 || i === 12 || i === 16, hurt = i === 13, f = run ? 2 + ph : i === 1 ? 1 : 0, bob = run ? (S.q === 1 || S.q === 4 ? 1 : 0) : i === 1 ? 1 : 0, low = wind ? (i === 10 ? 2 : 1) : 0, A = o.leg >= 8 ? 4 : 3;
-      const gy = h - 2, by = gy - o.leg - o.H + low + (run ? bob - 1 : stk ? -1 : bob), bx = 8 + (stk ? 1 : hurt ? -1 : 0), pr = run ? Math.round(Math.sin(S.a) * 0.9) : stk ? 1 : 0, pf = run ? -pr : stk ? -1 : hurt ? -1 : 0;   // pr／pf：後半身與前半身的高低
+      if (o.only ? !o.only.includes(i) : i > 19) { out.push(null); continue; }
+      const rear = i === 29, kick = i === 25, duck = i === 28 || i === 22, air = i === 27, snap = i === 21, gaze = i === 20 || i === 24;   // 人立、後踢、伏低、騰空、咬、仰頭
+      const S = POSES[i], up = o.up || 0, w = o.L + o.hw + 17, h = o.H + o.leg + o.neck + o.hh + up + 6 + (rear ? 8 : 0), c = mk(w, h), x = c.getContext('2d'), R = (col, X, Y, W, H) => { if (W <= 0 || H <= 0) return; x.fillStyle = col; x.fillRect(Math.round(X), Math.round(Y), W, H); };
+      const run = !!S.run, ph = S.ph || 0, wind = i === 9 || i === 10 || duck, stk = i === 11 || i === 12 || i === 16 || snap || air, hurt = i === 13, f = run ? 2 + ph : i === 1 ? 1 : 0, bob = run ? (S.q === 1 || S.q === 4 ? 1 : 0) : i === 1 ? 1 : 0, low = duck ? 3 : wind ? (i === 10 ? 2 : 1) : 0, A = o.leg >= 8 ? 4 : 3;
+      const gy = h - 2, by = gy - o.leg - o.H + low + (run ? bob - 1 : stk ? -1 : bob), bx = 8 + (stk ? 1 : hurt ? -1 : 0), pr = rear ? 2 : kick ? -4 : duck ? -1 : run ? Math.round(Math.sin(S.a) * 0.9) : stk ? 1 : 0, pf = rear ? -6 : kick ? 1 : duck ? 1 : run ? -pr : stk ? -1 : hurt ? -1 : 0;   // pr／pf：後半身與前半身的高低
       [[bx + 1, 0, 0], [bx + 4, 1, 0.7], [bx + o.L - 6, 1, 2.6], [bx + o.L - 3, 0, 3.3]].forEach(([lx, k, off], j) => {
-        const front = j > 1; let dx = 0, lift = 0; if (run) { dx = Math.round(Math.cos(S.a + off) * A); lift = Math.max(0, Math.round(-Math.sin(S.a + off) * 2)); } else if (stk) { dx = front ? A : -A; lift = 1; } else if (wind) dx = front ? 2 : -1; else if (hurt) { dx = front ? 1 : 0; lift = front ? 2 : 0; }
+        const front = j > 1; let dx = 0, lift = 0; if (rear) { dx = front ? 4 : 1; lift = front ? 6 : 0; } else if (kick) { dx = front ? 1 : -7; lift = front ? 0 : 5; } else if (air) { dx = front ? 4 : -4; lift = 3; } else if (run) { dx = Math.round(Math.cos(S.a + off) * A); lift = Math.max(0, Math.round(-Math.sin(S.a + off) * 2)); } else if (stk) { dx = front ? A : -A; lift = 1; } else if (wind) dx = front ? 2 : -1; else if (hurt) { dx = front ? 1 : 0; lift = front ? 2 : 0; }
         const top = by + o.H - 1 + (front ? pf : pr), bot = gy - lift, m = Math.round((top + bot) / 2), col = k ? o.dark : o.col;
         R(col, lx + Math.round(dx * 0.35), top, 2, Math.max(1, m - top + 1)); R(col, lx + dx, m, 2, Math.max(1, bot - m)); R(o.hoof || o.dark, lx + dx + (lift && dx < 0 ? -1 : 0), bot, 2, 1);
       });
       const hl = o.L >> 1; R(o.col, bx, by + pr, hl + 1, o.H); R(o.col, bx + hl, by + pf, o.L - hl, o.H); R(o.light, bx + 1, by + pr, hl, 1); R(o.light, bx + hl, by + pf, o.L - hl - 2, 1); R(o.dark, bx + 1, by + pr + o.H - 1, hl, 1); R(o.dark, bx + hl, by + pf + o.H - 1, o.L - hl - 1, 1);
       const tl = o.tailLen || 3, tc = o.tail || o.dark, ty = by + pr + 1;      // 尾巴：站著垂下輕擺、奔跑時往後飄、蓄力時豎起
       if (run || stk) for (let j = 0; j < tl + 1; j++) R(tc, bx - 1 - j, ty + Math.round(Math.sin(j * 0.9 + (S.a || 0)) * 0.8) - (j > 2 ? 0 : 0), 1, tl > 5 ? 2 : 1); else if (wind) for (let j = 0; j < tl; j++) R(tc, bx - 1 - (j < 2 ? j : 1), ty - j, 2, 1); else { R(tc, bx - 2, ty, 2, Math.min(tl, 4)); if (tl > 4) R(tc, bx - 3 + (i === 1 ? 1 : 0), ty + 3, 2, tl - 3); }
-      const hd = wind ? 2 : run ? (S.q === 0 || S.q === 5 ? 1 : 0) : hurt ? -2 : i === 1 ? 1 : 0, nx = bx + o.L - 4, ny = by + pf - o.neck + 1 + hd; R(o.col, nx, ny, 4, o.neck + 1 - Math.min(0, hd)); if (o.mane) { R(o.mane, nx - 1, ny - 1, 2, o.neck + 2); if (run || stk) R(o.mane, nx - 3, ny + (ph ? 1 : 0), 2, 2); }
-      const hx = nx + 1 + (stk || run ? 1 : 0), hy = ny - o.hh + 2; R(o.col, hx, hy, o.hw, o.hh); R(o.light, hx + 1, hy, o.hw - 2, 1); R(o.snout || o.dark, hx + o.hw - 2, hy + o.hh - 2, 2, 2 + (stk ? 1 : 0)); R(S.blink ? o.dark : o.eye, hx + o.hw - 4, hy + 1, 1, 1);
+      const hd = rear ? -1 : gaze ? -3 : duck ? 4 : snap ? 2 : wind ? 2 : run ? (S.q === 0 || S.q === 5 ? 1 : 0) : hurt ? -2 : i === 1 ? 1 : 0, nx = bx + o.L - 4, ny = by + pf - o.neck + 1 + hd; R(o.col, nx, ny, 4, o.neck + 1 - Math.min(0, hd)); if (o.mane) { R(o.mane, nx - 1, ny - 1, 2, o.neck + 2); if (run || stk) R(o.mane, nx - 3, ny + (ph ? 1 : 0), 2, 2); }
+      const hx = nx + 1 + (snap ? 3 : stk || run ? 1 : 0), hy = ny - o.hh + 2; R(o.col, hx, hy, o.hw, o.hh); R(o.light, hx + 1, hy, o.hw - 2, 1); R(o.snout || o.dark, hx + o.hw - 2, hy + o.hh - 2, 2, 2 + (stk ? 1 : 0)); R(S.blink ? o.dark : o.eye, hx + o.hw - 4, hy + 1, 1, 1);
       const er = run || stk ? 1 : 0; R(o.ear || o.dark, hx - er, hy - 2 + er, 1 + er, 2 - er); R(o.ear || o.dark, hx + 2 - er, hy - 2 + er, 1 + er, 2 - er);   // 奔跑時耳朵往後貼
       if (o.horn === 'bull') { R(o.hornC, hx + 1, hy - 3, 1, 2); R(o.hornC, hx + o.hw - 2, hy - 3, 1, 3); R(o.hornC, hx + o.hw - 1, hy - 4, 1, 2); }
       if (o.ex) o.ex({ x, R, f, run, ph, bob, bx, by, nx, ny, hx, hy, w, h, gy, o });   // 各角色獨有的細節
@@ -63,9 +72,9 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
   /* 人形角色：朝右。o.c 是配色，o.hair 是髮型／頭飾，o.back／o.ex 畫各角色獨有的細節 */
   function human(o) {
     const out = [], H = o.H || 24, bw = o.bw || 8, hw = o.hw || 8, hh = o.noHead ? 0 : o.hh || 7, leg = o.robe || o.ghost ? 0 : o.leg || 5, up = o.up || 4, cw = Math.max(bw, hw) + 24, ch = H + up + 6, C = o.c, meta = { leg, hand: [(bw >> 1) + 1, leg + 4] }, hands = [];
-    const dim = col => col && col[0] === '#' ? shade(col, -0.28) : col, AL = o.armLen || 5, big = bw >= 12 ? 1.5 : 1;
+    const dim = col => col && col[0] === '#' ? shade(col, -0.28) : col, AL = o.armLen || 5, big = bw >= 12 ? 1.5 : 1; out.o = o; out.mk = human;
     for (let i = 0; i < POSES.length; i++) {
-      if (o.only && !o.only.includes(i)) { hands.push(null); out.push(null); continue; }   // NPC 每個姿勢只需要其中一兩格
+      if (o.only ? !o.only.includes(i) : i > 19) { hands.push(null); out.push(null); continue; }   // NPC 每個姿勢只需要其中一兩格
       const S = POSES[i], c = mk(cw, ch), x = c.getContext('2d'), R = (col, X, Y, W, Hh) => { if (!col || W <= 0 || Hh <= 0) return; x.fillStyle = col; x.fillRect(Math.round(X), Math.round(Y), W, Hh); };
       const run = !!S.run, ph = S.ph || 0, f = run ? 2 + ph : i === 1 ? 1 : 0, bob = Math.min(S.bob || 0, leg ? leg - 2 : 2), lean = S.lean || 0, l2 = Math.round(lean / 2), gy = ch - 2, cx = cw >> 1;
       const bodyH = H - leg - hh - (leg ? 0 : bob), bt = gy - leg - bodyH + 1, bT = bt + (leg ? bob : 0), bH = bodyH - (leg ? bob : 0), bl = cx - (bw >> 1) + l2, hx = cx - (hw >> 1) + 1 + lean + (S.head || 0), ht = bt - hh + (leg ? bob : 0) + (S.head ? 1 : 0), A = leg >= 7 ? 4 : leg >= 6 ? 3 : 2;
@@ -259,12 +268,23 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
   function stepPhase(e, per) {
     const d = e._lx === undefined ? 0 : Math.hypot(e.x - e._lx, e.y - e._ly); e._lx = e.x; e._ly = e.y; if (d < 60) e._st = (e._st || 0) + Math.min(d / per, 0.42); return Math.floor(e._st || 0) % 6;
   }
+  /* 小怪的出招姿勢：w 起手格、s 出手格（'run'＝跑動）、r 武器的角度（起手、出手）、push 武器往前送多少 */
+  const FA = {
+    slash: { w: [9, 10], s: [11, 12], r: [-1.5, 1.9] }, back: { w: [24], s: [25], r: [2.6, -0.6] }, over: { w: [29], s: [11, 12], r: [-0.7, 2.2] }, thrust: { w: [30], s: [31], r: [1.5, 1.57], push: [-5, 8] }, throw: { w: [26], s: [11, 12], r: [-1.2, 1.6] },
+    cast: { w: [14, 15], s: [23], r: [0, 0.9], osc: 1 }, raise: { w: [29], s: [22], r: [0.05, 0.12] }, slam: { w: [29], s: [22], r: [-0.5, 2.5] }, inhale: { w: [20], s: [21], r: [0.4, 1.2] }, crouch: { w: [28], s: [27], r: [0.9, 0.2] }, dash: { w: [28], s: 'run', r: [1.2, 1.5] },
+    shield: { w: [28], s: [16], r: [-1.6, -1.6] }, bow: { w: [9], s: [9], r: [0, 0] }, snap: { w: [28], s: [21], r: [0, 0] }, howl: { w: [20], s: [20], r: [0, 0] }, rear: { w: [29], s: [21], r: [0, 0] }, stomp: { w: [29], s: [22], r: [0, 0] }, kick: { w: [28], s: [25], r: [0, 0] }, seal: { w: [28], s: [16], r: [0, 0] }
+  };
+  const have = (k, i) => { const s = Q[k]; if (!s[i]) { const n = s.mk(Object.assign({}, s.o, { only: [i] })); s[i] = n[i]; if (s.hands) s.hands[i] = n.hands[i]; } return i; };   // 專用姿勢第一次用到才畫
+  PX.warmFoe = k => { const cfg = S[k], s = cfg && cfg.q && k !== 'wisp' && Q[cfg.q]; if (!s || s.warmed || !s.mk) return; s.warmed = 1; for (let i = 20; i < POSES.length; i++) warmQ.push(() => have(cfg.q, i)); };
   const CASTS = { caster: 1, summoner: 1, warder: 1, lobber: 1 };
   function poseOf(e, cfg, t, ghost) {
     const an = e.anim === 'windup' || e.anim === 'strike' ? e.anim : '', st = stepPhase(e, 11 + (e.r || 18) * 0.12); if (ghost && !e.trail) return ANIM.hurt;
     if (e._an !== an) { e._an = an; e._at = t; } const q = t - (e._at || 0), ai = e.def && e.def.ai;
     if (e.anim === 'hurt' || e.stun > 0.05) return ANIM.hurt;
     if (e.anim === 'roar') return ANIM.cast[Math.floor(t * 8) % 2];
+    const F = e.act && !e.boss && !e.mini && FA[e.act], k = cfg.q, bi = !!Q[k].hands;
+    if (e.anim === 'tired') return bi ? ANIM.tired[Math.floor(t * 3.4 + (e.t || 0)) % 2] : have(k, 28);   // 喘氣
+    if (F && !cfg.aim || F && e.jump) { if (e.jump) return have(k, 27); if (an === 'windup') return have(k, F.osc && bi ? F.w[Math.floor(t * 7) % 2] : F.w[q < 0.12 || F.w.length < 2 ? 0 : 1]); if (an === 'strike') return F.s === 'run' ? ANIM.run[Math.floor(t * 18) % 6] : have(k, F.s[q < 0.14 || F.s.length < 2 ? 0 : 1]); }
     if (an === 'windup') return cfg.aim ? ANIM.wind[0] : CASTS[ai] && !cfg.quad ? ANIM.cast[Math.floor(t * 7) % 2] : ANIM.wind[q < 0.12 ? 0 : 1];
     if (an === 'strike' && !cfg.aim) { if (e.mode === 'dir' && !e.jump && q > 0.1) return ANIM.run[Math.floor(t * 18) % 6]; return ANIM.strike[q < 0.14 ? 0 : 1]; }
     if (e.jump) return ANIM.strike[0];
@@ -278,16 +298,24 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     if (wu) { let left = 9; for (const q of G.teles) if (q.owner === e && !q.done) left = Math.min(left, q.delay - q.t); if (left < 0.16) { const n = Math.round(5 * Math.sin((1 - left / 0.16) * Math.PI)) + 1; gx = Math.round(gx); gy = Math.round(gy); c.fillStyle = '#ffffff'; c.fillRect(gx - n, gy, n * 2 + 1, 1); c.fillRect(gx, gy - n, 1, n * 2 + 1); c.fillStyle = '#fff3c0'; c.fillRect(gx - 1, gy - 1, 3, 3); } }
     if (e.stun > 0.3) for (let i = 0; i < 3; i++) { const a = t * 6 + i * 2.1, X = Math.round(hx + Math.cos(a) * 7), Y = Math.round(hy - 3 + Math.sin(a) * 2.4); c.fillStyle = '#ffe066'; c.fillRect(X - 1, Y, 3, 1); c.fillRect(X, Y - 1, 1, 3); }
   }
+  function sealPx(c, x, y, dir, t, fl) {                     // 海豹：流線的身體貼著地，鰭往後划
+    const R = (col, X, Y, w, h) => { c.fillStyle = fl ? '#ffffff' : col; c.fillRect(dir > 0 ? x + X : x - X - w, y + Y, w, h); }, f = Math.floor(t * 12) % 2;
+    for (let i = -13; i <= 12; i++) { const u = (i + 13) / 25, h = Math.round(5.5 * Math.pow(Math.sin(Math.min(1, u * 0.82 + 0.12) * Math.PI), 0.7)), w = Math.round(Math.sin(t * 16 + i * 0.4) * 0.8); R(OUT, i, -6 - h + w, 1, h * 2 + 2); R('#5a6e7c', i, -5 - h + w, 1, h * 2); R('#8aa0ac', i, -5 - h + w, 1, Math.max(1, h >> 1)); R('#c8d8dc', i, -5 + h - 1 + w, 1, 1); }
+    R(OUT, -19, -8 + f, 7, 3); R(OUT, -19, -4 - f, 7, 3); R('#3e505c', -18, -7 + f, 5, 1); R('#3e505c', -18, -3 - f, 5, 1); R(OUT, 0, -1, 7, 3); R('#3e505c', 1 - f, -1, 5, 2); R('#20303a', 8, -8, 2, 2); R('#ffffff', 9, -8, 1, 1); R('#20303a', 12, -6, 2, 2); R('#e8f0f0', 9, -4, 3, 1);
+  }
+  PX.weaponSpr = n => { const r = T[n], c = mk(r[2] + 2, r[3] + 2); c.getContext('2d').drawImage(img, r[0], r[1], r[2], r[3], 1, 1, r[2], r[3]); return outline(c, OUT); };
+  let hatC = null; PX.hatSpr = () => { if (hatC) return hatC; const c = mk(20, 20), z = c.getContext('2d'), R = (col, X, Y, w, h) => { z.fillStyle = col; z.fillRect(X, Y, w, h); }; for (let j = 0; j < 9; j++) R(j % 3 === 2 ? '#8a1414' : '#c82222', 5 + (j >> 1), 13 - j, Math.max(1, 10 - j), 1); R('#8a1414', 3, 14, 14, 2); R('#e85050', 6, 12, 2, 2); return hatC = outline(c, OUT); };
   /* 畫一個敵人（或死亡殘影）；回傳畫的內容供死亡時重播 */
   function drawEnemy(c, e, t, ghost) {
     const cfg = S[e.kind] || S.sluagh, a = scrAng(e.facing), flip = Math.cos(a) < 0, sp = e.state === 'spawn', wu = e.anim === 'windup', stk = e.anim === 'strike';
     const ho = ghost ? [0, 0] : hitOff(e); let [x, y] = P2(e.x + ho[0], e.y + ho[1]); const s = (cfg.s || 1) * (e.mini ? 2 : 1), k = sp ? clamp(1 - e.st / (e.boss ? 1.5 : 0.75), 0.05, 1) : 1, fl = e.flash > 0 || (ghost && !ghost.plain);
-    const al = (ghost ? ghost.a : e.alpha) * (cfg.alpha || 1) * (sp ? Math.min(1, k * 2) : 1); if (wu) x += Math.round(Math.sin(t * 46));
+    const al = (ghost ? ghost.a : e.alpha * (e.ghosty > G.t ? 0.5 : 1)) * (cfg.alpha || 1) * (sp ? Math.min(1, k * 2) : 1); if (wu) x += Math.round(Math.sin(t * 46));
     const lift = (cfg.float ? cfg.float + Math.round(Math.sin(t * 2.4 + e.t) * 1.5) : 0) + Math.round((ghost ? ghost.z || 0 : jumpK(e)) * 14), sq = ghost ? ghost.sq : 1;
     if (!ghost && e.trail) e.trail.forEach((p, i) => drawEnemy(c, Object.assign(Object.create(e), { x: p.x, y: p.y, facing: p.facing, trail: null }), t, { a: 0.1 + i * 0.05, sq: 1, z: p.z }));   // 衝刺／跳躍的殘影
     if (!sp && !ghost && e.alpha > 0.15 && !((e.z || 0) > 12)) shadow(c, x, y, Math.max(3, e.r * K * (PB.kinds[e.kind] || PB.hasMini(e) ? 1.25 : 0.9) * (1 - jumpK(e) * 0.45)));
     let squash = 1; if (!ghost && e.jump) { const q = (e.t - e.jump.t0) / e.jump.dur; squash = q < 0.3 ? 1.16 : q > 0.78 ? 1.06 : 1; } else if (!ghost && e.landT && G.t - e.landT < 0.14) squash = 0.8;   // 起跳拉長、落地壓扁
-    const lean = !ghost && e.dashing ? (flip ? -0.22 : 0.22) : 0, warp = (squash !== 1 || lean) && e.kind !== 'wisp' && e.kind !== 'ogham' && e.steedT === undefined;   // 衝刺時身體往前傾
+    if (!ghost && !e.boss && !e.mini) { const dt = clamp(G.t - (e._lt === undefined ? G.t : e._lt), 0, 0.05), to = wu ? -0.09 : stk && e.mode !== 'dir' ? 0.13 : 0; e._lt = G.t; e._ln = (e._ln || 0) + (to - (e._ln || 0)) * (1 - Math.exp(-dt * (stk ? 26 : 9))); }   // 起手時重心慢慢往後、出手瞬間往前
+    const lean = !ghost && e.dashing ? (flip ? -0.22 : 0.22) : !ghost && !e.boss && !e.mini && Math.abs(e._ln || 0) > 0.02 ? e._ln * (flip ? -1 : 1) : 0, warp = (squash !== 1 || lean) && e.kind !== 'wisp' && e.kind !== 'ogham' && e.steedT === undefined;   // 衝刺時身體往前傾
     if (warp) { c.save(); c.transform(1 / Math.sqrt(squash), 0, -lean, squash, x - x / Math.sqrt(squash) + lean * y, y - squash * y); }
     if (e.mini && e.mini.id === 'mimic') {                   // 寶箱怪：放大的寶箱怪貼圖，跳起來時嘴巴張開
       const f = e.anim || e.moving || e.jump ? Math.floor(t * 10) % 3 : 0, r = T['chest_mimic_open_anim_f' + f]; if (r) { c.globalAlpha = al; c.save(); c.translate(x, y - lift); if (flip) c.scale(-1, 1); c.drawImage(img, r[0], r[1], r[2], r[3], -16, -30, 32, 32); if (fl) { c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.7 * al; c.drawImage(img, r[0], r[1], r[2], r[3], -16, -30, 32, 32); } c.restore(); c.globalAlpha = 1; }
@@ -303,17 +331,18 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     }
     if (e.kind === 'ogham') { c.globalAlpha = al; const by = y - 2 - Math.round(Math.sin(t * 2 + e.t) * 1.2); c.fillStyle = OUT; c.fillRect(x - 6, by - 25, 12, 26); c.fillStyle = fl ? '#fff' : '#76828a'; c.fillRect(x - 5, by - 24, 10, 24); c.fillStyle = fl ? '#fff' : '#9aa6ae'; c.fillRect(x - 5, by - 24, 3, 24); c.fillStyle = wu ? '#ff5a4a' : '#7df0c0'; for (let i = 0; i < 5; i++) c.fillRect(x - (i % 2 ? 3 : 1), by - 21 + i * 4, i % 3 === 1 ? 5 : 3, 1); c.fillRect(x - 1, by - 31 - (wu ? 1 : 0), 3, 3); c.globalAlpha = 1; return; }
     const isQ = !!cfg.q, fi = isQ ? poseOf(e, cfg, t, ghost) : 0, src = isQ ? (fl ? QW : Q)[cfg.q][fi] : fl ? white : img;
-    const r = isQ ? [0, 0, src.width, src.height] : rectOf(cfg, e.moving || stk, t + e.t, e.anim === 'hurt'), meta = isQ && Q[cfg.q].meta || { leg: 5, hand: [5, 5] }, dir = flip ? -1 : 1, hnd = isQ && Q[cfg.q].hands ? Q[cfg.q].hands[fi] : meta.hand, wrot = cfg.aim ? a + Math.PI / 2 - dir * 0.2 : dir * swingRot(e, wu ? -1.5 : stk ? 1.9 : 0.5 + (e.moving ? Math.sin((e._st || 0) * 1.05) * 0.16 : Math.sin(t * 2 + (e.t || 0)) * 0.05), wu ? 9 : stk ? 34 : 11);
+    const r = isQ ? [0, 0, src.width, src.height] : rectOf(cfg, e.moving || stk, t + e.t, e.anim === 'hurt'), meta = isQ && Q[cfg.q].meta || { leg: 5, hand: [5, 5] }, dir = flip ? -1 : 1, hnd = isQ && Q[cfg.q].hands && Q[cfg.q].hands[fi] || meta.hand, F = !e.boss && !e.mini && e.act && FA[e.act], wrot = F && e.act === 'thrust' && (wu || stk) ? a + Math.PI / 2 : cfg.aim ? a + Math.PI / 2 - dir * 0.2 : dir * swingRot(e, wu ? (F ? F.r[0] : -1.5) : stk ? (F ? F.r[1] : 1.9) : e.anim === 'tired' ? 2.3 : 0.5 + (e.moving ? Math.sin((e._st || 0) * 1.05) * 0.16 : Math.sin(t * 2 + (e.t || 0)) * 0.05), wu ? 9 : stk ? 34 : 11);
     if (e.steedT !== undefined) {                          // 杜拉漢的戰馬：先從地裡升起，再載著主人
       const run = e.mounted && (e.moving || e.mode === 'dir'), fs = fl && e.mounted ? QW.steed : Q.steed, f = fs[(run ? 2 : 0) + Math.floor(t * (run ? 12 : 2.5)) % 2], rise = clamp((G.t - (e._s0 || (e._s0 = G.t))) / 1.1, 0.05, 1);
       if (e.mounted) { const ry = y - 26 - (run ? Math.floor(t * 12) % 2 : 0); blit(c, src, [r[0], r[1], r[2], r[3] - meta.leg - 1], x, ry, s, flip, al, 1); blit(c, f, [0, 0, f.width, f.height], x, y, 2, flip, al, 1); if (cfg.w) weapon(c, cfg.w, x + dir * meta.hand[0] * s, ry + (meta.leg - meta.hand[1]) * s, wrot, s); return; }
       const [hx, hy] = P2(e.sx, e.sy); shadow(c, hx, hy, 14); blit(c, f, [0, 0, f.width, f.height], hx, hy, 2, flip, 1, rise);
     }
+    if (e.seal > G.t && stk && !ghost) { sealPx(c, x, y, dir, t, fl); if (warp) c.restore(); return; }   // 海豹女披上海豹皮
     blit(c, src, [r[0], r[1], r[2], Math.round(r[3] * sq)], x, y - lift + (wu && isQ ? 1 : 0), s, flip, al, k);
-    const archer = cfg.w === 'weapon_bow';
+    const archer = cfg.w === 'weapon_bow'; c.globalAlpha = al;   // 武器跟著身體一起變淡
     if (archer && k >= 1 && !ghost) { const pull = wu && e.drawDur ? clamp((G.t - e.drawT0) / (e.drawDur * 0.85), 0, 1) : 0, rel = e.relT !== undefined ? G.t - e.relT : 9; bowPx(c, x + dir * (meta.hand[0] + 2) * s, y - meta.hand[1] * s - lift - 1 + (rel < 0.1 ? 0 : 0), a + (rel < 0.12 ? -dir * 0.08 : 0), pull, rel, fl); }
-    else if (cfg.w && k >= 1 && !ghost) weapon(c, cfg.w, x + dir * hnd[0] * s, y - hnd[1] * s - lift, wrot, s);
-    if (!ghost && k >= 1) tells(c, e, x + dir * (hnd ? hnd[0] : 4) * s, y - (cfg.w && !cfg.aim ? 18 : 12) * s - lift, x, y - r[3] * s - lift, t, wu);
+    else if (cfg.w && k >= 1 && !ghost && !(e.noWep > G.t)) weapon(c, cfg.w, x + dir * hnd[0] * s, y - hnd[1] * s - lift, wrot, s, F && F.push ? (wu ? F.push[0] : stk ? F.push[1] : 0) : 0);
+    c.globalAlpha = 1; if (!ghost && k >= 1) tells(c, e, x + dir * (hnd ? hnd[0] : 4) * s, y - (cfg.w && !cfg.aim ? 18 : 12) * s - lift, x, y - r[3] * s - lift, t, wu);
     if (warp) c.restore();
     if (cfg.coin && !ghost) { const cr = fr('coin_anim', Math.floor(t * 8) % 4); c.drawImage(img, cr[0], cr[1], cr[2], cr[3], x - 3, y - r[3] - 6 - Math.round(Math.sin(t * 5)), cr[2], cr[3]); }
     if (meta.eye && !ghost && k >= 1 && (wu || e.lasers || e.phase)) {   // 巴羅爾的邪眼睜開
@@ -631,8 +660,10 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
   function glyphSpr(k, col, f) {
     const id = k + col + f; if (GLY[id]) return GLY[id]; const c = mk(19, 19), x = c.getContext('2d'), R = (cl, X, Y, w, h) => { x.fillStyle = cl; x.fillRect(9 + X, 9 + Y, w, h); }, L = mixHex(col, '#ffffff', 0.6);
     if (k === 'note') { R(L, 1, -6, 1, 8); R(L, 2, -6, 3, 1); R(L, 4, -5, 1, 2); R(col, -2, 1, 4, 3); R('#ffffff', -1, 1, 1, 1); }
+    else if (k === 'skull') { const d = f & 1; R('#4fd46a', -4, -8 - d, 2, 4); R('#8dff9a', -1, -9 + d, 2, 5); R('#4fd46a', 2, -7 - d, 2, 3); R('#e8ffd8', -4, -4, 8, 6); R('#ffffff', -4, -4, 8, 1); R('#b8d8a8', -3, 2, 6, 2); R('#15301c', -3, -2, 2, 2); R('#15301c', 1, -2, 2, 2); R('#15301c', -1, 1, 1, 1); R('#15301c', -2, 3, 1, 1); R('#15301c', 1, 3, 1, 1); }
+    else if (k === 'bubble') { for (let i = 0; i < 26; i++) { const a = i / 26 * TAU; R(i % 6 < 2 ? '#ffffff' : col, Math.round(Math.cos(a) * 5), Math.round(Math.sin(a) * 5), 1, 1); } R('#ffffff', -3, -3, 2, 1); x.globalAlpha = 0.3; R(col, -3, -3, 7, 7); x.globalAlpha = 1; }
     else if (k === 'coin') { const w = [4, 3, 1, 3][f]; R(col, -w, -4, w * 2 + 1, 9); R('#fff3b0', -w, -4, Math.max(1, w), 9); if (w > 2) R('#b8862a', 0, -2, 1, 5); }
-    else { x.translate(9.5, 9.5); x.rotate(f / 16 * TAU); x.translate(-9.5, -9.5); if (k === 'feather') { R(col, -6, -1, 11, 3); R(L, -6, 0, 12, 1); R('#ffffff', 4, 0, 3, 1); R(mixHex(col, '#000000', 0.35), -4, -2, 6, 1); } else if (k === 'leaf') { R(col, -4, -2, 8, 5); R(L, -5, 0, 11, 1); R(col, -6, -1, 2, 3); R('#ff4a4a', -1, -1, 1, 1); } else { R(L, -7, 0, 14, 1); R(col, -7, -1, 9, 3); R('#ffffff', 5, 0, 3, 1); } }
+    else { x.translate(9.5, 9.5); x.rotate(f / 16 * TAU); x.translate(-9.5, -9.5); if (k === 'feather') { R(col, -6, -1, 11, 3); R(L, -6, 0, 12, 1); R('#ffffff', 4, 0, 3, 1); R(mixHex(col, '#000000', 0.35), -4, -2, 6, 1); } else if (k === 'scale') { R(mixHex(col, '#000000', 0.4), -6, -3, 9, 7); R(col, -5, -2, 9, 5); R(L, -3, -2, 6, 2); R('#ffffff', 3, -1, 3, 2); } else if (k === 'knife') { R('#5a4632', -7, -1, 4, 3); R('#c9a24a', -3, -2, 1, 5); R('#c8d0dc', -2, -1, 8, 3); R('#ffffff', -2, 0, 9, 1); } else if (k === 'spit') { R(mixHex(col, '#000000', 0.35), -7, -2, 6, 4); R(col, -4, -3, 8, 6); R(L, 0, -2, 3, 2); } else if (k === 'leaf') { R(col, -4, -2, 8, 5); R(L, -5, 0, 11, 1); R(col, -6, -1, 2, 3); R('#ff4a4a', -1, -1, 1, 1); } else { R(L, -7, 0, 14, 1); R(col, -7, -1, 9, 3); R('#ffffff', 5, 0, 3, 1); } }
     x.setTransform(1, 0, 0, 1, 0, 0); return GLY[id] = outline(c, '#15101c');
   }
   function orbPx(c, p) {
@@ -641,7 +672,7 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     const [x, y] = P2(p.x, p.y, p.z), v = Math.hypot(p.vx, p.vy) || 1, ux = p.vx / v, uy = p.vy / v; c.globalCompositeOperation = 'lighter'; c.drawImage(s.m, x - s.R, y - s.R);
     c.fillStyle = p.color; for (let i = 1; i <= 3; i++) { const w = Math.max(1, Math.round(p.r * (1 - i * 0.2) * K * 1.7)), d = i * p.r * 1.15 * K; c.globalAlpha = 0.42 / i; c.fillRect(Math.round(x - ux * d - w / 2), Math.round(y - uy * d - w / 2), w, w); } c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
     if (p.g === 'raven') { BFX.ravenPx(c, x, y, p.vx >= 0, p.x * 0.01); return; }
-    if (p.g) { const g = glyphSpr(p.g, p.color, p.g === 'note' ? 0 : p.g === 'coin' ? Math.floor(p.t * 14) % 4 : ((Math.round(Math.atan2(p.vy, p.vx) / TAU * 16) % 16) + 16) % 16); c.drawImage(g, x - (g.width >> 1), y - (g.height >> 1) + (p.g === 'note' ? Math.round(Math.sin(p.t * 12) * 2) : 0)); return; }
+    if (p.g) { const g = glyphSpr(p.g, p.color, p.g === 'note' || p.g === 'bubble' ? 0 : p.g === 'skull' ? Math.floor(p.t * 9) % 2 : p.g === 'coin' ? Math.floor(p.t * 14) % 4 : ((Math.round(Math.atan2(p.vy, p.vx) / TAU * 16) % 16) + 16) % 16); c.drawImage(g, x - (g.width >> 1), y - (g.height >> 1) + (p.g === 'note' ? Math.round(Math.sin(p.t * 12) * 2) : 0)); return; }
     c.drawImage(s.b, x - s.R, y - s.R);
   }
 

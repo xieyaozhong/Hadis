@@ -313,7 +313,7 @@ function fireP(a, speed, dmg, slot, o = {}) {
 function doAttack() {
   const P = G.P, W = WEAPONS[P.weapon], st = W.combo[P.combo % W.combo.length], m = P.mods;
   const haste = 1 + bv('ep_haste') / 100 + (m.swift ? ({ sword: 0.3, bow: 0.35, spear: 0.3, fists: 0.25 })[P.weapon] : 0);
-  autoAim(st.range ? st.range * 1.7 : 720); cutBramble(P.aim, st.range || 90); if (P.weapon !== 'bow') hitPots(P.aim, st.range, st.line ? 0.5 : st.arc);
+  autoAim(st.range ? st.range * 1.7 : 720); cutBramble(P.aim, st.range || 90); MX.strike(P.aim, st.range || 90); if (P.weapon !== 'bow') hitPots(P.aim, st.range, st.line ? 0.5 : st.arc);
   let dmg = st.dmg, range = st.range, arc = st.arc;
   if (m.wide) { range *= 1.3; if (arc) arc = Math.min(TAU, arc * 1.3); dmg *= 1.15; }
   if (m.heavy) dmg *= 1.35;
@@ -436,7 +436,7 @@ function updatePlayer(dt) {
     if (P.dashT <= 0) endDash();
   } else {
     const bog = P.dashT <= 0 && G.zones.some(z => z.kind === 'bog' && Math.hypot(P.x - z.x, P.y - z.y) < z.r - 6);   // 沼王的泥沼：走起來變慢
-    const sp = PLAYER_SPEED * (1 + bv('ep_speed') / 100) * (P.slowT > 0 ? 0.3 : 1) * (bog ? 0.55 : 1);
+    const sp = PLAYER_SPEED * (1 + bv('ep_speed') / 100) * (P.slowT > 0 ? 0.3 : 1) * (bog || P.snare > G.t ? 0.55 : 1);
     const sl = hazSlow(P), tx = wx * sp * mag * sl, ty = wy * sp * mag * sl, gk = onIce(P) ? Math.min(1, dt * 2.6) : 1;   // 薄冰：速度慢慢才跟上
     P.icx = lerp(P.icx || 0, tx, gk); P.icy = lerp(P.icy || 0, ty, gk); P.x += P.icx * dt; P.y += P.icy * dt;
   }
@@ -542,8 +542,15 @@ function hitEnemy(e, base, slot, o = {}) {
   if (chill) addChill(e, chill);
   return true;
 }
+/* 架盾與架劍：正面砍在盾上幾乎沒用（繞到背後就行）；架劍時被砍到會觸發反擊；露出脖子時傷害加倍 */
+function foeGuard(e, dmg) {
+  const P = G.P; if (e.exT > G.t) return dmg * 1.6; if (e.parryT > G.t) { if (!e.parried) { e.parried = true; Sfx.at('clang', e, 1.2); hitstop(0.07); shake(6); flashScreen('#ffffff', 0.18, 0.18); floatText(e.x, e.y - 40, '架開！', '#bcd6ff', true); sparks(e.x + Math.cos(e.facing) * 30, e.y + Math.sin(e.facing) * 30, angTo(e, P), 10, '#ffffff', 520); } return dmg * 0.15; }
+  if (Math.abs(angDiff(e.facing, angTo(e, P))) > 1.35) return dmg;
+  if (!(e.gdT > G.t)) { e.gdT = G.t + 0.22; Sfx.at('shellhit', e, 0.9); floatText(e.x, e.y - 34, '格擋', '#d8c8a8'); sparks(e.x + Math.cos(e.facing) * (e.r + 8), e.y + Math.sin(e.facing) * (e.r + 8), angTo(e, P), 6, '#ffe8b0', 420); } return dmg * 0.18;
+}
 function damageEnemy(e, dmg, o = {}) {
   if (e.dead || e.state === 'spawn' || e.inv > 0) return;
+  if (e.guardT > G.t || e.parryT > G.t || e.exT > G.t) dmg = foeGuard(e, dmg);
   dmg = Math.max(1, Math.round(dmg));
   if (e.armor > 0) {
     e.armor -= dmg;
@@ -655,6 +662,7 @@ function updateProjs(dt) {
     if (p.hold > 0) { p.hold -= dt; if (p.hold <= 0) p.t = 0; continue; }   // 還在凝聚的光球：不動、碰到也不會受傷，看清楚再閃
     p.t += dt; p.life -= dt;
     if (p.homing) { const e = nearestEnemy(p, 520, p.hit); if (e) { const sp = Math.hypot(p.vx, p.vy), a = Math.atan2(p.vy, p.vx), na = a + clamp(angDiff(a, angTo(p, e)), -p.homing * dt, p.homing * dt); p.vx = Math.cos(na) * sp; p.vy = Math.sin(na) * sp; } }
+    if (p.from === 'e' && (p.seek || p.curve)) { const sp = Math.hypot(p.vx, p.vy), a = Math.atan2(p.vy, p.vx), na = p.seek && p.t < (p.seekT || 9) ? a + clamp(angDiff(a, angTo(p, P)), -p.seek * dt, p.seek * dt) : a + (p.curve || 0) * dt; p.vx = Math.cos(na) * sp; p.vy = Math.sin(na) * sp; if (p.curve && p.curl) p.curve *= Math.exp(-p.curl * dt); }   // 會追人的鬼火、走弧線的箭與音符
     p.x += p.vx * dt; p.y += p.vy * dt;
     let wall = p.x < 0 || p.y < 0 || p.x > room.W || p.y > room.H;
     if (!wall && p.kind !== 'rift') for (const s of room.pillars) if (Math.hypot(p.x - s.x, p.y - s.y) < s.r + p.r * 0.5) { wall = true; break; }
