@@ -48,7 +48,7 @@ function axeReturn() {
   const run = G.run, room = G.room, P = G.P; if (!run.axe || P.dead || G.state !== 'play' || room.type !== 'combat') return; run.axe = 0; const T = 2.1, x0 = P.x, y0 = P.y, sd = P.x > room.W / 2 ? -1 : 1, gx = P.x + sd * 74, gy = P.y - 6, D = NPCS.greenknight, g = { kind: D.kind, mini: D, def: D, t: 0, facing: sd > 0 ? Math.PI : 0, phase: 0, anim: 'windup', act: 'slam', hp: 1, maxHp: 1, armor: 0, alpha: 1, x: gx, y: gy, r: 20 }; let moved = false, said = false;
   notice('輪到綠騎士了——站著別躲！', '#7ad87a'); Sfx.play('unsheathe'); burst(gx, gy, 18, '#7ad87a', { g: 80, s1: 160 });
   BFX.act({ x: gx, y: gy, dur: T + 1.3, upd(a, dt) { if (room !== G.room) { a.dur = a.t; return; } g.t += dt; if (a.t < T && (P.dashT > 0 || Math.hypot(P.x - x0, P.y - y0) > 46)) moved = true; if (a.t >= T && !said) { said = true; g.anim = 'strike'; Sfx.play('cleave'); shake(12); hitstop(0.1); flashScreen('#7ad87a', 0.35, 0.35);
-    if (!moved) { const c = Math.max(1, Math.min(P.hp - 1, Math.round(P.maxHp * 0.04))); if (c > 0) P.hp -= c; floatText(P.x, P.y, '-' + c, '#ff8a7a'); const n = Math.round(60 * goldMul()); run.gold += n; say(g, '你沒有躲。……好膽量。'); notice('只劃破一點皮　+' + n + ' 環幣', '#7ad87a'); fateSet('axe'); }
+    if (!moved) { const c = Math.max(1, Math.min(P.hp - 1, Math.round(P.maxHp * 0.04))); if (c > 0) P.hp -= c; floatText(P.x, P.y, '-' + c, '#ff8a7a'); const n = Math.round(35 * goldMul()); run.gold += n; say(g, '你沒有躲。……好膽量。'); notice('只劃破一點皮　+' + n + ' 環幣', '#7ad87a'); fateSet('axe'); }
     else { const c = Math.max(1, Math.min(P.hp - 1, Math.round(P.hp * 0.35))); if (c > 0) P.hp -= c; P.hurtA = angTo(P, g); G.hurtFlash = 1; floatText(P.x, P.y, '-' + c, '#ff5a5a', true); Sfx.play('hurt'); say(g, '說好不躲的！'); } } },
     draw(c, k, a) { const X = PX.ox + Math.round(gx * PX.K), Y = PX.oy + Math.round(gy * PX.K); PB.drawAny(c, g, G.t, X, Y, sd > 0, Math.min(1, a.t * 3, (a.dur - a.t) * 2)); if (a.t < T) { const u = a.t / T, PXx = PX.ox + Math.round(P.x * PX.K), PY = PX.oy + Math.round(P.y * PX.K); c.strokeStyle = moved ? '#ff5a4a' : '#7ad87a'; c.lineWidth = 2; c.beginPath(); c.ellipse(PXx, PY, 14 + (1 - u) * 22, 9 + (1 - u) * 14, 0, 0, TAU); c.stroke(); } } });
 }
@@ -116,7 +116,7 @@ function rangerChat() {
     Story.play(bd ? bd.lines : RANGER.chat[i % RANGER.chat.length], () => {
       if (bd) bd.after();
       if (e.dead || !e.passive) return; const r = Math.random();
-      if (r < 0.5) { healPlayer(G.P.maxHp * 0.15); say(e, '拿去，仙丘的蘋果。別說是我給的。'); } else if (r < 0.8) { G.run.gold += 40; notice('+40 環幣', '#ffd76a'); say(e, '撿到的，給你。'); } else say(e, '跟你說話還不錯。下次見。');
+      if (r < 0.5) { healPlayer(G.P.maxHp * 0.15); say(e, '拿去，仙丘的蘋果。別說是我給的。'); } else if (r < 0.8) { G.run.gold += 15; notice('+15 環幣', '#ffd76a'); say(e, '撿到的，給你。'); } else say(e, '跟你說話還不錯。下次見。');
       after(2.2, rangerLeave);
     });
   } });
@@ -262,7 +262,7 @@ function autoAim(range) {
   const e = nearestEnemy(P, range); if (e) P.aim = angTo(P, bodyOf(e) ? nearPart(P, e) : e); else if (P.moving) P.aim = P.moveAng;
 }
 /* 龍的身體很長：除了中心，胸、腹、尾根也都打得到（以面向右邊為準的橫向位置與半徑） */
-const BODY = { ddraig: [[-100, 24], [-52, 32], [54, 28]], gwen: [[-100, 24], [-52, 32], [54, 28]], beithir: [[-130, 26], [-70, 34], [62, 30]], ramhorn: [[-128, 22], [-70, 30], [66, 30], [110, 24]], oilliph: [[-48, 30]], caor0: [[-36, 18], [36, 18]], caor1: [[-62, 32], [44, 30]], caor2: [[-100, 38], [-52, 46], [66, 42]], dragon: [[-78, 26], [-40, 34], [54, 32]],
+const BODY = { ddraig: [[-100, 24], [-52, 32], [54, 28]], gwen: [[-100, 24], [-52, 32], [54, 28]], ddraigx: [[-115, 27], [-60, 37], [62, 32]], gwenx: [[-115, 27], [-60, 37], [62, 32]], beithir: [[-130, 26], [-70, 34], [62, 30]], ramhorn: [[-128, 22], [-70, 30], [66, 30], [110, 24]], oilliph: [[-48, 30]], caor0: [[-36, 18], [36, 18]], caor1: [[-62, 32], [44, 30]], caor2: [[-100, 38], [-52, 46], [66, 42]], dragon: [[-78, 26], [-40, 34], [54, 32]],
   jasconius: [[-72, 34], [62, 32]], glatisant: [[-46, 24], [42, 24]], twrch: [[-70, 32], [62, 32]], afanc: [[-84, 26], [70, 28]], dobharchu: [[-66, 28], [60, 26]], muirdris: [[-48, 30], [52, 28]] };   // 四腳或貼地的大型菁英也一樣
 const bodyOf = e => e.form ? BODY[e.form] : e.mini ? BODY[e.mini.id] : e.boss ? BODY[e.kind] : null;
 function hitCircles(e) {
@@ -615,7 +615,7 @@ function killEnemy(e) {
   if (e.def.deathLava && !e.fled && !e.fell) G.zones.push({ from: 'e', kind: 'lava', x: e.x, y: e.y, r: e.def.deathLava, dur: 4.5, t: 0, tick: 0.5, acc: 0 });   // 餘燼屍倒下的地方留一灘熔岩
   if (!e.boss && !e.fled) { hitstop(e.elite ? 0.11 : 0.07); shake(e.elite ? 9 : 6); buzz(e.elite ? 26 : 16); if (e.hitT > 0) sparks(e.x, e.y, e.hitAng, 12, col, 720); }   // 擊殺的那一下再頓一次
   if (PX.on && !e.boss && !e.fled && !e.fell && G.room && !G.room.cleared && G.room.waveIdx >= G.room.waves.length && !G.enemies.some(o => !o.dead && !o.passive)) { G.room.lk = true; G.slowT = Math.max(G.slowT, 0.45); JX.lastKill(e); }
-  const gold = e.fled ? 0 : Math.round((e.def.gold || 2) * (e.elite ? 3 : 1) * goldMul()); run.gold += gold; if (gold) coinFly(e.x, e.y, Math.min(10, Math.ceil(gold / 3)));
+  const gf = e.fled ? 0 : (e.def.gold || 2) * (e.boss ? 0.6 : e.elite ? 0.8 : 0.2) * goldMul() + (run.gf || 0), gold = Math.floor(gf); if (!e.fled) run.gf = gf - gold; run.gold += gold; if (gold) coinFly(e.x, e.y, Math.min(8, gold));   // 小怪只掉一點點，零頭累積到滿一枚才掉
   if (e.mini && !e.mini.loot && !window.BT) gainRune(wantedRune(), 1, 1.6);
   if (e.golden) goldenLoot(e);
   if (e.elite || e.boss) { const d = e.boss ? 0 : 3; if (d) { run.dark += d; notice('+' + d + ' 歐甘石', '#c08bff'); } }
@@ -762,7 +762,7 @@ function startRun() {
   if (!PX.on && GFX.state === 'loading') { UI.show('load', '<h2>彼世歸途</h2><p class="tip">正在載入 3D 模型……</p>'); GFX.wait(() => { UI.hide(); startRun(); }); return; }   // 模型還沒到齊就先等
   Sfx.init(); if (SAVE.cp) cpDrop(); fixRunes(); fixGeasa(); const geis = SAVE.stats.wins ? Object.assign({}, SAVE.geis) : {}, heat = geisTotal(geis);
   const kw = SAVE.keepsake, kr = (kw && SAVE.gifts[kw]) || 0, kd = kr ? KS_BY[kw] : null;
-  G.run = { weapon: SAVE.weapon, biome: 0, roomNo: 0, depth: 0, gold: 40 * (SAVE.mirror.gold || 0), dark: 0, keys: 0, runes: {}, kills: 0, hammers: 0, heat, geis, time: 0, hpScale: 1, dmgScale: 1,
+  G.run = { weapon: SAVE.weapon, biome: 0, roomNo: 0, depth: 0, gold: 30 * (SAVE.mirror.gold || 0), dark: 0, keys: 0, runes: {}, kills: 0, hammers: 0, heat, geis, time: 0, hpScale: 1, dmgScale: 1,
     ks: kd ? { who: kw, rank: kr, v: kd.v[kr - 1], first: true } : null };
   G.P = newPlayer(SAVE.weapon); SAVE.stats.runs++; saveGame();
   const fr = gv('frail'); if (fr) { G.P.maxHp = Math.round(G.P.maxHp * (1 - 0.1 * fr)); G.P.hp = G.P.maxHp; }   // 薄命之誓
@@ -793,7 +793,7 @@ function enterRoom(d) {
   else if (room.arena) notice(room.arena.name, '#e8d8b0');
   else if (SPECIAL_SAY[d.type]) banner(...SPECIAL_SAY[d.type]);
   else if (d.type === 'trial') notice('英雄試煉　碰觸中央的立石開始', '#7fe0ff');
-  if (run.gold >= 600) fateSet('rich');
+  if (run.gold >= 300) fateSet('rich');
   hazTips(room); if (d.nextBiome) interlude(run.biome); if (d.type === 'spring') openDoors();
   if (d.type === 'rest') { openDoors(); placeNpc('puca', room.W * 0.64, room.H * 0.3, true); }
   if (PX.on && !window.BT) { const wm = (room.waves || []).flat().find(w => w.mini); if (d.type === 'rest') { const bd = bossDef(); PX.warm({ kind: bd.id, boss: true }); } else if (run.biome === 3 && run.roomNo === 2) PX.warm({ kind: bossDef().id, boss: true }); else if (wm) PX.warm({ kind: wm.kind, mini: wm.mini }); }   // 先把等一下要出場的首領畫好，出招才不會頓
@@ -928,7 +928,7 @@ function takePickup() {
 }
 function giveReward(r, done) {
   const run = G.run, P = G.P, wealth = goldMul(), em = r.elite ? 1.8 : 1;
-  const gold = () => { const n = Math.round(rand(70, 100) * (1 + 0.25 * run.biome) * em * wealth); run.gold += n; notice('+' + n + ' 環幣', '#ffd76a'); Sfx.play('coin'); };
+  const gold = () => { const n = Math.round(rand(48, 66) * (1 + 0.25 * run.biome) * em * wealth); run.gold += n; notice('+' + n + ' 環幣', '#ffd76a'); Sfx.play('coin'); };
   switch (r.type) {
     case 'boon': { let opts = rollBoons(r.god, r.elite); if (gv('stingy')) opts = opts.slice(0, 2); if (opts.length) { UI.boonChoice(r.god, opts, done); return; } gold(); break; }
     case 'pom': { const opts = rollPoms(); if (opts.length) { UI.pomChoice(opts, done); return; } gold(); break; }

@@ -78,7 +78,7 @@ const BOONS = [
   { id: 'ep_dash', god: 'epona', slot: 'passive', name: '額外衝刺', base: 1, fixed: true, desc: () => `衝刺次數 <b>+1</b>。` },
   { id: 'ep_dodge', god: 'epona', slot: 'passive', name: '幻影', base: 10, desc: v => `有 <b>${v}%</b> 機率閃避任何傷害。` },
   { id: 'ep_cast', god: 'epona', slot: 'passive', name: '快速填裝', base: 40, desc: v => `施法充能速度 <b>+${v}%</b>。` },
-  { id: 'ep_gold', god: 'epona', slot: 'passive', name: '豐饒之角', base: 15, desc: v => `每清空一個房間獲得 <b>${v}</b> 環幣。` }
+  { id: 'ep_gold', god: 'epona', slot: 'passive', name: '豐饒之角', base: 8, desc: v => `每清空一個房間獲得 <b>${v}</b> 環幣。` }
 ];
 const BOON_BY_ID = {}; BOONS.forEach(b => BOON_BY_ID[b.id] = b);
 
@@ -231,15 +231,15 @@ const NPCS = {
     hit: ['哎！弦差點斷了！', '再碰我的琴一下，我就讓你聽聽什麼叫輓歌。'], say: ['好啊——那就聽我唱完這首戰歌！', '副歌來了！', '……這首……就唱到這裡……'],
     loot: () => ({ notice: '菲莉留下了她的歌', reward: { type: 'boon', god: pick(MAIN_GODS), elite: true } }) },
   smith: { id: 'smith', name: '格倫', title: '戈布紐的學徒鐵匠', color: '#ffb347', kind: 'raider', hp: 1.2, dmg: 12, speed: 125, r: 19,
-    greet: '這把鎚子是我師父的。給點環幣，我替你的武器加點東西。', offer: { label: '請格倫鍛打武器（120 環幣：戈布紐之鎚）', cost: 120, fn: () => ({ reward: { type: 'hammer' } }) },
+    greet: '這把鎚子是我師父的。給點環幣，我替你的武器加點東西。', offer: { label: '請格倫鍛打武器（90 環幣：戈布紐之鎚）', cost: 90, fn: () => ({ reward: { type: 'hammer' } }) },
     hit: ['喂！看清楚，這裡是鍛爐，不是靶場！', '你再敲一下，我就拿你當鐵打。'], say: ['好，正好缺塊料。', '爐火，再熱一點！', '……鎚子……替我還給師父……'],
-    loot: () => { const n = Math.round(80 * (1 + 0.3 * G.run.biome)); G.run.gold += n; return { notice: '+' + n + ' 環幣', reward: { type: 'hammer', elite: true } }; } },
+    loot: () => { const n = Math.round(40 * (1 + 0.3 * G.run.biome)); G.run.gold += n; return { notice: '+' + n + ' 環幣', reward: { type: 'hammer', elite: true } }; } },
   pilgrim: { id: 'pilgrim', name: '基蘭', title: '提著燈的老朝聖者', color: '#ffe8a0', kind: 'druid', hp: 1, dmg: 10, speed: 120, r: 17, keep: 320,
     greet: '孩子，你走了很遠的路。來，讓這盞燈替你照一照。', offer: { label: '接受基蘭的祝福（生命上限 +15）', cost: 0, fn: () => { G.P.maxHp += 15; healPlayer(15); Sfx.play('heal'); return '燈還亮著，路就還在。'; } },
     hit: ['……孩子，你迷路得比我想的還深。', '我不想對你舉起這盞燈。別逼我。'], say: ['那就讓燈火審判你吧。', '燈芯燒到底了。', '……燈……熄了……'],
     loot: () => { const P = G.P; P.maxHp += 30; healPlayer(P.maxHp); Sfx.play('heal'); return { notice: '生命上限 +30，生命全滿' }; } },
   seer: { id: 'seer', name: '莫伊拉', title: '養渡鴉的占卜女巫', color: '#c9a8ff', kind: 'banshee', hp: 0.9, dmg: 10, speed: 160, r: 17, keep: 300,
-    greet: '我的渡鴉說你會來。要不要知道接下來的事？要錢的。', offer: { label: '請莫伊拉占卜（40 環幣：10 歐甘石＋1 銀枝）', cost: 40, fn: () => { G.run.dark += 10; G.run.keys += 1; Sfx.play('dark'); return '你會活下來。大概。'; } },
+    greet: '我的渡鴉說你會來。要不要知道接下來的事？要錢的。', offer: { label: '請莫伊拉占卜（25 環幣：10 歐甘石＋1 銀枝）', cost: 25, fn: () => { G.run.dark += 10; G.run.keys += 1; Sfx.play('dark'); return '你會活下來。大概。'; } },
     hit: ['渡鴉都看見了。你確定？', '最後一次警告——牠們餓了。'], say: ['吃吧，孩子們。', '天黑了，渡鴉要回巢了。', '……我沒有……占卜到這個……'],
     loot: () => { const r = G.run, n = Math.round(30 * (1 + 0.3 * r.biome)); r.dark += n; r.keys += 2; Sfx.play('dark'); return { notice: '+' + n + ' 歐甘石　+2 銀枝', reward: { type: 'pom' } }; } },
   ranger: { id: 'ranger', name: '艾斯琳', title: '仙丘的遊俠', color: '#b8f0a0', kind: 'elf', hp: 1, dmg: 10, speed: 210, r: 17, keep: 340,   // 不走邂逅門：在戰鬥房裡隨機出現（幫忙打、擋路、聊天）
@@ -248,7 +248,7 @@ const NPCS = {
     loot: () => ({ notice: '艾斯琳丟下一個箭袋就跑了', reward: { type: 'boon', god: pick(MAIN_GODS), elite: true } }) },
   /* 以前是菁英，現在各自守在一層：打三下還是會翻臉，用的還是原本那套招式 */
   glaistig: { id: 'glaistig', name: '格拉斯提格', title: '替人看牛的綠衣女', color: '#9be86b', kind: 'selkie', hp: 1, dmg: 9, speed: 215, r: 17, keep: 240,
-    greet: '擠奶的人都會留一碗給我。你呢，你留了什麼？', offer: { label: '倒一碗牛奶給格拉斯提格（30 環幣：這一層每清一間房回復 8% 生命）', cost: 30, fn: () => { G.run.milk = G.run.biome; Sfx.play('heal'); return '……碗底舔乾淨了。這一層的路，我替你看著。'; } },
+    greet: '擠奶的人都會留一碗給我。你呢，你留了什麼？', offer: { label: '倒一碗牛奶給格拉斯提格（20 環幣：這一層每清一間房回復 8% 生命）', cost: 20, fn: () => { G.run.milk = G.run.biome; Sfx.play('heal'); return '……碗底舔乾淨了。這一層的路，我替你看著。'; } },
     hit: ['別碰我的裙子。……你看見我的腳了，對不對？', '看牛的人也會踢人喔。羊蹄，很痛的。'], say: ['看見我的腳的人，都別想走。', '牛群聽我的，水也聽我的！', '……牛奶……灑了……'],
     loot: () => { healPlayer(G.P.maxHp); Sfx.play('heal'); return { notice: '生命全滿', reward: { type: 'heart' } }; } },
   scathach: { id: 'scathach', name: '斯卡哈', title: '影之國的女武神', color: '#ff6a7a', kind: 'raider', hp: 1.1, dmg: 11, speed: 185, r: 17,
@@ -258,14 +258,14 @@ const NPCS = {
   greenknight: { id: 'greenknight', name: '綠騎士', title: '等人還他一斧的巨人', color: '#7ad87a', kind: 'fomor', hp: 1.15, dmg: 12, speed: 145, r: 20,
     greet: '來玩個遊戲：你砍我一斧，下一間房，我還你一斧。', offer: { label: '砍綠騎士一斧（立刻得到菁英祝福；下一間房換他砍你）', cost: 0, fn: () => { G.run.axe = 1; Sfx.play('cleave'); shake(8); flashScreen('#7ad87a', 0.35, 0.4); return { reward: { type: 'boon', god: pick(MAIN_GODS), elite: true }, say: '（頭滾到地上，還在笑。）「好斧法！下一間房，別躲。」' }; } },
     hit: ['哈！這一下不算，要用斧頭。', '第三下，就輪到我了。'], say: ['規矩是你先壞的！', '（頭掉了。他彎腰撿起頭，頭還在笑。）', '……明年……這一天……'],
-    loot: () => { const n = Math.round(90 * (1 + 0.3 * G.run.biome)); G.run.gold += n; G.run.axe = 0; return { notice: '+' + n + ' 環幣', reward: { type: 'boon', god: pick(MAIN_GODS), elite: true } }; } },
+    loot: () => { const n = Math.round(45 * (1 + 0.3 * G.run.biome)); G.run.gold += n; G.run.axe = 0; return { notice: '+' + n + ' 環幣', reward: { type: 'boon', god: pick(MAIN_GODS), elite: true } }; } },
   myrddin: { id: 'myrddin', name: '米爾丁', title: '看見雙龍的瘋預言者', color: '#7ad8ff', kind: 'druid', hp: 1.05, dmg: 11, speed: 140, r: 17, keep: 290,
     greet: '噓。底下那個在翻身。……你要不要先聽結局？', offer: { label: '聽米爾丁說結局（知道最深處是哪條龍，對牠的傷害 +15%）', cost: 0, fn: () => { const d = bossDef(); G.run.omen = d.id; Sfx.play('dark'); notice('最深處等著你的是：' + d.name, '#7ad8ff'); return pick(['我看見了，是' + d.name + '。記住牠喘氣的時候——每一條龍都要喘氣。', d.name + '！哈哈，牠也看見你了。沒關係，牠看見的是輸掉的那一次。']); } },
     hit: ['你還沒打我，我已經痛了三天了！', '這一下我記得！下一下我也記得！'], say: ['紅的、白的、紅的……牠們要開始了！', '我看見你倒下，還看見你站起來——好吵！', '……結局我早就說過了……你都沒在聽……'],
     loot: () => { const r = G.run; r.keys += 2; r.omen = bossDef().id; Sfx.play('dark'); return { notice: '+2 銀枝　你聽見了結局', reward: { type: 'pom', elite: true } }; } },
   puca: { id: 'pucabeast', name: '普卡．真身', title: '翻臉的妖精商人', color: '#ffd76a', kind: 'kelpie', hp: 1.15, dmg: 11, speed: 190, r: 24, keep: 260, merchant: true,
     hit: ['喂喂喂！打商人是要加價的！', '再一下……我就不做生意了，我做別的。'], say: ['嘿嘿嘿……做不成生意，就換個身體跟你算帳！', '黑馬、山羊、還是老鷹——你選一個怎麼死！', '……好啦好啦……錢袋給你……下次照價算……'],
-    loot: () => { const r = G.run, n = Math.round(150 * (1 + 0.3 * r.biome)); r.gold += n; r.keys += 1; G.room.shop = null; return { notice: '普卡的錢袋：+' + n + ' 環幣　+1 銀枝', reward: { type: 'boon', god: pick(MAIN_GODS), elite: true } }; } }
+    loot: () => { const r = G.run, n = Math.round(80 * (1 + 0.3 * r.biome)); r.gold += n; r.keys += 1; G.room.shop = null; return { notice: '普卡的錢袋：+' + n + ' 環幣　+1 銀枝', reward: { type: 'boon', god: pick(MAIN_GODS), elite: true } }; } }
 };
 /* 每一層的住民：妖精塚、俯伏之原、玻璃塔、龍眠之淵各兩位，只會在自己那一層遇見 */
 const LAYER_NPC = [['bard', 'glaistig'], ['smith', 'scathach'], ['seer', 'greenknight'], ['pilgrim', 'myrddin']];
@@ -401,7 +401,7 @@ const CH4_MID = [
   { id: 'ramhorn', name: '公羊角蛇', title: '從銀釜浮雕裡游下來的神獸', hp: 3800, r: 34, speed: 185, dm: 0.85 },
   { id: 'oilliph', name: '奧利菲斯特', title: '犁出香農河的巨蟲', hp: 4600, r: 36, speed: 150, dm: 0.78 }];
 const CH4_END = [
-  { id: 'ddraig', name: '紅白雙龍', title: '在塔底下互咬了一千年', hp: 3200, r: 36, speed: 165, dm: 0.86 },
+  { id: 'ddraig', name: '紅白雙龍', title: '在塔底下互咬了一千年', hp: 2800, r: 36, speed: 165, dm: 0.78 },
   { id: 'caoranach', name: '奎拉納赫', title: '紅湖底下的眾魔之母', hp: 5900, r: 24, speed: 215, dm: 0.9 },
   { id: 'meiche', name: '梅赫', title: '茉莉甘的兒子', hp: 5200, r: 23, speed: 150, dm: 0.8 }];
 function midBoss() { const r = G.run; return r.biome === 3 && r.roomNo <= MID_ROOM; }
@@ -429,7 +429,7 @@ const MIRROR = [
   { id: 'dash', name: '疾影', max: 1, cost: () => 80, desc: l => `衝刺次數 +${l}`, per: '可連續衝刺兩次' },
   { id: 'back', name: '暗襲', max: 5, cost: l => 15 + l * 12, desc: l => `背刺傷害 +${12 * l}%`, per: '從背後攻擊每級 +12% 傷害' },
   { id: 'regen', name: '不竭之粥', max: 3, cost: l => [20, 55, 110][l], desc: l => `每清一房回復 ${2 * l} 生命`, per: '每級 +2 回復' },
-  { id: 'gold', name: '先祖遺產', max: 3, cost: l => 20 + l * 20, desc: l => `開局環幣 +${40 * l}`, per: '每級 +40 開局環幣' },
+  { id: 'gold', name: '先祖遺產', max: 3, cost: l => 20 + l * 20, desc: l => `開局環幣 +${30 * l}`, per: '每級 +30 開局環幣' },
   { id: 'luck', name: '神族眷顧', max: 5, cost: l => 25 + l * 20, desc: l => `稀有祝福機率 +${6 * l}%`, per: '每級 +6% 稀有／史詩機率' },
   { id: 'cast', name: '魂泉', max: 1, cost: () => 60, desc: l => `施法充能上限 +${l}`, per: '施法充能 2 → 3' }
 ];

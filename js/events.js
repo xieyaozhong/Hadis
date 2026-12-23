@@ -47,7 +47,7 @@ function evBonus(room, text, give) { room.evBonus = { text, give }; }   // 開�
 
 /* ---------- 開打型 ---------- */
 const EV_START = {
-  hunt(room) { room.evT = 1.2; room.evOn = 'hunt'; evBonus(room, '野獵留下了獵物', () => { G.run.keys++; G.run.gold += 60; notice('+1 銀枝　+60 環幣', '#9fd8ff'); }); },
+  hunt(room) { room.evT = 1.2; room.evOn = 'hunt'; evBonus(room, '野獵留下了獵物', () => { G.run.keys++; G.run.gold += 25; notice('+1 銀枝　+25 環幣', '#9fd8ff'); }); },
   meteor(room) { room.evT = 0.8; room.evOn = 'meteor'; evBonus(room, '一顆星星落在你腳邊', () => gainRune(wantedRune(), 1)); },
   lepre(room) {
     const p = eventSpot(room), e = spawnEnemy('lepre', p.x, p.y, {}); e.golden = true; e.state = 'active'; e.hp = e.maxHp = Math.round(e.maxHp * 0.8); e.escape = 10; room.evOn = 'lepre';
@@ -57,13 +57,13 @@ const EV_START = {
 /* ---------- 清場型 ---------- */
 const EV_POST = {
   wishwell(room) {
-    const p = eventSpot(room); room.objs.push({ kind: 'wishwell', x: p.x, y: p.y, r: 30, get label() { return G.run.gold >= 50 ? '丟 50 環幣許願' : '許願井（需要 50 環幣）'; }, fn: o => {
-      if (G.run.gold < 50) { Sfx.play('deny'); notice('環幣不夠', '#ff9a8a'); return; }
-      G.run.gold -= 50; o.used = true; Sfx.play('coin'); const r = Math.random(), P = G.P; ringFx(o.x, o.y, 90, '#8fe0ff', 0.5); burst(o.x, o.y, 16, '#8fe0ff', { s1: 140, vz1: 260 });
+    const p = eventSpot(room); room.objs.push({ kind: 'wishwell', x: p.x, y: p.y, r: 30, get label() { return G.run.gold >= 30 ? '丟 30 環幣許願' : '許願井（需要 30 環幣）'; }, fn: o => {
+      if (G.run.gold < 30) { Sfx.play('deny'); notice('環幣不夠', '#ff9a8a'); return; }
+      G.run.gold -= 30; o.used = true; Sfx.play('coin'); const r = Math.random(), P = G.P; ringFx(o.x, o.y, 90, '#8fe0ff', 0.5); burst(o.x, o.y, 16, '#8fe0ff', { s1: 140, vz1: 260 });
       if (r < 0.35) { healPlayer(P.maxHp * 0.35); notice('井水湧了上來，傷口不痛了', '#8fe0ff'); }
       else if (r < 0.6) { const id = wantedRune(); gainRune(id, 1); notice('井底浮出一塊符石', runeColor(id)); }
       else if (r < 0.8) { room.pickup = { x: o.x, y: o.y + 70, reward: { type: 'pom' }, t: 0 }; notice('有位神明聽見了你的願望', '#ffe08a'); }
-      else if (r < 0.95) { G.run.gold += 100; notice('井裡的人把錢加倍還你：+100 環幣', '#ffd76a'); }
+      else if (r < 0.95) { G.run.gold += 60; notice('井裡的人把錢加倍還你：+60 環幣', '#ffd76a'); }
       else { hurtPlayer(10, null, true); notice('一隻冰冷的手抓住了你……', '#9fb8ff'); }
     } });
   },
@@ -74,17 +74,17 @@ const EV_POST = {
       else {
         notice('仙子們在惡作劇！', '#f0b8ff'); const n = 4 + G.run.biome;
         for (let i = 0; i < n; i++) { const a = i / n * TAU, e = spawnEnemy('wisp', o.x + Math.cos(a) * 160, o.y + Math.sin(a) * 160, {}); e.state = 'active'; }
-        room.evFight = () => { G.run.gold += 90; notice('仙子們玩夠了，丟下一袋環幣：+90', '#ffd76a'); };
+        room.evFight = () => { G.run.gold += 40; notice('仙子們玩夠了，丟下一袋環幣：+40', '#ffd76a'); };
       }
     } });
   },
   chest(room) {
     const p = eventSpot(room); room.objs.push({ kind: 'chest', x: p.x, y: p.y, r: 22, label: '打開寶箱', fn: o => {
       o.used = true; o.open = G.t;
-      if (Math.random() < 0.68) { const g = Math.round((70 + Math.random() * 60) * (1 + 0.4 * G.run.biome)); G.run.gold += g; G.run.keys++; notice(`寶箱裡有 ${g} 環幣和 1 根銀枝`, '#ffd76a'); burst(o.x, o.y, 20, '#ffd76a', { s1: 160, vz1: 320 }); Sfx.play('coin'); if (Math.random() < 0.35) gainRune(wantedRune(), 1); }
+      if (Math.random() < 0.68) { const g = Math.round((32 + Math.random() * 26) * (1 + 0.3 * G.run.biome)); G.run.gold += g; G.run.keys++; notice(`寶箱裡有 ${g} 環幣和 1 根銀枝`, '#ffd76a'); burst(o.x, o.y, 20, '#ffd76a', { s1: 160, vz1: 320 }); Sfx.play('coin'); if (Math.random() < 0.35) gainRune(wantedRune(), 1); }
       else {                                               // 寶箱怪：箱子張嘴跳起來
         o.mimic = true; room.objs = room.objs.filter(x => x !== o); const M = MIMIC, e = spawnEnemy(M.kind, o.x, o.y, { elite: true, mini: M }); e.state = 'active'; e.mimicT = 0;
-        shake(8); Sfx.play('roar'); notice('是寶箱怪！', '#ff8a6a'); room.evFight = () => { const g = Math.round(180 * (1 + 0.4 * G.run.biome)); G.run.gold += g; G.run.keys += 2; notice(`寶箱怪吐出 ${g} 環幣和 2 根銀枝`, '#ffd76a'); gainRune(wantedRune(), 1); };
+        shake(8); Sfx.play('roar'); notice('是寶箱怪！', '#ff8a6a'); room.evFight = () => { const g = Math.round(75 * (1 + 0.3 * G.run.biome)); G.run.gold += g; G.run.keys += 2; notice(`寶箱怪吐出 ${g} 環幣和 2 根銀枝`, '#ffd76a'); gainRune(wantedRune(), 1); };
       }
     } });
   },
@@ -97,7 +97,7 @@ const EV_POST = {
   altar(room) {
     const p = eventSpot(room); room.objs.push({ kind: 'altar', x: p.x, y: p.y, r: 26, label: '在祭壇立下血誓', fn: o => { o.used = true; G.paused = true; UI.altar(yes => {
       G.paused = false; if (!yes) { o.used = false; return; }
-      G.run.curse = 3; G.run.gold += 120; for (let i = 0; i < 2; i++) gainRune(wantedRune(), 1); o.lit = true; flashScreen('#ff3a3a', 0.3, 0.5); ringFx(o.x, o.y, 140, '#ff4a4a', 0.6); Sfx.play('roar'); notice('+120 環幣——接下來三間房，敵人更強', '#ff6a6a');
+      G.run.curse = 3; G.run.gold += 60; for (let i = 0; i < 2; i++) gainRune(wantedRune(), 1); o.lit = true; flashScreen('#ff3a3a', 0.3, 0.5); ringFx(o.x, o.y, 140, '#ff4a4a', 0.6); Sfx.play('roar'); notice('+60 環幣——接下來三間房，敵人更強', '#ff6a6a');
     }); } });
   }
 };
@@ -138,7 +138,7 @@ function updateEvents(dt) {
   for (const m of G.meteors) m.t += dt; G.meteors = G.meteors.filter(m => m.t < m.dur);
 }
 function goldenLoot(e) {                                    // 抓到黃金拉布列康
-  const g = Math.round(130 * (1 + 0.5 * G.run.biome)); G.run.gold += g; notice(`抓到了！金罐裡有 ${g} 環幣`, '#ffd76a'); burst(e.x, e.y, 30, '#ffd76a', { s1: 260, vz1: 360 }); Sfx.play('coin');
+  const g = Math.round(60 * (1 + 0.3 * G.run.biome)); G.run.gold += g; notice(`抓到了！金罐裡有 ${g} 環幣`, '#ffd76a'); burst(e.x, e.y, 30, '#ffd76a', { s1: 260, vz1: 360 }); Sfx.play('coin');
   if (Math.random() < 0.45) gainRune(wantedRune(), 1, 0.6);
   fateAdd('lepre');
 }

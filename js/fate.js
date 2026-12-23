@@ -66,7 +66,7 @@ const FATES = [
   { id: 'milk', name: '兩碗牛奶', text: '「你會知道那個遊俠在等誰。」', need: () => [Bonds.done('ranger') ? 1 : 0, 1], reward: { rune: 2 } },
   { id: 'gifts', name: '五份禮物', text: '「你會把五塊符石丟進釜火，送給五個人。」', need: () => [runeTotal(SAVE.gifts), 5], reward: { dark: 50 } },
   { id: 'deep', name: '敵人的真心話', text: '「打倒同一個敵人三次，他會對你說真話。」', need: () => [Object.keys(BOSS_DEEP).filter(k => Story.seen('deep_' + k)).length, 1], reward: { rune: 1 } },
-  { id: 'rich', name: '普卡的大客戶', text: '「有一輪，你的錢袋會重到裝不下六百枚環幣。」', need: () => [fc('rich'), 1], reward: { rune: 1 } },
+  { id: 'rich', name: '普卡的大客戶', text: '「有一輪，你的錢袋會重到裝不下三百枚環幣。」', need: () => [fc('rich'), 1], reward: { rune: 1 } },
   { id: 'geis5', name: '五條禁制', text: '「你會背著五條禁制走出霧。」', need: () => [fc('geisWin'), 5], reward: { keys: 2 } },
   { id: 'geis12', name: '十二條禁制', text: '「你會背著十二條禁制走出霧。連我都沒想到。」', need: () => [fc('geisWin'), 12], reward: { dark: 150 } },
   { id: 'true', name: '不再合上的霧', text: '「金環會碎。這一次，霧不會再合上。」', need: () => [Story.seen('trueEnd') ? 1 : 0, 1], reward: { keys: 3 } }

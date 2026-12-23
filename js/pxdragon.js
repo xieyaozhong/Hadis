@@ -3,7 +3,7 @@
    六種龍、四名小首領、四種小怪，用 pxboss.js 的畫筆逐格繪製：每個部位各畫一層、各自受光與描邊，再疊成一格。
    座標原點在腳底中央、y 向上為負、一律面向右邊。姿勢表的寫法同 pxboss.js（W＝起手、S＝出手）。 */
 const PXD = (function () {
-  const { stack, sst, mp, arm2, wpn, bez, quadLeg, MA, SC, PS, FLAT, INK, FORMS } = PB.kit;
+  const { small, stack, sst, mp, arm2, wpn, bez, quadLeg, MA, SC, PS, FLAT, INK, FORMS } = PB.kit;
   const hx = (a, b, k) => mixHex(a, b, k), wob = (f, n) => Math.sin((f / 4 + n) * TAU);
 
   /* 一條圓管似的蛇身：沿著一串點由粗到細。o：belly 腹甲在哪一側（1／-1／0）、sp 背刺間隔、sh 背刺高度、prof 粗細曲線、mark 花紋 */
@@ -26,7 +26,10 @@ const PXD = (function () {
      威爾斯紋章的樣子：細腰長腿、舉起一隻前爪、翅膀直直豎起、尾巴打一個圈、末端是箭頭。白龍換成冰色的皮膜與鹿一樣的叉角 */
   const WEL = {
     red: { a: '#c4302a', d: '#861a1c', l: '#ee6040', b: '#f2c14a', b2: '#c0822a', w: '#8e1c20', w2: '#d8483a', h: '#f6ead0', e: '#ffe060', t: '#3a0a0a', s: '#f0a040', fx: ['#ff7a1a', '#ffd040', '#fff6c8'] },
-    white: { a: '#dde6f0', d: '#93a4bc', l: '#ffffff', b: '#a4d0ea', b2: '#6494bc', w: '#a2b8d2', w2: '#f2faff', h: '#56688a', e: '#38c8ff', t: '#16284a', s: '#8ad0f4', fx: ['#8fd4ff', '#d8f4ff', '#ffffff'] }
+    white: { a: '#dde6f0', d: '#93a4bc', l: '#ffffff', b: '#a4d0ea', b2: '#6494bc', w: '#a2b8d2', w2: '#f2faff', h: '#56688a', e: '#38c8ff', t: '#16284a', s: '#8ad0f4', fx: ['#8fd4ff', '#d8f4ff', '#ffffff'] },
+    /* 吞下對方之後：紅龍長出冰翅、冰刺、冰角；白龍的翅膀與叉角燒了起來 */
+    redx: { a: '#b8282c', d: '#741420', l: '#ff7a5a', b: '#bfe8ff', b2: '#5a9ac8', w: '#3a6ea8', w2: '#bfeaff', h: '#e8faff', e: '#9ff4ff', t: '#2a0814', s: '#8fdcff', fx: ['#ff7a1a', '#8fd4ff', '#fff6c8', '#d8f4ff'] },
+    whitex: { a: '#eee6e4', d: '#a08a96', l: '#ffffff', b: '#ffc85a', b2: '#d8742a', w: '#a02a1c', w2: '#ff9a3a', h: '#ffb03a', e: '#ff5a1a', t: '#3a1408', s: '#ff7a2a', fx: ['#8fd4ff', '#ff7a1a', '#ffffff', '#ffd040'] }
   };
   function wHead(q, x, y, k, op, C, wh) {                    // 龍頭：長吻、鷹勾似的鼻尖、頰鰭；紅龍一對後掠角，白龍是叉角
     if (wh) q.l(x - 4 * k, y - 6 * k, x - 12 * k, y - 18 * k, C.h, 2).l(x - 9 * k, y - 13 * k, x - 16 * k, y - 13 * k, C.h, 2).l(x - 11 * k, y - 16 * k, x - 8 * k, y - 22 * k, C.h, 1).l(x - 1 * k, y - 7 * k, x - 6 * k, y - 20 * k, C.h, 2).l(x - 4 * k, y - 14 * k, x + 1 * k, y - 19 * k, C.h, 1);
@@ -47,7 +50,7 @@ const PXD = (function () {
     for (const v of t) q.l(k[0], k[1], v[0], v[1], c2, 2); q.l(x, y, k[0], k[1], c2, 4); q.p([[k[0] + 1, k[1]], [k[0] + 5, k[1] - 7], [k[0] + 5, k[1] + 1]], C.h); for (const v of t) q.r(v[0] - 1, v[1] - 1, 2, 2, C.h);
   }
   const welsh = key => (f, pose, ph, p) => stack(158, 128, (part, meta) => {
-    const C = WEL[key], wh = key === 'white', { mv, B, st } = mp(f, pose, p), nod = [0, 1, 0, -1][f], up = p.fl + (p.fv ? 0 : [0, 3, 0, -3][f]), y0 = B - Math.round(p.tk || 0), pw = p.pw, lie = p.ln || 0;
+    const C = WEL[key], wh = key[0] === 'w', { mv, B, st } = mp(f, pose, p), nod = [0, 1, 0, -1][f], up = p.fl + (p.fv ? 0 : [0, 3, 0, -3][f]), y0 = B - Math.round(p.tk || 0), pw = p.pw, lie = p.ln || 0;
     part(q => wWing(q, 10, -40 + y0, up + 4, p.sw - 8, C, true));
     part(q => {                                              // 尾巴：往後、往上繞一個圈，末端箭頭
       const T = bez([-26, -34 + y0], [-58, -24 + y0], [-54, -50 + y0 + p.tl], 10).concat(bez([-54, -50 + y0 + p.tl], [-50, -72 + y0 + p.tl], [-36, -60 + y0 + p.tl], 6)).concat(bez([-36, -60 + y0 + p.tl], [-30, -46 + y0 + p.tl], [-50, -44 + y0 + p.tl], 6)).concat(bez([-50, -44 + y0 + p.tl], [-66, -44 + y0 + p.tl], [-66, -60 + y0 + p.tl * 1.4], 9));
@@ -76,6 +79,7 @@ const PXD = (function () {
     thrustW: { hd: [36, -66], nk: [38, -46], op: 2, dn: 3, st: -3, tl: -14, up: 0 }, thrustS: { hd: [48, -58], nk: [42, -44], op: 4, dn: 2, st: 3, tl: 14, up: 0 }, flapW: { hd: [38, -78], op: 2, fl: 16, fv: 1, sw: -8, dn: -2, up: 1 }, flapS: { hd: [46, -64], op: 4, fl: -22, fv: 1, sw: 12, dn: 3, up: 0.6 },
     fly0: { hd: [48, -58], fl: 18, fv: 1, sw: 4, tk: 6, up: 0.6 }, fly1: { hd: [48, -60], fl: -22, fv: 1, sw: 26, tk: 8, up: 0.6 }, fly2: { hd: [48, -62], fl: -74, fv: 1, sw: 10, tk: 9, up: 0.6 }, fly3: { hd: [48, -60], fl: -30, fv: 1, sw: 24, tk: 7, up: 0.6 }, roar: { hd: [36, -88], nk: [30, -60], op: 9, fl: 12, fv: 1, sw: -6, dn: -2, up: 1.6, pw: [0, -8] } };
   MA.ddraig = { top: 92, frame: welsh('red') }; MA.gwen = { top: 92, frame: welsh('white') }; PS.m_ddraig = PWEL; PS.m_gwen = Object.assign({}, PWEL);
+  MA.ddraigx = { top: 106, frame: small(1.15, welsh('redx')) }; MA.gwenx = { top: 106, frame: small(1.15, welsh('whitex')) }; PS.m_ddraigx = PWEL; PS.m_gwenx = PS.m_gwen;
 
   /* ================= 貝希爾：盤成一團、昂首豎尾的雷蛇 ================= */
   const BT = { a: '#33466e', d: '#1a2546', l: '#6a88c0', b: '#ffe27a', b2: '#c89a2a', s: '#ffd23a', m: '#ffd23a' };
@@ -160,7 +164,7 @@ const PXD = (function () {
   MA.meiche3 = { top: 82, frame: meiche(3) }; MA.meiche2 = { top: 82, frame: meiche(2) }; MA.meiche1 = { top: 82, frame: meiche(1) }; FORMS.meiche = ['meiche3', 'meiche2', 'meiche1'];
   const hOver = (c, e, t, x, Y, dir, s, p, glow) => { const q = (t * 1.1) % 1, b = Math.max(0, 1 - Math.abs(q - 0.1) * 9, 1 - Math.abs(q - 0.32) * 9); if (s.meta.heart) glow(c, x + dir * s.meta.heart[0], Y + s.meta.heart[1], 9 + b * 9, `rgba(255,60,90,${(0.16 + b * 0.3).toFixed(2)})`); };   // 咚咚的心跳
   for (const k of FORMS.meiche) { PB.kit.shrink(k, 0.72); MA[k].over = hOver; }
-  FORMS.ddraig = ['ddraig', 'gwen']; for (const k of ['beithir', 'ramhorn', 'oilliph']) FORMS[k] = [k];   // 登記起來，進房前先把牠們的姿勢畫好
+  FORMS.ddraig = ['ddraig', 'gwen', 'ddraigx', 'gwenx']; for (const k of ['beithir', 'ramhorn', 'oilliph']) FORMS[k] = [k];   // 登記起來，進房前先把牠們的姿勢畫好
   PS.m_meiche3 = { _: { hb: [-15, -36], hf: [15, -38], s1: [-34, -86], s2: [6, -108], s3: [40, -76], sx: 0, g: 1, op: 1, ht: 0, cp: 0, dn: 0, st: 0 }, idle: {}, tired: { hb: [-10, -30], hf: [14, -30], s1: [-40, -46], s2: [22, -78], s3: [40, -40], dn: 5, op: 3 }, thrustW: { hb: [-20, -50], hf: [4, -52], s1: [-30, -98], s2: [-6, -112], s3: [18, -90], sx: -10, dn: 1, st: -3 }, thrustS: { hb: [-18, -42], hf: [26, -52], s1: [34, -96], s2: [52, -80], s3: [60, -56], sx: 14, op: 5, dn: 2, st: 5, cp: 4 }, castW: { hb: [-20, -66], hf: [18, -68], s1: [-40, -100], s2: [2, -116], s3: [38, -96], ht: 1, dn: -1 }, castS: { hb: [-22, -46], hf: [24, -48], s1: [-44, -76], s2: [18, -112], s3: [54, -72], op: 5, ht: 1, dn: 1, cp: 4 },
     slamW: { hb: [-12, -76], hf: [12, -78], s1: [-28, -106], s2: [4, -120], s3: [32, -104], g: 1.06, dn: -2 }, slamS: { hb: [-14, -20], hf: [18, -20], s1: [-46, -34], s2: [30, -52], s3: [54, -28], op: 4, dn: 6, st: 4, cp: 5 }, sweepW: { hb: [-22, -52], hf: [-2, -56], s1: [-48, -84], s2: [-22, -108], s3: [8, -92], sx: -16, st: -4 }, sweepS: { hb: [-10, -48], hf: [26, -44], s1: [18, -92], s2: [46, -92], s3: [62, -62], sx: 18, op: 6, st: 5, cp: 6 }, growW: { hb: [-24, -58], hf: [24, -60], s1: [-50, -98], s2: [2, -120], s3: [52, -96], g: 1.22, ht: 2, op: 3, dn: -1 }, growS: { hb: [-22, -44], hf: [28, -46], s1: [40, -100], s2: [58, -78], s3: [62, -48], g: 1.3, op: 8, sx: 14, ht: 2, st: 5, cp: 6 }, roar: { hb: [-24, -72], hf: [24, -74], s1: [-48, -102], s2: [4, -122], s3: [50, -100], op: 8, ht: 2, dn: -2, cp: 5 } };
   PS.m_meiche2 = PS.m_meiche3; PS.m_meiche1 = PS.m_meiche3;

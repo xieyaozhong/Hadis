@@ -322,7 +322,7 @@ const UI = {
   /* 血誓祭壇：立誓換獎勵 */
   altar(done) {
     this.show('choice', `<div class="god" style="--c:#ff5a5a"><h3>血誓祭壇</h3><p class="quote">「以血立誓者，得金與石。」</p>
-      <p class="para c">立下血誓：立刻得到 <b>120 環幣</b>與 <b>2 塊盧恩符石</b>；代價是<b>接下來三間房</b>，敵人生命 +35%、傷害 +25%。</p></div>
+      <p class="para c">立下血誓：立刻得到 <b>60 環幣</b>與 <b>2 塊盧恩符石</b>；代價是<b>接下來三間房</b>，敵人生命 +35%、傷害 +25%。</p></div>
       <div class="cards"><button class="card" data-act="yes" style="--c:#ff5a5a"><div class="cinfo"><b>立下血誓</b><span>拿走獎勵，承擔代價</span></div></button>
       <button class="card" data-act="no" style="--c:#8a8a8a"><div class="cinfo"><b>離開</b><span>什麼也不做（之後還能回來）</span></div></button></div>`, {
       yes: () => { this.hide(); done(true); }, no: () => { this.hide(); done(false); }

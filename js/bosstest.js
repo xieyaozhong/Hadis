@@ -86,6 +86,7 @@
     if (!e || e.dead || e.state === 'spawn') { notice('首領還沒出場', '#ffb03a'); return; }
     e.inv = 0; e.armor = 0;
     if (a === 'kill') { G.P.eaten = G.P.venom = null; for (const o of [e.tw, e]) if (o && !o.dead) { o.inv = 0; o.onZero = null; damageEnemy(o, o.hp + 10, {}); } return; }   // 秒殺連第二階段都跳過
+    if (e.tw && !e.tw.dead) { const v = Math.random() < 0.5 ? e : e.tw; v.inv = 0; e.tw.inv = 0; v.def.fly = false; damageEnemy(v, v.hp + 10, {}); return; }   // 雙龍：讓其中一條先倒，看另一條吞下牠
     if (e.onZero && !e.phase) damageEnemy(e, e.hp + 10, {});      // 巴羅爾、凱思琳：直接進第二階段
     else { e.hp = Math.min(e.hp, Math.round(e.maxHp * 0.49)); notice('血量降到一半以下', '#ffd76a'); }
   });

@@ -576,7 +576,7 @@ function drawHUD(t) {
   if (boss && !boss.dead && G.enemies.includes(boss) && boss.state !== 'spawn') {
     const bw = Math.min(vw * 0.7, 520) * (mini ? 0.72 : 1), by = top + 86 * u + (vw > 700 ? -70 * u : 0);
     const tw = !mini && boss.tw && !boss.tw.dead ? boss.tw : null; if (tw) { const w2 = bw / 2 - 4 * u, one = (e, x, col) => { bar(c, x, by, w2, 11 * u, e.hp / e.maxHp, col, undefined, (e.hpG || 0) / e.maxHp); CL.bar2(c, x + w2 * 0.15, by + 16 * u, w2 * 0.7, 3 * u, e); }, red = boss.kind === 'ddraig' ? boss : tw, wh = red === boss ? tw : boss; one(red, vw / 2 - bw / 2, '#ff5a3a'); one(wh, vw / 2 + 4 * u, '#bfe0f4'); } else {   // 紅白雙龍：左右各一條
-    bar(c, vw / 2 - bw / 2, by, bw, (mini ? 8 : 11) * u, boss.hp / boss.maxHp, mini ? '#ffb03a' : boss.phase ? '#ff7a1a' : '#ff5a3a', undefined, (boss.hpG || 0) / boss.maxHp); CL.bar2(c, vw / 2 - bw * 0.3, by + (mini ? 13 : 16) * u, bw * 0.6, 3 * u, boss); }
+    bar(c, vw / 2 - bw / 2, by, bw, (mini ? 8 : 11) * u, boss.hp / boss.maxHp, mini ? '#ffb03a' : boss.pw ? (boss.kind === 'gwen' ? '#ffb87a' : '#8fc8ff') : boss.phase ? '#ff7a1a' : '#ff5a3a', undefined, (boss.hpG || 0) / boss.maxHp); CL.bar2(c, vw / 2 - bw * 0.3, by + (mini ? 13 : 16) * u, bw * 0.6, 3 * u, boss); }
     text(c, boss.def.name, vw / 2, by - 13 * u, 15 * u, '#ffe9d0', 'center', 900);
     BFX.drawName(c, vw / 2, by + 30 * u, u);             // 正在出的招式
   }

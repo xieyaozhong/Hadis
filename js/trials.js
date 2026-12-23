@@ -58,7 +58,7 @@ function trialEnd(room, ok) {
   const x = room.W / 2, y = room.H / 2 + 80;
   if (ok) {
     banner('試煉完成', T.name + '替你作證', T.color, 2.2); Sfx.play('clear'); G.slowT = Math.max(G.slowT, 0.6); flashScreen(T.color, 0.3, 0.5); ringFx(room.W / 2, room.H / 2, 260, T.color, 0.7, true);
-    const g = Math.round(80 * (1 + 0.4 * run.biome) * goldMul()); run.gold += g; after(0.6, () => notice('+' + g + ' 環幣', '#ffd76a')); gainRune(wantedRune(), 1, 1.2);
+    const g = Math.round(35 * (1 + 0.3 * run.biome) * goldMul()); run.gold += g; after(0.6, () => notice('+' + g + ' 環幣', '#ffd76a')); gainRune(wantedRune(), 1, 1.2);
     room.pickup = { x, y, reward: { type: 'boon', god: pick(MAIN_GODS), elite: true }, t: 0 };
     if (!window.BT) { const s = Story.st(); s.trials = (s.trials || 0) + 1; fateSet('trial_' + tr.kind); }
   } else {

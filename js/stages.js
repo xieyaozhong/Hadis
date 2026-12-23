@@ -107,7 +107,7 @@ const QUESTS = {
 };
 const qName = (k, b) => { const n = QUESTS[k].name; return Array.isArray(n) ? n[b] : n; };
 Object.assign(ENEMIES, {
-  nest: { name: '召魂石窩', ai: 'nest', form: 'nest', color: '#9be86b', hp: 175, speed: 0, r: 27, dmg: 0, cost: 99, gold: 12, heavy: true },
+  nest: { name: '召魂石窩', ai: 'nest', form: 'nest', color: '#9be86b', hp: 175, speed: 0, r: 27, dmg: 0, cost: 99, gold: 16, heavy: true },
   snuffer: { name: '撲火者', ai: 'snuffer', form: 'snuffer', color: '#8fd8ff', hp: 24, speed: 92, r: 14, dmg: 0, cost: 99, gold: 1 }
 });
 function questPick(type, elite) {                            // 這間戰鬥房要不要換一種打法：六種輪完才會重複
@@ -136,7 +136,7 @@ function questFoes() { return G.enemies.filter(e => !e.dead && !e.passive); }
 function questFlee(col) { for (const e of questFoes()) { e.dead = true; e.fled = true; burst(e.x, e.y, 12, col, { s1: 200 }); } G.projs = G.projs.filter(p => p.from !== 'e'); G.teles = G.teles.filter(t => t.from === 'p'); G.zones = G.zones.filter(z => z.from === 'p'); }
 function questEnd(room, ok, say) {
   const q = room.q, Q = QUESTS[q.k], run = G.run; if (q.st !== 'run') return; q.st = ok ? 'done' : 'fail'; if (!ok) { banner(say[0], say[1], '#9aa0a8', 2); Sfx.play('door'); return; }
-  const g = Math.round(42 * (1 + 0.35 * run.biome) * goldMul()), d = 4 + 2 * run.biome; run.gold += g; run.dark += d; if (say) banner(say[0], say[1], Q.color, 2); flashScreen(Q.color, 0.22, 0.4); after(0.5, () => notice(`${qName(q.k, run.biome)}：+${g} 環幣　+${d} 歐甘石`, Q.color)); fateSet('q_' + q.k);
+  const g = Math.round(20 * (1 + 0.3 * run.biome) * goldMul()), d = 4 + 2 * run.biome; run.gold += g; run.dark += d; if (say) banner(say[0], say[1], Q.color, 2); flashScreen(Q.color, 0.22, 0.4); after(0.5, () => notice(`${qName(q.k, run.biome)}：+${g} 環幣　+${d} 歐甘石`, Q.color)); fateSet('q_' + q.k);
 }
 /* updateRoom 呼叫：回傳 true＝這間房還不能算清空 */
 function questTick(room, dt) {
@@ -220,7 +220,7 @@ function buildStage(room) {
   } else if (room.type === 'mirrors') mirrorBuild(room);
   else if (room.type === 'hoard') {
     const h = room.hoard = { n: 0, sn: 0, st: 'sleep', t: 0, gold: 0, gems: [] }; h.dr = { x: W * 0.5, y: H * 0.36 }; for (const [x, y, r] of [[0, -8, 74], [-104, 4, 52], [108, 0, 48], [-180, 8, 34]]) room.pillars.push({ x: h.dr.x + x, y: h.dr.y + y, r, hide: true });
-    const put = (n, near) => { for (let i = 0, g = 0; i < n && g < 300; g++) { const x = rand(90, W - 90), y = rand(110, H - 90), d = Math.hypot(x - h.dr.x, (y - h.dr.y) * 1.2); if (near ? d < 210 || d > 300 : d < 320) continue; if (Math.hypot(x - W + 120, y - H + 120) < 170 || room.pillars.some(p => Math.hypot(p.x - x, p.y - y) < p.r + 40) || h.gems.some(q => Math.hypot(q.x - x, q.y - y) < 74) || [[W * .3, 46], [46, H * .3], [W * .72, 46]].some(d => Math.hypot(d[0] - x, d[1] - y) < 100)) continue; h.gems.push({ x, y, k: 'pile', g: Math.round((near ? 26 : 15) * (1 + 0.3 * run.biome) * goldMul()), z: near ? 8 : 5, s: Math.random() }); i++; } };
+    const put = (n, near) => { for (let i = 0, g = 0; i < n && g < 300; g++) { const x = rand(90, W - 90), y = rand(110, H - 90), d = Math.hypot(x - h.dr.x, (y - h.dr.y) * 1.2); if (near ? d < 210 || d > 300 : d < 320) continue; if (Math.hypot(x - W + 120, y - H + 120) < 170 || room.pillars.some(p => Math.hypot(p.x - x, p.y - y) < p.r + 40) || h.gems.some(q => Math.hypot(q.x - x, q.y - y) < 74) || [[W * .3, 46], [46, H * .3], [W * .72, 46]].some(d => Math.hypot(d[0] - x, d[1] - y) < 100)) continue; h.gems.push({ x, y, k: 'pile', g: Math.round((near ? 11 : 6) * (1 + 0.3 * run.biome) * goldMul()), z: near ? 8 : 5, s: Math.random() }); i++; } };
     put(5, true); put(7, false); const up = Object.keys(G.P.boons).length > 0; h.gems.push({ x: h.dr.x + 168, y: h.dr.y + 96, k: 'crown', z: 26, s: 0, reward: { type: 'boon', god: pick(MAIN_GODS), elite: true } }, { x: h.dr.x - 60, y: h.dr.y + 128, k: 'relic', z: 18, s: 0, reward: Math.random() < 0.5 && up ? { type: 'pom' } : { type: 'heart' } });
   }
 }
@@ -257,7 +257,7 @@ function updateCattle(room, dt) {
     if (!l.bull) { for (const c of l.cows) { c.x += l.v * dt; if (c.x > l.L) c.x -= l.L; const x = l.dir > 0 ? c.x - 350 : W + 350 - c.x; c.wx = x; if (x > -60 && x < W + 60) bump(x, l.y, l.dir, 9, 32, 22); } if (Math.random() < dt * 3) Sfx.at('hoof', { x: W / 2, y: l.y }, 0.25); }
     else { l.t -= dt; if (l.t <= 0 && !l.run) { l.run = true; l.dir = Math.random() < 0.5 ? 1 : -1; l.x = l.dir > 0 ? -160 : W + 160; if (Math.abs(P.y - l.y) < 420) Sfx.at('bull', { x: W / 2, y: l.y }, 1); } if (l.run) { l.x += l.dir * 760 * dt; Sfx.hold('donn', 'stampede_loop', { x: l.x, y: l.y }, 0.8); if (Math.random() < 0.7) BFX.puff(l.x - l.dir * 50, l.y + rand(-14, 20), 6, -l.dir * 80, rand(-40, 40), 40, rand(5, 9), '#c8a88a', 0.5); bump(l.x, l.y, l.dir, 15, 70, 36); if (l.x < -220 || l.x > W + 220) { l.run = false; l.t = rand(2.1, 2.9); } } }
   }
-  let n = 0; for (const c of h.calves) { if (c.y0 === undefined) c.y0 = c.y; if (c.st === 0) { if (Math.hypot(P.x - c.x, P.y - c.y) < 46 && !P.dead) { c.st = 1; Sfx.at('grunt', c, 0.8); floatText(c.x, c.y - 30, '跟上來了', '#ffe0a8', true); } } else if (c.st === 1) { const tr = 46 + 38 * n++, d = Math.hypot(P.x - c.x, P.y - c.y); c.mv = d > tr; if (c.mv) { const v = Math.min(560, (d - tr) * 7); c.x += (P.x - c.x) / d * v * dt; c.y += (P.y - c.y) / d * v * dt; c.f = P.x > c.x ? 1 : -1; } if (c.y < room.H * 0.26) { c.st = 2; h.got++; const g = Math.round(28 * (1 + 0.3 * G.run.biome) * goldMul()); G.run.gold += g; coinFly(c.x, c.y, 5); floatText(c.x, c.y - 34, '+' + g + ' 環幣', '#ffd76a', true); Sfx.play('coin'); if (h.got === 3) { gainRune(wantedRune(), 1, 0.7); fateSet('cattle'); notice('三隻小牛都回來了', '#ffb07a'); } } } }
+  let n = 0; for (const c of h.calves) { if (c.y0 === undefined) c.y0 = c.y; if (c.st === 0) { if (Math.hypot(P.x - c.x, P.y - c.y) < 46 && !P.dead) { c.st = 1; Sfx.at('grunt', c, 0.8); floatText(c.x, c.y - 30, '跟上來了', '#ffe0a8', true); } } else if (c.st === 1) { const tr = 46 + 38 * n++, d = Math.hypot(P.x - c.x, P.y - c.y); c.mv = d > tr; if (c.mv) { const v = Math.min(560, (d - tr) * 7); c.x += (P.x - c.x) / d * v * dt; c.y += (P.y - c.y) / d * v * dt; c.f = P.x > c.x ? 1 : -1; } if (c.y < room.H * 0.26) { c.st = 2; h.got++; const g = Math.round(13 * (1 + 0.3 * G.run.biome) * goldMul()); G.run.gold += g; coinFly(c.x, c.y, 5); floatText(c.x, c.y - 34, '+' + g + ' 環幣', '#ffd76a', true); Sfx.play('coin'); if (h.got === 3) { gainRune(wantedRune(), 1, 0.7); fateSet('cattle'); notice('三隻小牛都回來了', '#ffb07a'); } } } }
 }
 
 /* ---------- 光之迴廊：從左牆射進來的光，靠鏡石一次一次轉彎 ---------- */

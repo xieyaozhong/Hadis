@@ -102,7 +102,7 @@ function breakPot(p, ang, who) {
   p.dead = true; const C = POT_COL[p.k], room = G.room, run = G.run; Sfx.play('pot');
   for (const [i, col] of C.entries()) for (let k = 0; k < 6 - i * 2; k++) { const a = (ang === undefined ? rand(TAU) : ang) + rand(-1.1, 1.1), s = rand(50, 240); G.parts.push({ x: p.x, y: p.y, z: rand(4, 20), vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: rand(70, 230), g: 700, life: rand(0.6, 1.3), t: 0, size: rand(4, 8), color: col, glow: false }); }
   if (who !== 'p') return; room.broke = (room.broke || 0) + 1; if (!window.BT) fs().c.pots = (fs().c.pots || 0) + 1;
-  const vault = room.type === 'vault', gold = p.k === 'gold' ? randi(9, 13) : vault ? randi(2, 4) : Math.random() < 0.3 ? randi(2, 5) : 0, n = Math.round(gold * (1 + 0.25 * run.biome) * goldMul());
+  const vault = room.type === 'vault', gold = p.k === 'gold' ? randi(4, 6) : vault ? randi(1, 2) : Math.random() < 0.2 ? randi(1, 3) : 0, n = Math.round(gold * (1 + 0.25 * run.biome) * goldMul());
   if (n) { run.gold += n; room.loot = (room.loot || 0) + n; coinFly(p.x, p.y, Math.min(6, Math.ceil(n / 3))); if (p.k === 'gold') floatText(p.x, p.y, '+' + n, '#ffd76a'); }
   else if (!vault && Math.random() < 0.05 && G.P.hp < G.P.maxHp) { healPlayer(Math.max(3, G.P.maxHp * 0.05)); }
 }
