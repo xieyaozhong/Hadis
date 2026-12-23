@@ -1,5 +1,7 @@
 # 第四章立繪的產生方式
 
+後加入的六位神明、對應的信物和 48 張祝福已改用新插畫。這裡的 gods.py、items3.py、powers.py 保留早期版本，重新產生圖檔時請避免覆蓋目前使用的插畫和 faces2.webp 後六列。
+
 需要 Python 3、numpy、opencv-python。
 
 - `paint.py`：繪圖核心。每個部件先算高度圖，再打光、加鱗片、描墨線與逆光

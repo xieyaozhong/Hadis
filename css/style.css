@@ -521,3 +521,30 @@ h4 { font-size: 15px; color: #a8e8c0; text-align: left; letter-spacing: 0.14em; 
   .pc-info .cx-step button { width: 32px; height: 32px; }
   .pc-groups button { font-size: 12px; }
 }
+
+/* 十三位神明和雙神祝福。依容器寬度分行，避免縮圖擋住相鄰的按鈕。 */
+.pc-tiles:has(:nth-child(12)) {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 4px;
+}
+.pc-tiles:has(:nth-child(12)) button { grid-template-columns: minmax(0, 1fr); width: 100%; font-size: clamp(12px, 1.5vw, 15px); }
+.pc-tiles:has(:nth-child(12)) img { max-width: 92%; }
+@media (min-width: 721px), (min-width: 561px) and (orientation: landscape) {
+  .pc-groups:has([data-id=duo]) { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+}
+@media (min-width: 561px) and (max-width: 770px) and (orientation: landscape) {
+  .pc-groups:has([data-id=duo]) .ic { display: none; }
+  .pc-tiles:has(:nth-child(12)) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) and (orientation: portrait), (max-width: 560px) {
+  .pc-tiles:has(:nth-child(12)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .pc-tiles:has(:nth-child(12)) img { width: clamp(40px, 5.5vh, 60px); }
+  .pc-groups:has([data-id=duo]) button { font-size: 12px; }
+}
+@media (max-height: 360px) and (min-width: 771px) {
+  .s-archive .pc-tiles:has(:nth-child(12)) button { display: grid; }
+}
+@media (min-width: 771px) and (max-height: 460px) and (orientation: landscape) {
+  .s-archive:has([data-id=duo][aria-pressed=true]) .pc-art .relic-large { width: min(100%, 41vh); }
+}

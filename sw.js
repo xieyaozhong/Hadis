@@ -1,6 +1,6 @@
 /* 離線可玩：第一次開啟時把整個遊戲存下來，之後連網時一律向伺服器確認有沒有新版，沒有網路才用存下來的那份。
    檔案清單直接從 index.html 讀，新增腳本不用改這裡。 */
-const CACHE = 'hadis-v6', FONT = 'hadis-font';
+const CACHE = 'hadis-v7', FONT = 'hadis-font';
 const EXTRA = ['./', 'index.html', 'manifest.json', 'assets/pixel/dungeon.png', 'assets/sfx/foes.bin',
   ...['icon-192', 'icon-512', 'icon-maskable-192', 'icon-maskable-512', 'apple-touch-icon', 'favicon-16', 'favicon-32']
     .map(name => 'icons/' + name + '.png?v=cael')
@@ -45,7 +45,7 @@ self.addEventListener('install', e => e.waitUntil((async () => {
   await Promise.all(EXTRA.concat(list).map(u => c.add(new Request(u, { cache: 'no-cache' }))));
   // 圖集可退回向量繪製。分批下載，個別圖片失敗不影響遊戲離線安裝。
   for (let i = 0; i < ART_FILES.length; i += 4) {
-    await Promise.allSettled(ART_FILES.slice(i, i + 4).map(u => c.add(u)));
+    await Promise.allSettled(ART_FILES.slice(i, i + 4).map(u => c.add(new Request(u, { cache: 'no-cache' }))));
   }
   self.skipWaiting();
 })()));

@@ -300,7 +300,7 @@
 
 模型檔在 `assets/models/`，經過刪減動畫與量化壓縮，顏色在遊戲中依角色重新指定。圖示、地板紋樣、特效與配樂仍由程式即時產生。
 
-第四章六名首領、四位新住民與六位後來現身的神明，他們的立繪、頭像（`assets/portraits/faces2.webp`）與信物插畫，還有新增的 48 個祝福立繪，是用 [assets/portraits/build](assets/portraits/build) 裡的 Python 程式畫的（高度圖打光），沒有使用外部素材。要換成別的畫，用同樣的檔名與格子大小蓋過去即可。
+第四章六名首領與四位住民的立繪和信物由 [繪圖程式](assets/portraits/build) 產生。凱麗德溫、科爾努諾斯、奧格瑪、阿麗安蘿德、努阿達與安格斯的四格表情、信物、36 張單神祝福及 12 張雙神祝福使用 ImageGen 依遊戲設定與既有畫風重繪。角色小頭像共用 `assets/portraits/faces2.webp`。
 
 敵人音效的錄音素材全部是 CC0，來源與產生方式見 [assets/sfx/README.md](assets/sfx/README.md)。
 
