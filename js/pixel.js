@@ -394,7 +394,7 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
       const [x, y] = P2(p.x, p.y), w = p.w * K, h = p.h * K, col = (room.scene && room.scene.pitGlow) || ['#4fd8b0', '#ff5a1a', '#6aa8ff'][room.biome]; c.fillStyle = col;
       for (let i = 0, m = Math.round(w * h / 300) + 2; i < m; i++) { const u = (t * (0.05 + (i % 3) * 0.02) + i * 0.37 + n * 0.2) % 1, X = x + 3 + ((i * 61.7 + Math.sin(t * 0.5 + i) * 5) % (w - 8) + w - 8) % (w - 8), Y = y + h - 4 - u * (h - 18); if (h < 20) break; c.globalAlpha = 0.5 * Math.sin(u * Math.PI); c.fillRect(Math.round(X), Math.round(Y), i % 4 ? 1 : 5, 1); } c.globalAlpha = 1;
     }
-    { const P = G.P; if (P.trail.length && !P.dead) { if (!PX.dashC) { const s = Q.cael[ANIM.dash], k = mk(s.width, s.height), z = k.getContext('2d'); z.drawImage(mask(s), 0, 0); z.globalCompositeOperation = 'source-in'; z.fillStyle = '#ff9a5a'; z.fillRect(0, 0, s.width, s.height); PX.dashC = k; }   // 衝刺殘影：主角的剪影
+    { const P = G.P; if (P.trail.length && !P.dead) { const dg = P.slots.dash ? P.slots.dash.def.god : ''; if (PX.dashG !== dg) { PX.dashG = dg; const s = Q.cael[ANIM.dash], k = mk(s.width, s.height), z = k.getContext('2d'); z.drawImage(mask(s), 0, 0); z.globalCompositeOperation = 'source-in'; z.fillStyle = dg ? HFX.PAL[dg][dg === 'morrigan' ? 1 : 2] : '#ff9a5a'; z.fillRect(0, 0, s.width, s.height); PX.dashC = k; }   // 衝刺殘影：主角的剪影
       let lx = 1e9, ly = 0; for (const tr of P.trail) { if (Math.hypot(tr.x - lx, tr.y - ly) < 34) continue; lx = tr.x; ly = tr.y; const [x, y] = P2(tr.x, tr.y), s = PX.dashC; c.globalAlpha = 0.55 * (1 - tr.t / 0.25); c.save(); c.translate(x, 0); if (P.dashDx < 0) c.scale(-1, 1); c.drawImage(s, -(s.width >> 1), y - s.height); c.restore(); } c.globalAlpha = 1; } }
     if (!room.haz) return; const on = room.hzOn === undefined ? 1 : room.hzOn;
     for (const h of room.haz) {
@@ -508,7 +508,7 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
   function swordRot(mv, a, k, e, flip, dir) {               // 劍的角度（0＝劍尖朝上；a + π/2＝劍尖朝出手方向）
     const f = a + Math.PI / 2;
     if (mv === 'smash') return k < 0.36 ? angLerp(flip ? -0.6 : 0.6, flip ? 0.5 : -0.5, out(k / 0.36)) : angLerp(flip ? 0.5 : -0.5, f + (flip ? -0.5 : 0.5), ease(Math.min(1, (k - 0.36) / 0.22)));   // 先舉過頭，再一口氣劈下來
-    if (mv === 'spc') return f + k * TAU * (dir || 1);                                                         // 特技：轉一整圈
+    if (mv === 'spc') return f + out(k) * TAU * 2 * (dir || 1);                                                         // 特技：連轉兩圈
     if (mv === 'back') return f + lerp(1.8, -1.9, out(k));                                                     // 反手：從另一邊掃回來
     return f + lerp(-2.0, 1.4, out(k)) * (dir || 1);                                                          // 斜斬
   }
@@ -517,9 +517,17 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     const st = stepPhase(P, 13.5), hp = P.hp / P.maxHp, fresh = v => v !== undefined && G.t - v;
     if (P.moving || k >= 0 || P.dashT > 0 || G.enemies.some(e => !e.dead && !e.passive)) P._idle = t;
     if (P.fallT > 0) return ANIM.hurt; if (P.dashT > 0) return ANIM.dash; if (G.hurtFlash > 0.62) return ANIM.hurt;
-    if (fresh(P.castAt) !== false && G.t - P.castAt < 0.24) return ANIM.cast[1]; if (P.holdAt !== undefined && G.t - P.holdAt < 0.7) return ANIM.cast[0];
-    if (k >= 0 && k < 0.92 && P.weapon !== 'bow') { const w = mv === 'smash' ? 0.34 : mv === 'spc' ? 0.12 : 0.1; return k < w ? ANIM.wind[1] : ANIM.strike[k < 0.62 ? 0 : 1]; }
-    if (P.weapon === 'bow' && k >= 0 && k < 0.5) return ANIM.wind[0];
+    if (fresh(P.castAt) !== false && G.t - P.castAt < 0.26) return G.t - P.castAt < 0.07 ? ANIM.cast[1] : have('cael', 23); if (P.holdAt !== undefined && G.t - P.holdAt < 0.7) return ANIM.cast[0];
+    if (k >= 0 && k < 0.92) {                                // 每一招各有自己的姿勢：蓄、出、收
+      const H = i => have('cael', i), W = P.weapon, S = ANIM.strike;
+      if (W === 'bow') return k < 0.1 ? H(26) : k < 0.6 ? H(23) : S[1];
+      if (mv === 'smash') return k < 0.2 ? H(29) : k < 0.36 ? H(27) : k < 0.8 ? H(22) : S[1];
+      if (mv === 'back' || mv === 'sweep') return k < 0.12 ? H(24) : k < 0.6 ? H(25) : S[1];
+      if (mv === 'jab') return k < 0.1 ? H(30) : k < 0.7 ? H(31) : S[1]; if (mv === 'twin') return k < 0.08 || (k > 0.42 && k < 0.52) ? H(30) : H(31);
+      if (mv === 'jabL') return k < 0.7 ? H(23) : S[1]; if (mv === 'jabR') return k < 0.7 ? H(31) : S[1]; if (mv === 'hook') return k < 0.15 ? H(24) : S[0]; if (mv === 'upper') return k < 0.12 ? H(28) : H(25); if (mv === 'palm') return k < 0.26 ? H(28) : H(23);
+      if (mv === 'spc') return W === 'sword' ? (k < 0.1 ? H(24) : Math.floor(k * 6) % 2 ? S[0] : H(25)) : W === 'spear' ? (k < 0.14 ? H(26) : S[0]) : k < 0.4 ? H(28) : H(31);
+      return k < 0.1 ? ANIM.wind[1] : S[k < 0.62 ? 0 : 1];
+    }
     if (P.moving || walkOff(P)) return ANIM.run[walkOff(P) ? Math.floor(t * 13) % 6 : st];
     if (hp < 0.3) return ANIM.tired[Math.floor(t * 3.4) % 2];
     if (t - (P._idle || t) > 5) return ANIM.rest;
@@ -536,7 +544,7 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     const sp = Math.min(1, Math.hypot(P.vx || 0, P.vy || 0) / 330) + (P.dashT > 0 ? 1 : 0); C[0][0] = ax; C[0][1] = ay;
     for (let i = 1; i < 6; i++) { const p = C[i], q = C[i - 1], fl = Math.sin(t * (7 + sp * 7) - i * 0.9) * (0.25 + sp * 0.7), tx = q[0] - dir * (0.45 + sp * 0.5) , ty = q[1] + 2.35 - sp * 0.5 + fl * 0.5, k = 1 - Math.exp(-dt * (26 - i * 2.6)); p[0] += (tx - p[0]) * k + fl * dt * 6; p[1] += (ty - p[1]) * k; const dx = p[0] - q[0], dy = p[1] - q[1], d = Math.hypot(dx, dy) || 1, m = 3.1; if (d > m) { p[0] = q[0] + dx / d * m; p[1] = q[1] + dy / d * m; } if (p[1] > y - PX.oy - 1) p[1] = y - PX.oy - 1; }
     const pts = []; for (let i = 0; i < 5; i++) for (let u = 0; u < 1; u += 0.34) { const w = 2.6 + (i + u) * 0.72; pts.push([Math.round(PX.ox + lerp(C[i][0], C[i + 1][0], u) - w / 2), Math.round(PX.oy + lerp(C[i][1], C[i + 1][1], u)), Math.round(w), i + u]); }
-    c.fillStyle = OUT; for (const [X, Y, w] of pts) c.fillRect(X - 1, Y - 1, w + 2, 3); pts.forEach(([X, Y, w, u]) => { c.fillStyle = '#b5332d'; c.fillRect(X, Y, w, 1); c.fillStyle = '#7e1f1c'; c.fillRect(dir > 0 ? X : X + w - 1, Y, 1, 1); if (u > 4.3) { c.fillStyle = '#f2c14a'; c.fillRect(X, Y, w, 1); } else if (u > 1.2 && (u * 3 | 0) % 4 === 1) { c.fillStyle = '#d8524a'; c.fillRect(X + (w >> 1), Y, 1, 1); } });
+    c.fillStyle = OUT; for (const [X, Y, w] of pts) c.fillRect(X - 1, Y - 1, w + 2, 3); const CC = HFX.capeCol(P); pts.forEach(([X, Y, w, u]) => { c.fillStyle = CC.m; c.fillRect(X, Y, w, 1); c.fillStyle = CC.d; c.fillRect(dir > 0 ? X : X + w - 1, Y, 1, 1); if (u > (CC.el ? 3.6 : 4.3)) { c.fillStyle = u > 4.3 || Math.floor(t * 9 + X) % 2 ? CC.h : CC.s; c.fillRect(X, Y, w, 1); } else if (u > 1.2 && (u * 3 | 0) % 4 === 1) { c.fillStyle = CC.s; c.fillRect(X + (w >> 1), Y, 1, 1); } });
   }
   /* 倒下：往後摔在地上，身下漫開一圈暗紅的光，光點慢慢升起 */
   function drawFallen(c, P, x, y, flip, t) {
@@ -546,7 +554,7 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     for (let i = 0; i < 12; i++) { const k = (u * 0.6 + i * 0.083) % 1; if (u < 0.35 + i * 0.05) continue; c.globalAlpha = 1 - k; c.fillStyle = i % 3 ? '#ff6a5a' : '#ffd0a0'; c.fillRect(Math.round(x + Math.sin(i * 2.4) * 13 + Math.sin(t * 3 + i) * 2), Math.round(y - 2 - k * 30), 1, 1); } c.globalAlpha = 1;
   }
   function drawPlayer(c, P, t) {
-    const [x0, y0] = P2(P.x, P.y), a = scrAng(P.dashT > 0 ? Math.atan2(P.dashDy, P.dashDx) : P.moving && P.swingT <= 0 ? P.moveAng : P.aim), flip = Math.cos(a) < 0, k = P.swingT > 0 ? 1 - P.swingT : -1, e = k >= 0 ? ease(k) : 0, W = P.weapon, sg = Math.sin(Math.max(0, k) * Math.PI), mv = k >= 0 ? P.move : '';
+    const [x0, y0] = P2(P.x, P.y), a = scrAng(P.dashT > 0 ? Math.atan2(P.dashDy, P.dashDx) : P.moving && P.swingT <= 0 ? P.moveAng : P.aim), k = P.swingT > 0 ? 1 - P.swingT : -1, flip = Math.cos(a) < 0 !== (k >= 0.1 && k < 0.85 && P.move === 'spc' && P.weapon === 'sword' && Math.floor(k * 6) % 2 === 1), e = k >= 0 ? ease(k) : 0, W = P.weapon, sg = Math.sin(Math.max(0, k) * Math.PI), mv = k >= 0 ? P.move : '';
     const fs = Q.cael, spr = fs[heroPose(P, t, k, mv)];
     if (P.dead) { drawFallen(c, P, x0, y0, flip, t); return; }
     shadow(c, x0, y0, 6);
@@ -556,8 +564,12 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     if (mv === 'upper') hop = pulse(k, 0.1, 0.7) * 3;
     const wo = walkOff(P) || [0, 0], fallK = P.fallT > 0 ? 1 - P.fallT / 0.5 : 0, x = Math.round(x0 + fx * lean + wo[0]), y = Math.round(y0 + fy * lean * 0.5 - hop + wo[1]);
     if (fallK) { c.save(); c.globalAlpha = 1 - fallK * fallK; c.translate(x, y + fallK * 14); c.rotate(fallK * 2.2); c.scale(1 - fallK * 0.8, 1 - fallK * 0.8); c.drawImage(spr, -(spr.width >> 1), -spr.height); c.restore(); return; }
-    const al = P.inv > 0 && P.dashT <= 0 && Math.sin(t * 40) > 0 ? 0.45 : 1, r = [0, 0, spr.width, spr.height], pi = fs.indexOf(spr), rest = pi === ANIM.rest, hd = fs.hands[pi], act = k >= 0 && k < 0.92, hx = x + (flip ? -1 : 1) * (act ? 5 : hd[0]), hy = y - (act ? 9 : hd[1] - 1), back = Math.sin(a) < -0.3 && !rest, wob = P.moving ? Math.sin(P._st * 1.05) * 0.14 : Math.sin(t * 2) * 0.04;
-    const fist = (px, py, alpha) => { c.globalAlpha = alpha; c.fillStyle = OUT; c.fillRect(Math.round(px) - 2, Math.round(py) - 3, 5, 5); c.fillStyle = '#eef3fa'; c.fillRect(Math.round(px) - 1, Math.round(py) - 2, 3, 3); c.globalAlpha = 1; };
+    const TT = {}, tintS = (i, col) => { const key = i + col; if (PX._hg && PX._hg[key]) return PX._hg[key]; const s = fs[have('cael', i)], m = mk(s.width, s.height), z = m.getContext('2d'); z.drawImage(mask(s), 0, 0); z.globalCompositeOperation = 'source-in'; z.fillStyle = col; z.fillRect(0, 0, s.width, s.height); return (PX._hg = PX._hg || {})[key] = m; };
+    for (const g of (P.pv ? P.shots : G.shots) || []) { const u = (t - g.t) / 0.22; if (u < 0.05 || u > 1) continue; const s = tintS(g.f, HFX.PAL[g.el][2]), [X, Y] = P2(g.x, g.y); c.globalAlpha = 0.42 * (1 - u); c.save(); c.translate(X, 0); if (g.flip) c.scale(-1, 1); c.drawImage(s, -(s.width >> 1), Y - s.height); c.restore(); } c.globalAlpha = 1;   // 出招時留下的殘影
+    if (P.boons.mo_blood && P.blood) { const s = tintS(fs.indexOf(spr), '#ff2a40'), n = Math.min(10, P.blood), O = n > 5 ? [[-2, 0], [2, 0], [0, -2], [-1, -1], [1, -1]] : [[-1, 0], [1, 0], [0, -1]]; c.globalAlpha = 0.35 + n * 0.045 + Math.sin(t * 9) * 0.1; for (const [ox, oy] of O) { c.save(); c.translate(x + ox, 0); if (flip) c.scale(-1, 1); c.drawImage(s, -(s.width >> 1), y - s.height + oy); c.restore(); } c.globalAlpha = 1; }   // 戰狂：一圈血紅的輪廓，殺越多越亮
+    if (P.boons.ep_dodge) { const i = fs.indexOf(spr); for (const o of [-1, 1]) { const s = tintS(i, '#9be86b'); c.globalAlpha = 0.2 + Math.sin(t * 4 + o) * 0.08; c.save(); c.translate(x + o * (3 + Math.sin(t * 2.3 + o) * 2), 0); if (flip) c.scale(-1, 1); c.drawImage(s, -(s.width >> 1), y - s.height); c.restore(); } c.globalAlpha = 1; }   // 幻影：身影左右晃
+    const al = P.inv > 0 && P.dashT <= 0 && Math.sin(t * 40) > 0 ? 0.45 : 1, r = [0, 0, spr.width, spr.height], pi = fs.indexOf(spr), rest = pi === ANIM.rest, hd = fs.hands[pi], act = k >= 0 && k < 0.92, gk = P.gainT !== undefined && k < 0 && G.t - P.gainT < 0.95 && !P.moving && P.dashT <= 0, hx = gk ? x + (flip ? -3 : 3) : x + (flip ? -1 : 1) * (act && pi < 20 ? 5 : hd[0]), hy = gk ? y - 21 : y - (act && pi < 20 ? 9 : hd[1] - 1), back = Math.sin(a) < -0.3 && !rest, wob = P.moving ? Math.sin(P._st * 1.05) * 0.14 : Math.sin(t * 2) * 0.04;
+    const fist = (px, py, alpha, bare) => HFX.fist(c, P, px, py, a, alpha, bare, k >= 0); P._fi = pi; P._ff = flip;
     const fistAt = (hand, q) => {                            // 拳頭的位置：hand＝-1 左手、1 右手、0 雙手；q＝這一招的進度
       const sx = -fy, sy = fx, cx = x, cy = y - 9, side = hand || 1;
       let f = 4, sd = 4 * side, up = 0;
@@ -567,33 +579,36 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
       else if (mv === 'palm' || mv === 'spc') { f += 16 * out(pulse(q, 0.25, 1)); sd = 3 * (hand ? side : 1); }
       return [cx + fx * f + sx * sd, cy + fy * f * 0.6 + sy * sd * 0.6 - up];
     };
+    const since = G.t - (P.atkAt === undefined ? -9 : P.atkAt), rec = k < 0 && P._wr !== undefined && since < 0.38 ? clamp((since - 0.2) / 0.18, 0, 1) : 1, twirl = k < 0 && P.finAt !== undefined && G.t - P.finAt > 0.4 && G.t - P.finAt < 0.78 && !P.moving && P.dashT <= 0 ? ease((G.t - P.finAt - 0.4) / 0.38) * TAU : 0, lags = P.boons.ep_haste || P.mods.swift ? [0.3, 0.22, 0.14, 0.07] : [0.16, 0.08];   // rec：收招時武器慢慢放下；twirl：終結技打完轉一圈劍花
     const wp = () => {
       if (W === 'sword') {
-        const dir = P.swingDir || 1, rot = k >= 0 ? swordRot(mv, a, k, e, flip, dir) : rest ? Math.PI : (flip ? -1 : 1) * (P.dashT > 0 ? 2.1 : 0.6 + wob);
-        if (k >= 0 && k < 0.85) for (const lag of [0.16, 0.08]) { c.globalAlpha = 0.28 + (0.16 - lag) * 2; weapon(c, 'weapon_knight_sword', hx, hy, swordRot(mv, a, Math.max(0, k - lag), 0, flip, dir), 1); }   // 劍的殘影
-        c.globalAlpha = 1; weapon(c, 'weapon_knight_sword', hx + (rest ? (flip ? -2 : 2) : 0), rest ? y - 14 : hy, rot, 1);
+        const dir = P.swingDir || 1, idle = gk ? P.pvRot || 0 : rest ? Math.PI : (flip ? -1 : 1) * (P.dashT > 0 ? 2.1 : 0.6 + wob + twirl), rot = k >= 0 ? swordRot(mv, a, k, e, flip, dir) : rec < 1 ? angLerp(P._wr, idle, ease(rec)) : idle; if (k >= 0) P._wr = rot;
+        if (k >= 0 && k < 0.85) lags.forEach((lag, i) => HFX.weapon(c, P, hx, hy, swordRot(mv, a, Math.max(0, k - lag), 0, flip, dir), 0, 0.16 + i * (0.4 / lags.length), true, t));   // 劍的殘影
+        HFX.weapon(c, P, hx + (rest && !gk ? (flip ? -2 : 2) : 0), rest && !gk ? y - 14 : hy, rot, 0, 1, false, t);
       } else if (W === 'spear') {
-        let rot = k >= 0 ? a + Math.PI / 2 : (flip ? -1 : 1) * (P.dashT > 0 ? 1.7 : rest ? 0.02 : 0.35 + wob), push = 0;
-        if (mv === 'jab') push = 11 * out(pulse(k, 0, 0.7)) - 2 * pulse(k, 0.7, 1);
-        else if (mv === 'twin') push = 10 * Math.max(pulse(k, 0, 0.42), pulse(k, 0.48, 0.95));                  // 兩下快刺
-        else if (mv === 'sweep') { rot = a + Math.PI / 2 + lerp(2.0, -2.0, out(k)) * -1 * (P.swingDir || 1); push = 3; if (k < 0.8) for (const lag of [0.16, 0.08]) { c.globalAlpha = 0.3; weapon(c, 'weapon_spear', hx, hy, a + Math.PI / 2 + lerp(2.0, -2.0, out(Math.max(0, k - lag))) * -1 * (P.swingDir || 1), 1, 3); } c.globalAlpha = 1; }
-        else if (k >= 0) push = sg * 8;
-        weapon(c, 'weapon_spear', hx, hy, rot, 1, push);
-      } else if (W === 'bow') { const rel = k >= 0 ? (1 - P.swingT) * 0.2 : 9, pull = k >= 0 && k < 0.12 ? 1 - k / 0.12 : P.atkBuf > 0 ? 0.6 : 0; bowPx(c, hx + Math.round(Math.cos(a) * 2) - (k >= 0 && k < 0.3 ? Math.round(Math.cos(a) * 1) : 0), hy - 2, a, pull, k >= 0.12 ? rel - 0.024 : 9, false); }   // 拉滿 → 放弦 → 弦抖
-      else {                                                 // 雙拳：出手的那隻往前，另一隻收在身前
+        if (P.thrAt !== undefined && G.t - P.thrAt < 0.42) { const u = (G.t - P.thrAt) / 0.42; if (u > 0.55) HFX.weapon(c, P, hx, hy, (flip ? -1 : 1) * 0.35, 0, (u - 0.55) * 2.2, false, t); return; }   // 槍投出去了：手上空一下，再聚回來
+        const idle = gk ? P.pvRot || 0 : (flip ? -1 : 1) * (P.dashT > 0 ? 1.7 : rest ? 0.02 : 0.35 + wob + twirl); let rot = k >= 0 ? a + Math.PI / 2 : rec < 1 ? angLerp(P._wr, idle, ease(rec)) : idle, push = 0; const sw = q => a + Math.PI / 2 + lerp(2.0, -2.0, out(q)) * -1 * (P.swingDir || 1);
+        if (mv === 'jab') { push = 15 * out(pulse(k, 0, 0.7)) - 4 * pulse(k, 0.7, 1); if (k < 0.7) for (const q of [5, 10]) HFX.weapon(c, P, hx, hy, rot, push - q, 0.25, true, t); }
+        else if (mv === 'twin') { push = 13 * Math.max(pulse(k, 0, 0.42), pulse(k, 0.48, 0.95)); for (const o of [-0.14, 0.14]) HFX.weapon(c, P, hx, hy, rot + o, push * 0.8, 0.22, true, t); }   // 兩下快刺
+        else if (mv === 'sweep') { rot = sw(k); push = 3; if (k < 0.8) lags.forEach((lag, i) => HFX.weapon(c, P, hx, hy, sw(Math.max(0, k - lag)), 3, 0.16 + i * (0.4 / lags.length), true, t)); }
+        else if (k >= 0) push = sg * 8; if (k >= 0) P._wr = rot;
+        HFX.weapon(c, P, hx, hy, rot, push, 1, false, t);
+      } else if (W === 'bow') HFX.sling(c, P, hx, hy, a, k, t, flip ? -1 : 1);
+      else {                                                 // 雙拳：出手的那隻往前，另一隻收在身前；連打時帶出一串拳影
         const act = P.hand === undefined ? 1 : P.hand;
+        if (k >= 0 && k < 0.7 && /^jab|^hook/.test(mv)) { const n = lags.length > 2 ? 5 : 3; for (let i = 0; i < n; i++) { const q = Math.sin((P.combo || 0) * 12.9 + i * 78.2 + Math.floor(t * 30)) * 0.5, d = 9 + ((i * 5 + Math.floor(t * 40)) % 12); fist(x + fx * d - fy * q * 20, y - 9 + fy * d * 0.8 + fx * q * 14, 0.3, true); } }
         for (const hand of [-1, 1]) {
           const moving = k >= 0 && (act === 0 || hand === act);
-          if (moving && k < 0.8) for (const lag of [0.14, 0.07]) { const [gx, gy] = fistAt(hand, Math.max(0, k - lag)); fist(gx, gy, 0.3); }
-          const [px, py] = moving ? fistAt(hand, k) : [x + fx * 3 - fy * 4 * hand, y - 9 + fy * 2 + fx * 4 * hand * 0.6];
+          if (moving && k < 0.8) for (const lag of [0.14, 0.07]) { const [gx, gy] = fistAt(hand, Math.max(0, k - lag)); fist(gx, gy, 0.3, true); }
+          const [px, py] = moving ? fistAt(hand, k) : gk ? [x + hand * 9, y - 19] : [x + fx * (3 + 4 * hand) - fy * 5 * hand, y - 8 + fy * 2 + Math.abs(fx) * hand * 1.5];
           fist(px, py, 1);
         }
       }
     };
     const cp = () => cape(c, P, x, y, flip ? -1 : 1, t, P.dashT > 0 ? 3 : (POSES[pi].bob || 0)); if (!back) cp();
-    if (back) wp(); blit(c, spr, r, x, y, 1, flip, al, 1); if (back) cp(); if (!back) wp();
+    const bobY = POSES[pi].bob || 0, d1 = flip ? -1 : 1; HFX.under(c, P, x, y, t, d1); HFX.orbs(c, P, x, y, t, false);
+    if (back) wp(); blit(c, spr, r, x, y, 1, flip, al, 1); if (back) cp(); HFX.over(c, P, x, y, t, d1, P.moving, bobY); if (!back) wp(); HFX.orbs(c, P, x, y, t, true);
     if (P.dashT > 0) for (let i = 0; i < 3; i++) { c.fillStyle = 'rgba(255,240,210,0.5)'; const q = (t * 9 + i * 0.37) % 1; c.fillRect(Math.round(x - fx * (8 + q * 14) - fy * (i - 1) * 6), Math.round(y - 11 - fy * (8 + q * 14) + fx * (i - 1) * 6), Math.abs(fx) > 0.5 ? 5 : 1, Math.abs(fx) > 0.5 ? 1 : 5); }
-    if (P.huntT > 0) { c.fillStyle = 'rgba(255,179,71,0.35)'; c.fillRect(x - 9, y - 30, 18, 2); }
   }
 
   /* 深淵：看得見北側的斷面往下沒入黑暗，邊緣是碎裂的地磚 */
@@ -715,17 +730,20 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     PX.prev = now;
     const ddt = clamp(t - (PX.lt === undefined ? t : PX.lt), 0, 0.05); PX.lt = t;
     for (let i = dying.length - 1; i >= 0; i--) { const q = dying[i]; if (q.crom) PB.cromFallStep(q, ddt); else stepCorpse(q, ddt); if (q.t > q.T) { dying.splice(i, 1); continue; } list.push({ y: q.y / K - (q.t > 0.25 ? 14 : 0), f: () => q.crom ? PB.cromFallDraw(c, q, shadow) : drawCorpse(c, q) }); }
-    for (const p of G.projs) if (p.kind !== 'rift') list.push({ y: p.y, f: () => p.from === 'e' && p.kind === 'orb' && !(p.hold > 0) ? orbPx(c, p) : drawProj(p, t) });
+    for (const p of G.projs) list.push({ y: p.y, f: () => p.from === 'p' ? p.kind === 'rift' ? HFX.flock(c, p.x, p.y, p.r, t, Math.min(1, p.life * 3)) : HFX.proj(c, p, t) : p.kind === 'orb' && !(p.hold > 0) ? orbPx(c, p) : drawProj(p, t) });
+    for (const z of G.zones) if (z.from === 'p' && z.kind === 'rift') list.push({ y: z.y, f: () => HFX.flock(c, z.x, z.y, z.r, t, Math.min(1, z.t * 5, (z.dur - z.t) * 3)) });
     for (const l of G.lobs) list.push({ y: l.y1, f: () => { const k = l.t / l.dur, [x, y] = P2(lerp(l.x0, l.x1, k), lerp(l.y0, l.y1, k), Math.sin(k * Math.PI) * (l.h || 190) + lerp(l.z0 || 20, 20, k)); if (l.draw) { const g = P2(lerp(l.x0, l.x1, k), lerp(l.y0, l.y1, k)); shadow(c, g[0], g[1], 9); l.draw(c, x, y, k); return; } glowPx(c, x, y, 7, l.color); c.fillStyle = OUT; c.fillRect(x - 3, y - 4, 7, 8); c.fillRect(x - 4, y - 3, 9, 6); c.fillStyle = l.color; c.fillRect(x - 3, y - 3, 7, 6); c.fillRect(x - 2, y - 4, 5, 8); c.fillStyle = '#ffffff'; c.fillRect(x - 1, y - 2, 2, 2); const tx = lerp(l.x0, l.x1, Math.max(0, k - 0.08)), ty = lerp(l.y0, l.y1, Math.max(0, k - 0.08)), [x2, y2] = P2(tx, ty, Math.sin(Math.max(0, k - 0.08) * Math.PI) * 190 + 20); c.globalAlpha = 0.45; c.fillStyle = l.color; c.fillRect(x2 - 2, y2 - 2, 4, 4); c.globalAlpha = 1; } });   // 拋射物：發光的彈體與一點殘影
     list.push({ y: P.y, f: () => drawPlayer(c, P, t) });
     if (warmQ.length) { const t0 = performance.now(); while (warmQ.length && performance.now() - t0 < 3) warmQ.shift()(); }
     list.sort((p, q) => p.y - q.y); for (const it of list) { it.f(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
+    HFX.draw(c, t); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
   };
   PX.sheet = function (k) {                                  // 測試用：所有程式繪製的角色（站立與跑步各一格）
     const names = Object.keys(Q), c = mk(names.length * 44 * k / 2 | 0, 2 * 62 * k), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.fillStyle = '#2a3a34'; x.fillRect(0, 0, c.width, c.height);
     names.forEach((n, i) => { const col = i % (names.length / 2 | 0 || 1), row = i / (names.length / 2 | 0 || 1) | 0; [0, 2].forEach((f, j) => { const s = Q[n][f]; x.drawImage(s, (col * 44 + j * 21 + 2) * k, (row * 62 + 60 - s.height) * k, s.width * k, s.height * k); }); });
     return c;
   };
+  PX.outline = outline; PX.later = f => warmQ.push(f); PX.drawHero = drawPlayer; PX.dashPose = ANIM.dash; PX.heroPoses = () => { for (let i = 20; i < POSES.length; i++) warmQ.push(() => have('cael', i)); };
   PX.sprite = (k, f) => Q[k] && Q[k][f || 0];
   PX.kit = { human, quad };                                  // 給 pxboss.js 畫 NPC 用（跟主角同一套比例）
   /* 閒著的時候先把接下來會出場的首領畫好：每幀最多花 3 毫秒 */

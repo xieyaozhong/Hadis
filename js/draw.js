@@ -255,9 +255,9 @@ function drawGround(t) {
     const a = Math.min(1, z.t * 4, (z.dur - z.t) * 2);
     if (z.kind === 'lava') lavaDraw(z, a);
     else if (z.kind === 'bog') { c.fillStyle = rgba('#3a2a4a', 0.55 * a); circ(c, z.x, z.y, z.r); c.strokeStyle = rgba('#8a6ab0', 0.6 * a); c.lineWidth = 3; c.beginPath(); c.arc(z.x, z.y, z.r * 0.92, 0, TAU); c.stroke(); c.fillStyle = rgba('#b89ad8', 0.5 * a); for (let i = 0; i < 5; i++) { const k = (t * 0.6 + i * 0.21) % 1, an = i * 2.4 + z.x; circ(c, z.x + Math.cos(an) * z.r * 0.5, z.y + Math.sin(an) * z.r * 0.5, 4 + k * 6); } }   // 卡爾曼的枯萎之地：會讓人變慢
-    else { c.save(); c.translate(z.x, z.y); c.rotate(t * 9); c.strokeStyle = rgba(GODS.morrigan.color, 0.8 * a); c.lineWidth = 4; for (let i = 0; i < 4; i++) { c.rotate(TAU / 4); c.beginPath(); c.arc(0, 0, z.r * 0.72, 0, 1.0); c.stroke(); } c.fillStyle = rgba(GODS.morrigan.color, 0.14 * a); circ(c, 0, 0, z.r); c.restore(); }
+    else if (!PX.on) { c.save(); c.translate(z.x, z.y); c.rotate(t * 9); c.strokeStyle = rgba(GODS.morrigan.color, 0.8 * a); c.lineWidth = 4; for (let i = 0; i < 4; i++) { c.rotate(TAU / 4); c.beginPath(); c.arc(0, 0, z.r * 0.72, 0, 1.0); c.stroke(); } c.fillStyle = rgba(GODS.morrigan.color, 0.14 * a); circ(c, 0, 0, z.r); c.restore(); }
   }
-  for (const p of G.projs) if (p.kind === 'rift') { c.save(); c.translate(p.x, p.y); c.rotate(t * 11); c.strokeStyle = rgba(p.color, 0.85); c.lineWidth = 5; for (let i = 0; i < 3; i++) { c.rotate(TAU / 3); c.beginPath(); c.arc(0, 0, p.r * 0.7, 0, 1.3); c.stroke(); } c.fillStyle = rgba(p.color, 0.16); circ(c, 0, 0, p.r); c.restore(); }
+  if (!PX.on) for (const p of G.projs) if (p.kind === 'rift') { c.save(); c.translate(p.x, p.y); c.rotate(t * 11); c.strokeStyle = rgba(p.color, 0.85); c.lineWidth = 5; for (let i = 0; i < 3; i++) { c.rotate(TAU / 3); c.beginPath(); c.arc(0, 0, p.r * 0.7, 0, 1.3); c.stroke(); } c.fillStyle = rgba(p.color, 0.16); circ(c, 0, 0, p.r); c.restore(); }
   // 召喚陣
   for (const e of G.enemies) if (e.state === 'spawn') {
     const k = 1 - e.st / (e.boss ? 1.5 : 0.75), col = e.boss ? '#ff4a3a' : e.elite ? '#ffd76a' : '#58e0b0', r = e.r * 1.8;
@@ -463,7 +463,7 @@ function drawEffects(t) {
   // 斬擊
   setGround(26); c.globalCompositeOperation = 'lighter';
   for (const s of G.slashes) {
-    const k = s.t / s.dur, a = 1 - k;
+    if (s.hero && PX.on) continue; const k = s.t / s.dur, a = 1 - k;   // 像素模式的主角刀光在 herofx.js
     if (s.style && SLASH_FX[s.style] && SLASH_FX[s.style](c, s, k, a, t)) continue;   // 各招自己的刀光
     if (s.line) { c.save(); c.translate(s.x, s.y); c.rotate(s.ang); if (s.off) c.translate(0, s.off); const w = s.width * (s.beam ? 1 : 0.55) * (1 - k * 0.6);
       if (s.beam) { const fl = 0.85 + Math.sin(t * 60 + s.x) * 0.15; c.fillStyle = rgba(s.color, 0.28 * a); c.fillRect(0, -w * 0.85, s.range, w * 1.7); c.fillStyle = rgba(s.color, 0.85 * a * fl); c.fillRect(0, -w / 2, s.range, w); c.fillStyle = rgba('#ffffff', 0.95 * a); c.fillRect(0, -w * 0.16 * (1 - k), s.range, w * 0.32 * (1 - k)); }   // 光束：外暈、本體、白熱的核心
@@ -497,14 +497,14 @@ function drawEffects(t) {
   }
   // 斬痕：命中瞬間劃過敵人身體的一道白光
   setScreen(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
-  for (const s of G.cuts) {
+  if (!PX.on) for (const s of G.cuts) {
     const k = s.t / s.dur, a = 1 - k, x = sX(s.x, s.y), y = sY(s.x, s.y, s.z), L = s.len * G.Z * (0.55 + 0.6 * Math.min(1, k * 3)), an = s.ang === -Math.PI / 2 ? s.ang : scrAng(s.ang), dx = Math.cos(an) * L / 2, dy = Math.sin(an) * L / 2;
     c.strokeStyle = rgba(s.color === '#ffffff' ? '#ffe6b0' : s.color, 0.55 * a); c.lineWidth = (s.big ? 13 : 8) * G.Z * a; c.beginPath(); c.moveTo(x - dx, y - dy); c.lineTo(x + dx, y + dy); c.stroke();
     c.strokeStyle = rgba('#ffffff', a); c.lineWidth = (s.big ? 4.5 : 3) * G.Z * a; c.beginPath(); c.moveTo(x - dx * 1.08, y - dy * 1.08); c.lineTo(x + dx * 1.08, y + dy * 1.08); c.stroke();
   }
   // 閃電
   c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
-  for (const b of G.bolts) {
+  if (!PX.on) for (const b of G.bolts) {
     const a = 1 - b.t / 0.22, x1 = sX(b.x, b.y), y1 = sY(b.x, b.y, b.fx != null ? 30 : 0); let x0, y0;
     if (b.fx != null) { x0 = sX(b.fx, b.fy); y0 = sY(b.fx, b.fy, 30); } else { x0 = x1 + rand(-40, 40) * G.Z; y0 = y1 - 520 * G.Z; }
     c.beginPath(); c.moveTo(x0, y0); for (let i = 1; i < 7; i++) { const k = i / 7; c.lineTo(lerp(x0, x1, k) + rand(-16, 16) * G.Z, lerp(y0, y1, k) + rand(-8, 8) * G.Z); } c.lineTo(x1, y1);
@@ -513,7 +513,7 @@ function drawEffects(t) {
   }
   // 命中火花：打擊點上一道沿攻擊方向的長光、一道垂直的短光與斜向的小十字；頓幀時會停在最亮的那一格
   c.globalCompositeOperation = 'lighter';
-  for (const h of G.hits) {
+  if (!PX.on) for (const h of G.hits) {
     const k = h.t / h.dur, a = 1 - k, x = sX(h.x, h.y), y = sY(h.x, h.y, 34), R = (h.big ? 60 : 38) * G.Z * (0.75 + k * 0.6), w = R * (0.1 * a + 0.02);
     c.save(); c.translate(x, y); c.rotate(scrAng(h.ang) + h.rot);
     c.fillStyle = rgba(h.color, 0.9 * a); poly(c, [[-R * 1.5, 0], [0, -w], [R * 1.5, 0], [0, w]]);

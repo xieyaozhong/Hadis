@@ -93,6 +93,12 @@ h4 { font-size: 15px; color: #a8e8c0; text-align: left; letter-spacing: 0.14em; 
 .card:active { transform: scale(0.98); }
 .card .cic { width: 54px; height: 54px; flex: none; border-radius: 50%; background: rgba(0, 0, 0, 0.5); border: 1.5px solid var(--c); display: flex; align-items: center; justify-content: center; }
 .card .cic .ic { width: 32px; height: 32px; margin: 0; }
+.lkb { position: relative; width: 112px; height: 108px; flex: none; border-radius: 10px; background: rgba(0, 0, 0, 0.5); background: radial-gradient(circle at 50% 78%, color-mix(in srgb, var(--c, #ffe29a) 26%, transparent), rgba(0, 0, 0, 0.5) 72%); border: 1.5px solid var(--c, #ffe29a); overflow: hidden; }
+.lkb .lk { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+.lkb i { position: absolute; right: 4px; bottom: 4px; width: 24px; height: 24px; border-radius: 50%; background: rgba(0, 0, 0, 0.65); display: flex; align-items: center; justify-content: center; }
+.lkb i .ic { width: 16px; height: 16px; margin: 0; }
+.lkb.big { margin: 4px auto 10px; }
+.see { display: block; margin-top: 5px; font-size: 12.5px; color: var(--c, #ffe29a); } .see::before { content: '✦ '; }
 .card .ctx { width: 100%; text-align: center; }
 .card .ctx > b { font-size: 18px; color: #fff3da; display: block; }
 .tagline { display: inline-block; font-size: 12px; margin-top: 5px; padding: 2px 9px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); color: #cfc0ac; letter-spacing: 0.04em; }
@@ -105,6 +111,7 @@ h4 { font-size: 15px; color: #a8e8c0; text-align: left; letter-spacing: 0.14em; 
 @media (max-width: 720px) {
   .cards { grid-template-columns: 1fr; gap: 10px; }
   .card { flex-direction: row; padding: 13px 12px; gap: 12px; }
+  .card .lkb { width: 84px; height: 82px; }
   .card .ctx { text-align: left; }
   .card .ctx > b { font-size: 17px; } .card p { margin-top: 5px; font-size: 13.5px; }
   .tagline { margin-top: 3px; }

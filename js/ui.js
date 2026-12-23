@@ -349,10 +349,11 @@ const UI = {
   /* ----- 局內選擇 ----- */
   choice(head, cards, done, extra = '') {
     G.paused = true;
-    const html = cards.map((cd, i) => `<button class="card ${cd.cls || ''}" data-act="pick" data-i="${i}" style="--c:${cd.color}"><div class="cic">${this.img(cd.icon, cd.color)}</div><div class="ctx"><b>${cd.name}</b><span class="tagline">${cd.tag}</span><p>${cd.desc}</p></div></button>`).join('');
+    const html = cards.map((cd, i) => `<button class="card ${cd.cls || ''}" data-act="pick" data-i="${i}" style="--c:${cd.color}">${cd.look && PX.on ? `<div class="lkb"><canvas class="lk" width="${HFX.small(cd.look) ? 40 : 56}" height="${HFX.small(cd.look) ? 40 : 54}" data-i="${i}"></canvas><i>${this.img(cd.icon, cd.color)}</i></div>` : `<div class="cic">${this.img(cd.icon, cd.color)}</div>`}<div class="ctx"><b>${cd.name}</b><span class="tagline">${cd.tag}</span><p>${cd.desc}</p>${cd.look && PX.on ? `<small class="see">${HFX.gainText({ ...cd.look, up: cd.look.lv > 1 })}</small>` : ''}</div></button>`).join('');
+    const showLooks = () => HFX.live([...this.el.querySelectorAll('canvas.lk')].map(cv => ({ cv, lk: cards[+cv.dataset.i].look })));
     this.show('choice', `${head}<div class="cards">${html}</div>${extra}`, {
       pick: d => { const cd = cards[+d.i]; Sfx.play('select'); this.hide(); G.paused = false; cd.pick(); done(); }
-    });
+    }); showLooks();
   },
   boonChoice(god, opts, done) {
     const st = Story.st();
@@ -361,19 +362,19 @@ const UI = {
     this._bondFor = null;
     const g = GODS[god], first = this._metNow === god, line = first ? g.quote : pick(SCRIPT.godLines[god]); this._metNow = null;
     const cards = opts.map(o => {
-      if (o.kind === 'up') { const b = o.boon, nv = boonVal({ def: b.def, rarity: b.rarity, lv: b.lv + 1 }); return { icon: god, color: g.color, cls: RARITY[b.rarity].cls, name: b.def.name, tag: `升級　Lv.${b.lv} → Lv.${b.lv + 1}`, desc: b.def.desc(nv), pick: () => { b.lv++; } }; }
+      if (o.kind === 'up') { const b = o.boon, nv = boonVal({ def: b.def, rarity: b.rarity, lv: b.lv + 1 }); return { icon: god, color: g.color, cls: RARITY[b.rarity].cls, name: b.def.name, tag: `升級　Lv.${b.lv} → Lv.${b.lv + 1}`, desc: b.def.desc(nv), look: { boon: b.def.id, rarity: b.rarity, lv: b.lv + 1 }, pick: () => { b.lv++; HFX.gain({ boon: b.def.id, up: 1 }); } }; }
       const d = o.def, v = boonVal({ def: d, rarity: o.rarity, lv: 1 });
-      return { icon: god, color: g.color, cls: RARITY[o.rarity].cls, name: d.name, tag: `${d.fixed ? '特殊' : RARITY[o.rarity].name}　·　${SLOT_NAME[d.slot]}`, desc: d.desc(v), pick: () => addBoon(d.id, o.rarity) };
+      return { icon: god, color: g.color, cls: RARITY[o.rarity].cls, name: d.name, tag: `${d.fixed ? '特殊' : RARITY[o.rarity].name}　·　${SLOT_NAME[d.slot]}`, desc: d.desc(v), look: { boon: d.id, rarity: d.fixed ? 0 : o.rarity, lv: 1 }, pick: () => { addBoon(d.id, o.rarity); HFX.gain({ boon: d.id }); } };
     });
     Sfx.play('boon');
     this.choice(`<div class="god" style="--c:${g.color}">${portraitAvatar(god, 's', 'av god-av')}<h3>${g.name}的祝福</h3><span class="sub">${g.title}</span><p class="quote">「${line}」</p></div>`, cards, done);
   },
   pomChoice(opts, done) {
-    const cards = opts.map(b => { const g = GODS[b.def.god], nv = boonVal({ def: b.def, rarity: b.rarity, lv: b.lv + 1 }); return { icon: b.def.god, color: g.color, cls: RARITY[b.rarity].cls, name: b.def.name, tag: `Lv.${b.lv} → Lv.${b.lv + 1}`, desc: b.def.desc(nv), pick: () => { b.lv++; } }; });
+    const cards = opts.map(b => { const g = GODS[b.def.god], nv = boonVal({ def: b.def, rarity: b.rarity, lv: b.lv + 1 }); return { icon: b.def.god, color: g.color, cls: RARITY[b.rarity].cls, name: b.def.name, tag: `Lv.${b.lv} → Lv.${b.lv + 1}`, desc: b.def.desc(nv), look: { boon: b.def.id, rarity: b.rarity, lv: b.lv + 1 }, pick: () => { b.lv++; HFX.gain({ boon: b.def.id, up: 1 }); } }; });
     this.choice(`<div class="god" style="--c:#e0a060">${this.img('pom', '#e0a060', 'god-ic')}<h3>智慧榛果</h3><p class="quote">落入智慧之井的榛果。選擇一個祝福提升等級。</p></div>`, cards, done);
   },
   hammerChoice(opts, done) {
-    const cards = opts.map(h => ({ icon: 'hammer', color: '#ffb347', cls: 'r1', name: h.name, tag: WEAPONS[G.P.weapon].name, desc: h.desc, pick: () => { G.P.mods[h.id] = true; G.run.hammers++; } }));
+    const cards = opts.map(h => ({ icon: 'hammer', color: '#ffb347', cls: 'r1', name: h.name, tag: WEAPONS[G.P.weapon].name, desc: h.desc, look: { hammer: h.id }, pick: () => { G.P.mods[h.id] = true; G.run.hammers++; HFX.gain({ hammer: h.id }); } }));
     this.choice(`<div class="god" style="--c:#ffb347">${this.img('hammer', '#ffb347', 'god-ic')}<h3>戈布紐之鎚</h3><p class="quote">匠神三鎚成器。重新鍛造你的武器。</p></div>`, cards, done);
   },
   shop() {
@@ -387,10 +388,10 @@ const UI = {
   },
   pause() {
     G.paused = true; const P = G.P, run = G.run;
-    const boons = Object.values(P.boons).map(b => { const g = GODS[b.def.god]; return `<div class="item ${RARITY[b.rarity].cls}" style="--c:${g.color}"><div class="swatch">${this.img(b.def.god, g.color)}</div><div class="info"><b>${b.def.name}${b.lv > 1 ? ' <em>Lv.' + b.lv + '</em>' : ''}</b><span class="sub">${g.name}　·　${SLOT_NAME[b.def.slot]}</span><p>${b.def.desc(boonVal(b))}</p></div></div>`; }).join('');
+    const boons = Object.values(P.boons).map(b => { const g = GODS[b.def.god]; return `<div class="item ${RARITY[b.rarity].cls}" style="--c:${g.color}"><div class="swatch">${this.img(b.def.god, g.color)}</div><div class="info"><b>${b.def.name}${b.lv > 1 ? ' <em>Lv.' + b.lv + '</em>' : ''}</b><span class="sub">${g.name}　·　${SLOT_NAME[b.def.slot]}</span><p>${b.def.desc(boonVal(b))}</p>${PX.on ? `<small class="see">${HFX.gainText({ boon: b.def.id })}</small>` : ''}</div></div>`; }).join('');
     const k = run.ks, kd = k && KS_BY[k.who], ksRow = kd ? `<div class="item ks" style="--c:${CAST[k.who].color}">${itemArt(k.who, 'small')}<div class="info"><b class="ksn">${kd.name}</b><span class="sub">信物．${CAST[k.who].name}的回禮．第 ${k.rank} 級</span><p>${kd.desc(k.v)}</p></div></div>` : '';
-    const mods = HAMMERS[P.weapon].filter(h => P.mods[h.id]).map(h => `<div class="item r1" style="--c:#ffb347"><div class="swatch">${this.img('hammer', '#ffb347')}</div><div class="info"><b>${h.name}</b><p>${h.desc}</p></div></div>`).join('');
-    this.show('list', `<h3>暫停</h3><p class="para c">${BIOMES[run.biome].name}　第 ${run.roomNo} 間　·　${itemArt(P.weapon, 'small')}${WEAPONS[P.weapon].name}</p>
+    const mods = HAMMERS[P.weapon].filter(h => P.mods[h.id]).map(h => `<div class="item r1" style="--c:#ffb347"><div class="swatch">${this.img('hammer', '#ffb347')}</div><div class="info"><b>${h.name}</b><p>${h.desc}</p>${PX.on ? `<small class="see">${HFX.gainText({ hammer: h.id })}</small>` : ''}</div></div>`).join('');
+    this.show('list', `<h3>暫停</h3><p class="para c">${BIOMES[run.biome].name}　第 ${run.roomNo} 間　·　${itemArt(P.weapon, 'small')}${WEAPONS[P.weapon].name}</p>${PX.on ? '<div class="lkb big"><canvas class="lk" width="56" height="54"></canvas></div>' : ''}
       ${run.route ? `<div class="route">${routeNodes().map(n => `<span class="${n.cur ? 'cur' : ''} ${n.done ? 'done' : ''} ${n.elite ? 'el' : ''}" style="--c:${n.col}">${n.icon ? this.img(n.icon, n.col) : ''}</span>`).join('')}</div>` : ''}
       <button class="btn primary" data-act="resume">繼續</button>
       ${window.BT ? '' : '<button class="btn" data-act="leave">離開，下次再繼續<small>會從這間房的門口重新開始</small></button>'}
@@ -399,7 +400,7 @@ const UI = {
       resume: () => { this.hide(); G.paused = false; },
       leave: () => leaveRun(), settings: () => this.settings(() => this.pause()),
       quit: d => { if (d.sure) { this.hide(); G.paused = false; endRun(false); } else { const b = this.el.querySelector('[data-act=quit]'); b.dataset.sure = '1'; b.textContent = '確定放棄？'; } }
-    });
+    }); HFX.live([...this.el.querySelectorAll('canvas.lk')].map(cv => ({ cv, lk: null })));
   },
   end(win, run) {
     const m = Math.floor(run.time / 60), s = Math.floor(run.time % 60), dl = pick(win ? SCRIPT.winLines : SCRIPT.deathLines);

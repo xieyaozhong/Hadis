@@ -22,9 +22,9 @@ function hitstop(t) { G.hitstopT = Math.max(G.hitstopT, t); }
 function kick(ang, n) { const a = scrAng(ang), k = G.kick; k.x += Math.cos(a) * n; k.y += Math.sin(a) * n; const m = Math.hypot(k.x, k.y); if (m > 16) { k.x *= 16 / m; k.y *= 16 / m; } }   // 鏡頭往打擊方向頓一下再彈回
 function buzz(p) { if (SAVE.haptic === false || !Input.touch || !navigator.vibrate) return; try { navigator.vibrate(p); } catch (e) { } }                                                // 手機震動（瀏覽器支援時）
 function sparks(x, y, ang, n, color, sp = 500) { if (G.parts.length > 420) n = Math.ceil(n / 2); for (let i = 0; i < n; i++) { const a = ang + rand(-0.6, 0.6), s = rand(sp * 0.35, sp); G.parts.push({ x, y, z: 30, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: rand(-20, 170), g: 380, life: rand(0.12, 0.3), t: 0, size: rand(1.5, 3.5), color, glow: true }); } }
-function impact(e, ang, big, color) {                       // 打擊點：敵人朝向攻擊者那一側
+function impact(e, ang, big, color, el) {                       // 打擊點：敵人朝向攻擊者那一側
   const x = e.x - Math.cos(ang) * e.r * 0.5, y = e.y - Math.sin(ang) * e.r * 0.5; e.hitT = 0.14; e.hitAng = ang;
-  G.hits.push({ x, y, ang, t: 0, dur: big ? 0.22 : 0.15, big, color, rot: rand(-0.45, 0.45) }); if (G.hits.length > 24) G.hits.shift(); sparks(x, y, ang, big ? 10 : 5, color, big ? 660 : 480);
+  G.hits.push({ x, y, ang, t: 0, dur: big ? 0.22 : 0.15, big, color, el: el || 'none', rot: rand(-0.45, 0.45) }); if (G.hits.length > 24) G.hits.shift(); if (PX.on) HFX.hitBits(x, y, ang, big, el || 'none', el ? HFX.tierOf(G.P.slots.attack) : 0); else sparks(x, y, ang, big ? 10 : 5, color, big ? 660 : 480);
 }
 function jumpK(e) { return e.jump ? Math.sin(Math.PI * clamp((e.t - e.jump.t0) / e.jump.dur, 0, 1)) : 0; }   // 躍起時離地的高度比例（0～1）
 /* ===== 流浪 NPC ===== */
@@ -284,25 +284,25 @@ const MOVES = {
   upper: { fx: 'upper', hand: 1, sfx: 'jab', cut: 'up', stop: 0.05, shake: 4.5, kick: 5 },
   palm: { fx: 'palm', hand: 0, sfx: 'swC', cut: 'ray', stop: 0.1, shake: 9, kick: 11, delay: 0.05, boom: 0.8 }
 };
-function cutMark(e, ang, tan, color, big) {                 // 敵人身上一閃而過的斬痕：沿刀路畫一道白光
-  G.cuts.push({ x: e.x, y: e.y, z: Math.min(44, e.r * 0.9), ang: tan === 'tan' ? ang + Math.PI / 2 + rand(-0.35, 0.35) : tan === 'up' ? -Math.PI / 2 : ang + rand(-0.12, 0.12), len: Math.min(110, e.r * 2.2 + (big ? 40 : 22)), t: 0, dur: big ? 0.2 : 0.13, color, big }); if (G.cuts.length > 20) G.cuts.shift();
+function cutMark(e, ang, tan, color, big, el) {                 // 敵人身上一閃而過的斬痕：沿刀路畫一道白光
+  G.cuts.push({ x: e.x, y: e.y, z: Math.min(44, e.r * 0.9), ang: tan === 'tan' ? ang + Math.PI / 2 + rand(-0.35, 0.35) : tan === 'up' ? -Math.PI / 2 : ang + rand(-0.12, 0.12), len: Math.min(110, e.r * 2.2 + (big ? 40 : 22)), t: 0, dur: big ? 0.2 : 0.13, color, big, el }); if (G.cuts.length > 20) G.cuts.shift();
 }
 function swing(ang, range, arc, dmg, slot, o = {}) {
   const P = G.P; let hits = 0;
-  for (const e of G.enemies) if (inArc(P, e, ang, range, arc) && hitEnemy(e, dmg, slot, o)) { hits++; if (o.cut) cutMark(e, ang, o.cut, o.cutCol || '#ffffff', o.final); }
+  for (const e of G.enemies) if (inArc(P, e, ang, range, arc) && hitEnemy(e, dmg, slot, o)) { hits++; if (o.cut) cutMark(e, ang, o.cut, o.cutCol || '#ffffff', o.final, slotGod(slot)); }
   if (slot && slotGod(slot) === 'brigid') deflect(p => { const d = dist(P, p); return d < range + 24 && (arc >= TAU - 0.01 || Math.abs(angDiff(ang, angTo(P, p))) < arc / 2 + 0.2); });
   const sg = slot && slotGod(slot);
-  G.slashes.push({ x: P.x, y: P.y, ang, range, arc, t: 0, dur: o.final ? 0.3 : 0.2, color: sg ? GODS[sg].color : WEAPONS[P.weapon].color, dir: P.swingDir, style: o.fx });
+  G.slashes.push({ x: P.x, y: P.y, ang, range, arc, t: 0, dur: o.final ? 0.3 : 0.2, color: sg ? GODS[sg].color : WEAPONS[P.weapon].color, dir: P.swingDir, style: o.fx, hero: PX.on, el: sg || 'none', tier: HFX.tierOf(P.slots[slot]), m: P.mods });
   Sfx.play(o.sfx || (o.final ? 'heavy' : 'slash'));
   if (hits) { hitstop(o.stop !== undefined ? o.stop : o.final ? 0.1 : 0.05); shake(o.shake || (o.final ? 8 : 3.5)); kick(ang, o.kick || (o.final ? 10 : 4.5)); buzz(o.final ? 22 : 10); }
   return hits;
 }
 function thrust(ang, range, width, dmg, slot, o = {}) {
   const P = G.P; let hits = 0;
-  for (const e of G.enemies) { if (hitCircles(e).some(c => inLine(P.x, P.y, ang, range, width, c)) && hitEnemy(e, dmg, slot, o)) { hits++; if (o.cut) cutMark(e, ang, o.cut, o.cutCol || '#ffffff', o.final); } }
+  for (const e of G.enemies) { if (hitCircles(e).some(c => inLine(P.x, P.y, ang, range, width, c)) && hitEnemy(e, dmg, slot, o)) { hits++; if (o.cut) cutMark(e, ang, o.cut, o.cutCol || '#ffffff', o.final, slotGod(slot)); } }
   if (slotGod(slot) === 'brigid') deflect(p => inLine(P.x, P.y, ang, range, width + 30, { x: p.x, y: p.y, r: p.r }));
   const sg = slotGod(slot);
-  G.slashes.push({ x: P.x, y: P.y, ang, range, line: true, width, t: 0, dur: 0.18, color: sg ? GODS[sg].color : WEAPONS[P.weapon].color, style: o.fx, off: o.off || 0 });
+  G.slashes.push({ x: P.x, y: P.y, ang, range, line: true, width, t: 0, dur: 0.18, color: sg ? GODS[sg].color : WEAPONS[P.weapon].color, style: o.fx, off: o.off || 0, hero: PX.on, el: sg || 'none', tier: HFX.tierOf(P.slots[slot]), m: P.mods });
   Sfx.play(o.sfx || 'slash'); if (hits) { hitstop(o.stop !== undefined ? o.stop : o.final ? 0.1 : 0.05); shake(o.shake || (o.final ? 8 : 3.5)); kick(ang, o.kick || (o.final ? 10 : 5)); buzz(o.final ? 22 : 10); }
   return hits;
 }
@@ -324,7 +324,7 @@ function doAttack() {
     fx: mv.fx, sfx: mv.sfx, cut: mv.cut, cutCol: '#ffffff', shake: mv.shake, kick: mv.kick };
   const land = (a, h) => {                                   // 重招落地：刀尖前方炸開一圈，地面留下焦痕
     if (!mv.boom) return; const r = (st.range || 100) * 0.72, x = P.x + Math.cos(a) * r, y = P.y + Math.sin(a) * r;
-    boomFx(x, y, 70 + 40 * mv.boom, col); burst(x, y, 14, '#d8c8a8', { s1: 260, vz1: 220 }); if (!h) { shake(4 * mv.boom); Sfx.play('thud'); }
+    if (PX.on) HFX.land(x, y, a, 'attack', st.mv === 'smash'); else boomFx(x, y, 70 + 40 * mv.boom, col); burst(x, y, 14, '#d8c8a8', { s1: 260, vz1: 220 }); if (!h) { shake(4 * mv.boom); Sfx.play('thud'); }
   };
   let hits = 0;
   if (P.weapon === 'bow') {
@@ -340,7 +340,7 @@ function doAttack() {
   } else { hits = swing(P.aim, range, arc, dmg, 'attack', o); land(P.aim, hits); }
   if (st.final && hits && m.leech) healPlayer(2);
   if (st.lunge) { P.px = Math.cos(P.aim) * st.lunge; P.py = Math.sin(P.aim) * st.lunge; }
-  P.atkCd = st.cd / haste; P.combo = (P.combo + 1) % W.combo.length; P.comboT = P.atkCd + 0.5; P.swingT = 1; P.slowT = 0.14;
+  P.atkCd = st.cd / haste; P.combo = (P.combo + 1) % W.combo.length; P.comboT = P.atkCd + 0.5; P.swingT = 1; P.slowT = 0.14; P.atkAt = G.t; P.gainT = undefined; if (st.final) P.finAt = G.t;
 }
 function doSpecial() {
   const P = G.P, sp = WEAPONS[P.weapon].special, big = P.mods.big;
@@ -348,18 +348,18 @@ function doSpecial() {
   const sg = slotGod('special'), col = sg ? GODS[sg].color : WEAPONS[P.weapon].color; P.move = 'spc'; if (P.weapon === 'sword' || P.weapon === 'fists') hitPots(P.aim, sp.radius || sp.range + 60, P.weapon === 'sword' ? 0 : sp.arc);
   if (P.weapon === 'sword') {
     const r = sp.radius * (big ? 1.4 : 1);
-    swing(P.aim, r, TAU, sp.dmg * (big ? 1.6 : 1), 'special', { kb: 260, final: true, fx: 'double', cut: 'tan', shake: 9, kick: 8, sfx: 'swC' }); ringFx(P.x, P.y, r, col, 0.3);
+    swing(P.aim, r, TAU, sp.dmg * (big ? 1.6 : 1), 'special', { kb: 260, final: true, fx: 'double', cut: 'tan', shake: 9, kick: 8, sfx: 'swC' }); ringFx(P.x, P.y, r, col, 0.3); if (PX.on) HFX.nova(P.x, P.y, r, big);
   } else if (P.weapon === 'bow') {
     const n = sp.count + (big ? 4 : 0);
     for (let i = 0; i < n; i++) fireP(P.aim + (i / (n - 1) - 0.5) * sp.spread * (big ? 1.25 : 1), 900, sp.dmg * (big ? 1.5 : 1), 'special', { color: col, life: 0.7 });
-    Sfx.play('shoot'); Sfx.play('heavy');
+    Sfx.play('shoot'); Sfx.play('heavy'); if (PX.on) HFX.land(P.x + Math.cos(P.aim) * 40, P.y + Math.sin(P.aim) * 40, P.aim, 'special', false);
   } else if (P.weapon === 'spear') {
-    fireP(P.aim, sp.speed, sp.dmg * (big ? 1.8 : 1), 'special', { pierce: 99, r: big ? 26 : 14, kind: 'spear', life: 1.1, color: col }); Sfx.play('heavy');
+    fireP(P.aim, sp.speed, sp.dmg * (big ? 1.8 : 1), 'special', { pierce: 99, r: big ? 26 : 14, kind: 'spear', life: 1.1, color: col }); Sfx.play('heavy'); P.thrAt = G.t;
   } else {
     const a = P.aim; P.px = Math.cos(a) * sp.lunge; P.py = Math.sin(a) * sp.lunge; P.inv = Math.max(P.inv, 0.22);
-    after(0.12, () => { if (!G.P.dead) { swing(a, sp.range * (big ? 1.5 : 1), sp.arc, sp.dmg * (big ? 1.5 : 1), 'special', { ang: a, kb: 380, final: true, fx: 'palm', cut: 'ray', shake: 10, kick: 12, sfx: 'swC' }); boomFx(P.x + Math.cos(a) * 70, P.y + Math.sin(a) * 70, 110, col); } });
+    after(0.12, () => { if (!G.P.dead) { swing(a, sp.range * (big ? 1.5 : 1), sp.arc, sp.dmg * (big ? 1.5 : 1), 'special', { ang: a, kb: 380, final: true, fx: 'palm', cut: 'ray', shake: 10, kick: 12, sfx: 'swC' }); if (PX.on) { HFX.land(P.x + Math.cos(a) * 70, P.y + Math.sin(a) * 70, a, 'special', true); if (big) HFX.nova(P.x + Math.cos(a) * 60, P.y + Math.sin(a) * 60, 130, true); } else boomFx(P.x + Math.cos(a) * 70, P.y + Math.sin(a) * 70, 110, col); } });
   }
-  P.spcCd = sp.cd; P.swingT = 1; P.slowT = 0.16;
+  P.spcCd = sp.cd; P.swingT = 1; P.slowT = 0.16; P.atkAt = G.t; P.gainT = undefined; P.finAt = P.weapon === 'fists' || P.weapon === 'bow' ? undefined : G.t;
 }
 function startDash(dx, dy) {
   const P = G.P; P.dashes--; P.dashT = DASH_TIME; P.dashDx = dx; P.dashDy = dy; P.inv = Math.max(P.inv, DASH_TIME + 0.09); P.dashHit = new Set();
@@ -390,7 +390,7 @@ function endDash() {
 }
 function doCast() {
   const P = G.P; P.cast--; P.castAt = G.t; const g = slotGod('cast'), v = slotVal('cast');
-  autoAim(680); const a = P.aim; Sfx.play('cast');
+  autoAim(680); const a = P.aim; Sfx.play('cast'); if (PX.on) HFX.cast(P, a);
   if (g === 'taranis') {
     const e = nearestEnemy(P, 620); const tx = e ? e.x : P.x + Math.cos(a) * 280, ty = e ? e.y : P.y + Math.sin(a) * 280;
     addTele({ from: 'p', type: 'circle', x: tx, y: ty, r: 135, delay: 0.3, color: GODS.taranis.color, onDone() {
@@ -399,7 +399,7 @@ function doCast() {
     } });
   } else if (g === 'manannan') {
     for (const e of G.enemies) if (!e.dead && dist(e, P) < 205 + e.r) hitEnemy(e, v, null, { kb: 760, ang: angTo(P, e), color: GODS.manannan.color });
-    ringFx(P.x, P.y, 205, GODS.manannan.color, 0.4, true); burst(P.x, P.y, 20, '#9fe4ff', { s1: 320 }); Sfx.play('wave'); shake(6);
+    ringFx(P.x, P.y, 205, GODS.manannan.color, 0.4, true); if (PX.on) HFX.surge(P.x, P.y, 205, 'manannan'); burst(P.x, P.y, 20, '#9fe4ff', { s1: 320 }); Sfx.play('wave'); shake(6);
   } else if (g === 'morrigan') {
     G.projs.push({ from: 'p', kind: 'rift', x: P.x + Math.cos(a) * 40, y: P.y + Math.sin(a) * 40, vx: Math.cos(a) * 175, vy: Math.sin(a) * 175, r: 60, dmg: v, life: 3.6, tick: 0.25, acc: 0, z: 0, t: 0, color: GODS.morrigan.color, hit: new Set(), pierce: 999 });
   } else if (g === 'lugh') fireP(a, 640, v, null, { kind: 'seek', homing: 7, crit: 0.1, color: GODS.lugh.color, life: 2.6, r: 11 });
@@ -409,7 +409,7 @@ function doCast() {
 }
 function frostNova(x, y, v) {
   for (const e of G.enemies) if (!e.dead && Math.hypot(e.x - x, e.y - y) < 145 + e.r) hitEnemy(e, v, null, { chill: 5, color: GODS.cailleach.color, ang: Math.atan2(e.y - y, e.x - x) });
-  ringFx(x, y, 145, GODS.cailleach.color, 0.4, true); burst(x, y, 18, '#dff6ff'); Sfx.play('frost');
+  ringFx(x, y, 145, GODS.cailleach.color, 0.4, true); if (PX.on) HFX.surge(x, y, 145, 'cailleach'); burst(x, y, 18, '#dff6ff'); Sfx.play('frost');
 }
 
 function updatePlayer(dt) {
@@ -557,7 +557,7 @@ function damageEnemy(e, dmg, o = {}) {
     if (e.armor <= 0) { e.hp += e.armor; e.armor = 0; floatText(e.x, e.y, '破甲', '#ffd76a', true); burst(e.x, e.y, 16, '#ffd76a'); stagger(e, 0.9, true); Sfx.play('explode'); }
   } else e.hp -= dmg;
   e.flash = 0.13; e.hpShow = 3; if (o.color) e.hitCol = o.color; if (o.ang !== undefined) e.hitAng = o.ang;
-  if (o.hit) { impact(e, o.ang, o.crit || o.final, o.crit ? '#ffe066' : (o.color || '#fff4d6')); if (o.crit) { hitstop(0.09); shake(7); kick(o.ang, 8); } }
+  if (o.hit) { impact(e, o.ang, o.crit || o.final, o.crit ? '#ffe066' : (o.color || '#fff4d6'), HFX.elOfCol(o.color)); if (o.crit) { hitstop(0.09); shake(7); kick(o.ang, 8); } }
   if (SAVE.nums !== false) floatText(e.x, e.y, o.crit ? dmg + '!' : dmg, o.crit ? '#ffe066' : (o.color || '#ffffff'), o.crit);
   Sfx.play(o.crit ? 'crit' : o.final ? 'hitHeavy' : 'hit'); burst(e.x, e.y, o.crit ? 7 : 3, o.color || '#ffd9a0', { s1: 180 });
   const heavy = e.boss || e.def.heavy || e.elite || e.armor > 0;
@@ -757,6 +757,7 @@ function enterRoom(d) {
   hazTips(room); if (d.nextBiome) interlude(run.biome); if (d.type === 'spring') openDoors();
   if (d.type === 'rest') { openDoors(); placeNpc('puca', room.W * 0.64, room.H * 0.3, true); }
   if (PX.on && !window.BT) { const wm = (room.waves || []).flat().find(w => w.mini); if (d.type === 'rest') { const bd = bossDef(); PX.warm({ kind: bd.id, boss: true }); } else if (wm) PX.warm({ kind: wm.kind, mini: wm.mini }); }   // 先把等一下要出場的首領畫好，出招才不會頓
+  if (PX.on) { PX.heroPoses(); HFX.warm(); }
   rangerRoll(d, room); eventRoll(d, room);
   if (d.type === 'npc') { const left = WANDERERS.filter(k => !(run.npcs || []).includes(k)), id = pick(left.length ? left : WANDERERS); (run.npcs = run.npcs || []).push(id); placeNpc(id, room.W / 2, room.H * 0.36); notice('邂逅　' + NPCS[id].name, NPCS[id].color); openDoors(); }
   SAVE.stats.best = Math.max(SAVE.stats.best, run.depth);
@@ -989,7 +990,7 @@ function update(rawDt) {
   for (const t of G.texts) { t.t += dt; t.z += 70 * dt; t.x += t.vx * dt; } G.texts = G.texts.filter(t => t.t < 0.8);
   for (const s of G.slashes) s.t += dt; G.slashes = G.slashes.filter(s => s.t < s.dur);
   for (const s of G.cuts) s.t += dt; G.cuts = G.cuts.filter(s => s.t < s.dur);
-  updateArrows(dt); updateRanger(dt); motionFx(dt); BFX.update(dt); updateEvents(dt); updateTrials(dt);
+  updateArrows(dt); updateRanger(dt); motionFx(dt); BFX.update(dt); HFX.update(dt); updateEvents(dt); updateTrials(dt);
   for (const k of G.cracks || []) k.t += dt; if (G.cracks) G.cracks = G.cracks.filter(k => k.t < k.dur);
   for (const h of G.hits) h.t += dt; G.hits = G.hits.filter(h => h.t < h.dur);
   if (G.booms) { for (const b of G.booms) b.t += dt; G.booms = G.booms.filter(b => b.t < 1.4); }
