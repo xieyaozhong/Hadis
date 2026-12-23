@@ -276,5 +276,5 @@ const PXW = (function () {
     meta.hand = T(11, 3);
   });
 
-  return { hoard: welsh('hoard'), leg, ridge, serpHead, serpFace, VEN, VBL, FNG, diam };
+  return { hoard: welsh('hoard'), leg, tuck, wing, ridge, serpHead, serpFace, VEN, VBL, FNG, diam };
 })();

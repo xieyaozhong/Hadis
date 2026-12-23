@@ -114,7 +114,7 @@ const PB = (function () {
     });
   }
   /* 杜拉漢的巨劍：黑鐵劍身、綠色符文溝、骨質護手（握把在畫布中心） */
-  const SWORD = small(BZ.dullahan, () => finish((() => { const q = pen(17, 92, 0, -43); q.p([[-2, -36], [0, -41], [2, -36], [3, -8], [-3, -8]], '#3a3a4c').l(-2, -35, -3, -9, '#8a8aa4').r(-6, -8, 13, 2, BONE).d(-7, -9, BONE).d(7, -9, BONE).r(-1, -6, 3, 7, '#4a321e').e(0, 2, 1.6, 1.6, A3); return q.c; })()))();
+  let SWORD = small(BZ.dullahan, () => finish((() => { const q = pen(17, 92, 0, -43); q.p([[-2, -36], [0, -41], [2, -36], [3, -8], [-3, -8]], '#3a3a4c').l(-2, -35, -3, -9, '#8a8aa4').r(-6, -8, 13, 2, BONE).d(-7, -9, BONE).d(7, -9, BONE).r(-1, -6, 3, 7, '#4a321e').e(0, 2, 1.6, 1.6, A3); return q.c; })()))();
   (() => { const x = SWORD.getContext('2d'); x.fillStyle = G1; x.fillRect(8, 11, 1, 26); x.fillStyle = G2; for (let i = 0; i < 5; i++) x.fillRect(8, 13 + i * 5, 1, 2); })();
 
   /* ---------- 邪眼巴羅爾 ---------- */
@@ -145,7 +145,7 @@ const PB = (function () {
     });
   }
   /* 巴羅爾的戰錘：粗木柄、鐵箍石錘頭 */
-  const MAUL = small(BZ.balor, () => finish((() => { const q = pen(29, 104, 0, -49); q.r(-1, -34, 3, 42, '#5a3f28').r(-9, -46, 19, 13, '#6a6470').r(-11, -44, 2, 9, '#4a4654').r(10, -44, 2, 9, '#4a4654').r(-9, -41, 19, 2, GOLD2).p([[-2, -46], [0, -51], [2, -46]], BONE).r(-2, 6, 5, 3, GOLD2); return q.c; })()))();
+  let MAUL = small(BZ.balor, () => finish((() => { const q = pen(29, 104, 0, -49); q.r(-1, -34, 3, 42, '#5a3f28').r(-9, -46, 19, 13, '#6a6470').r(-11, -44, 2, 9, '#4a4654').r(10, -44, 2, 9, '#4a4654').r(-9, -41, 19, 2, GOLD2).p([[-2, -46], [0, -51], [2, -46]], BONE).r(-2, 6, 5, 3, GOLD2); return q.c; })()))();
 
   /* ---------- 克羅姆．克魯赫：黃金偶像的頭與一節節的金甲身軀 ---------- */
   const C1 = '#e0a83a', C2 = '#b07a24', C3 = '#ffd77a', BR = '#7a4a22', BLOOD = '#8a1420';
@@ -180,7 +180,7 @@ const PB = (function () {
     });
   }
   /* 尾巴尖端的一串骨鈴，會跟著身體的方向轉 */
-  const tailTip = pal => stack(17, 34, part => { const [A, D, L, S] = CP[pal]; part(q => q.p([[-4, 0], [4, 0], [3, -8], [-3, -8]], D).p([[-5, -7], [5, -7], [3, -15], [-3, -15]], A).p([[-3, -14], [3, -14], [0, -27]], S).l(-2, -11, 2, -11, L).l(-2, -4, 2, -4, L)); });
+  let TAILTIP = null; const tailTip = pal => TAILTIP ? TAILTIP(pal) : tailTip0(pal), tailTip0 = pal => stack(17, 34, part => { const [A, D, L, S] = CP[pal]; part(q => q.p([[-4, 0], [4, 0], [3, -8], [-3, -8]], D).p([[-5, -7], [5, -7], [3, -15], [-3, -15]], A).p([[-3, -14], [3, -14], [0, -27]], S).l(-2, -11, 2, -11, L).l(-2, -4, 2, -4, L)); });
 
   /* ---------- 三首火龍艾連．特雷亨 ---------- */
   const R1 = '#b42c1c', R2 = '#7c1812', R3 = '#e2602f', RS = '#96221a', BE = '#f0b452', BE2 = '#c47e2a', WM = '#8c1e18', WM2 = '#c9442c', HN = '#efe4c8', F1 = '#ff7a1a', F2 = '#ffd040', F3 = '#fff6c8';
@@ -287,7 +287,7 @@ const PB = (function () {
     });
   }
   /* 巨人之劍：寬劍身、金色護手與柄頭，劍身上一排發亮的盧恩文（握把在畫布中心） */
-  const GSWORD = small(BZ.beowulf, () => finish((() => { const q = pen(23, 112, 0, -51); q.p([[-4, -44], [0, -51], [4, -44], [4, -9], [-4, -9]], '#cfd8e6').l(0, -46, 0, -11, '#8a96aa').l(-3, -44, -3, -10, '#f4f8ff').r(-8, -9, 17, 3, BG).d(-9, -10, BG).d(9, -10, BG).r(-1, -6, 3, 9, BL).e(0, 5, 2.6, 2.6, BG); return q.c; })()))();
+  let GSWORD = small(BZ.beowulf, () => finish((() => { const q = pen(23, 112, 0, -51); q.p([[-4, -44], [0, -51], [4, -44], [4, -9], [-4, -9]], '#cfd8e6').l(0, -46, 0, -11, '#8a96aa').l(-3, -44, -3, -10, '#f4f8ff').r(-8, -9, 17, 3, BG).d(-9, -10, BG).d(9, -10, BG).r(-1, -6, 3, 9, BL).e(0, 5, 2.6, 2.6, BG); return q.c; })()))();
   (() => { const x = GSWORD.getContext('2d'); x.fillStyle = '#ffd76a'; for (let i = 0; i < 6; i++) { x.fillRect(12, 16 + i * 5, 1, 2); x.fillRect(11 + (i & 1) * 2, 17 + i * 5, 1, 1); } })();
 
   /* ---------- 凱思琳：蒙眼的佛摩爾預言王后 ---------- */
@@ -334,7 +334,7 @@ const PB = (function () {
     });
   }
   /* 標槍：骨白色槍桿、帶倒鉤的青銅槍尖，尖端沾著毒（握點在槍身中段） */
-  const JAVELIN = small(BZ.cethlenn, () => finish((() => { const q = pen(13, 96, 0, -43); q.r(-1, -32, 2, 72, '#d8c8a0').p([[0, -45], [3, -36], [1, -36], [1, -32], [-2, -32], [-2, -36], [-4, -36]], CB).r(-1, -30, 2, 3, CV).r(-1, 37, 2, 3, CB); return q.c; })()))();
+  let JAVELIN = small(BZ.cethlenn, () => finish((() => { const q = pen(13, 96, 0, -43); q.r(-1, -32, 2, 72, '#d8c8a0').p([[0, -45], [3, -36], [1, -36], [1, -32], [-2, -32], [-2, -36], [-4, -36]], CB).r(-1, -30, 2, 3, CV).r(-1, 37, 2, 3, CB); return q.c; })()))();
   (() => { const x = JAVELIN.getContext('2d'); x.fillStyle = '#8ef0a0'; x.fillRect(6, 4, 1, 3); x.fillRect(5, 7, 1, 2); x.fillRect(7, 7, 1, 2); })();
 
   /* ---------- 精靈女王烏娜 ---------- */
@@ -380,7 +380,7 @@ const PB = (function () {
     });
   }
   /* 月杖：白樺杖身，頂端一彎托著光珠的新月（左右對稱，轉到哪個方向都不必翻面）；握點在杖身下段 */
-  const STAFF = small(BZ.queen, () => finish((() => { const q = pen(21, 100, 0, -45); q.r(-1, -34, 2, 46, '#e8e4d8').d(0, -20, '#8a8478').d(-1, -6, '#8a8478').d(0, 6, '#8a8478').e(0, 12, 1.6, 1.6, QO).p([[-7, -46], [-6, -37], [-3, -33], [3, -33], [6, -37], [7, -46], [4, -39], [1, -36], [-1, -36], [-4, -39]], QO).p([[-1, -32], [-6, -29], [-1, -27]], '#7be08a').p([[1, -32], [6, -29], [1, -27]], '#7be08a').e(0, -42, 3, 3, '#eafff4'); return q.c; })()))();
+  let STAFF = small(BZ.queen, () => finish((() => { const q = pen(21, 100, 0, -45); q.r(-1, -34, 2, 46, '#e8e4d8').d(0, -20, '#8a8478').d(-1, -6, '#8a8478').d(0, 6, '#8a8478').e(0, 12, 1.6, 1.6, QO).p([[-7, -46], [-6, -37], [-3, -33], [3, -33], [6, -37], [7, -46], [4, -39], [1, -36], [-1, -36], [-4, -39]], QO).p([[-1, -32], [-6, -29], [-1, -27]], '#7be08a').p([[1, -32], [6, -29], [1, -27]], '#7be08a').e(0, -42, 3, 3, '#eafff4'); return q.c; })()))();
 
   /* ===================== 菁英小首領（十二名，造型與一般怪物不重複） ===================== */
   const mp = (f, pose, p) => { const mv = pose === 'move'; return { mv, B: Math.round(p.dn || 0) + (mv ? f & 1 : f === 1 || f === 2 ? 1 : 0), st: mv ? [-4, 0, 4, 0][f] : p.st || 0, sw: [0, 1, 0, -1][f] }; };   // p：姿勢參數（見下方 PS 表）
@@ -834,6 +834,9 @@ const PB = (function () {
   const api = { kinds: { dullahan: 1, balor: 1, dragon: 1, queen: 1, beowulf: 1, cethlenn: 1 }, top: e => Math.round((BZ[e.kind] || 1) * (e.kind === 'cethlenn' ? 90 : e.kind === 'beowulf' ? 78 : e.kind === 'dragon' ? 100 : e.kind === 'balor' ? 96 : e.kind === 'queen' ? 92 : e.mounted ? 88 : 62)) };
   dullahanFoot = small(BZ.dullahan, dullahanFoot); dullahanRide = small(BZ.dullahan, dullahanRide); queen = small(BZ.queen, queen); beowulf = small(BZ.beowulf, beowulf); balor = small(BZ.balor, balor); cethlenn = small(BZ.cethlenn, cethlenn);
   Object.assign(api, MINI_API);
+  /* 重畫過的造型（pxlords.js）從這裡換上去：座標與姿勢參數不變，畫法改用龍的那一套 */
+  const SETA = { dullahanFoot: v => { dullahanFoot = small(BZ.dullahan, v); }, dullahanRide: v => { dullahanRide = small(BZ.dullahan, v); }, queen: v => { queen = small(BZ.queen, v); }, beowulf: v => { beowulf = small(BZ.beowulf, v); }, balor: v => { balor = small(BZ.balor, v); }, cethlenn: v => { cethlenn = small(BZ.cethlenn, v); }, dragon: v => { dragon = v; }, cromHead: v => { cromHead = v; }, cromSeg: v => { cromSeg = v; }, tailTip: v => { TAILTIP = v; }, SWORD: v => { SWORD = v[0]; api.wep.SWORD = v[1]; }, MAUL: v => { MAUL = v[0]; api.wep.MAUL = v[1]; }, GSWORD: v => { GSWORD = v[0]; api.wep.GSWORD = v[1]; }, JAVELIN: v => { JAVELIN = v[0]; api.wep.JAVELIN = v[1]; }, STAFF: v => { STAFF = v[0]; api.wep.STAFF = v[1]; }, horseSpr: v => { api.horseSpr = v; }, headSpr: v => { api.headSpr = v; } };
+  api.art = o => { for (const k in o) SETA[k](o[k]); };
   /* e：敵人（或死亡殘影的快照）；(x,y)＝腳底的畫布座標；k＝從地面升起的比例 */
   const draw0 = api.drawRaw = function (c, e, t, x, y, flip, fl, al, k, ghost) {
     const wu = e.anim === 'windup', stk = e.anim === 'strike', mv = e.moving || (stk && e.mode === 'dir'), dir = flip ? -1 : 1, f4 = n => Math.floor((t + (e.t || 0)) * n) % 4, clip = ghost ? ghost.sq : k, live = clip >= 1, now = live && !ghost, K = PX.K;
@@ -915,15 +918,15 @@ const PB = (function () {
     if (e0.kind === 'crom') return cromWarm();
     const c = mk(260, 260).getContext('2d'), out = [];
     if (!e0.mini && api.kinds[e0.kind]) {                    // 首領：姿勢表裡的每個姿勢，加上姿勢之間的補間格
-const TR = kd => ({ ids: Object.keys(PS[kd]).filter(k => k !== '_'), pairs: [...pairsOf(kd)].map(q => q.split('>')) });
-      const each = (kd, make, idleF) => { const { ids, pairs } = TR(kd); for (const id of ids) for (const f of id === 'idle' ? [0, 1, 2, 3] : /^fly/.test(id) ? [0] : idleF) out.push(() => make(id, poseP(kd, id), f)); for (const [a, b] of pairs) for (const n of [1, 2]) out.push(() => make(a + '>' + b + n, mixP(poseP(kd, a), poseP(kd, b), n / 3), 0)); };
-      const H2 = [0, 2], k0 = e0.kind;
-      if (k0 === 'dullahan') { each(k0, (key, p, f) => get('df' + f + key + '00', () => dullahanFoot(f, key, p)), H2); for (let f = 0; f < 4; f++) out.push(() => get('df' + f + 'idle10', () => dullahanFoot(f, 'run', poseP(k0, 'idle')))); each(k0, (key, p, f) => get('dr' + f + key + '00', () => dullahanRide(f, p, false)), H2); for (let f = 0; f < 4; f++) for (const id of ['idle', 'dashS']) out.push(() => get('dr' + f + id + '10', () => dullahanRide(f, poseP(k0, id), true))); for (let f = 0; f < 4; f++) { out.push(() => api.horseSpr(f, true)); out.push(() => api.horseSpr(f)); out.push(() => get('df' + f + 'dashS10', () => dullahanFoot(f, 'run', poseP(k0, 'dashS')))); } for (const id of ['throwS', 'idle']) for (const f of [0, 1, 2, 3]) for (const [K1, fn] of [['df', p => dullahanFoot(f, id, p)], ['dr', p => dullahanRide(f, p, false)]]) out.push(() => get(K1 + f + id + '01', () => fn(Object.assign({}, poseP(k0, id), { nh: 1 })))); }
-      else if (k0 === 'balor') { for (const lid of [0, 1]) for (let f = 0; f < 4; f++) out.push(() => get('b' + f + 'walk' + lid, () => balor(f, 'walk', lid, poseP(k0, 'idle')))); each(k0, (key, p, f) => { const l = Math.round(p.eye); get('b' + f + key + l, () => balor(f, key, l, p)); for (const q of l < 1 ? [1, 2] : [2]) if (q === 1 || /roar/.test(key)) get('b' + f + key + q, () => balor(f, key, q, p)); }, H2); }
-      else if (k0 === 'dragon') for (const aw of [0, 1]) { for (let f = 0; f < 4; f++) out.push(() => get('dg' + f + 'walk' + aw, () => dragon(f, 'walk', aw, poseP(k0, 'idle')))); each(k0, (key, p, f) => get('dg' + f + key + aw, () => dragon(f, key, aw, p)), H2); }
-      else if (k0 === 'beowulf') for (const ar of [1, 0]) { const kd = ar ? 'beoA' : 'beoU'; for (let f = 0; f < 4; f++) { out.push(() => get('bw' + f + 'runidle' + ar, () => beowulf(f, 'run', ar, poseP(kd, 'idle')))); out.push(() => ar ? get('bw' + f + 'bash1', () => beowulf(f, 'bash', 1, poseP(kd, 'dashS'))) : get('bw' + f + 'rundashS0', () => beowulf(f, 'run', 0, poseP(kd, 'dashS')))); } for (const l of ['leap', 'plunge']) out.push(() => get('bw0leap' + l + ar, () => beowulf(0, 'leap', ar, poseP(kd, l)))); each(kd, (key, p, f) => get('bw' + f + 'x' + key + ar, () => beowulf(f, 'x', ar, p)), H2); }
-      else if (k0 === 'cethlenn') for (const ph of [0, 1]) { for (let f = 0; f < 4; f++) out.push(() => get('ce' + f + 'walk' + ph, () => cethlenn(f, 'walk', ph, poseP(k0, 'idle')))); each(k0, (key, p, f) => get('ce' + f + key + ph, () => cethlenn(f, key, ph, p)), H2); }
-      else if (k0 === 'queen') for (const ph of [0, 1]) each(k0, (key, p, f) => get('q' + f + key + ph, () => queen(f, ph, p)), [0, 1, 2, 3]);
+      const TR = kd => ({ ids: Object.keys(PS[kd]).filter(k => k !== '_'), pairs: [...pairsOf(kd)].map(q => q.split('>')) });
+      const S = (key, make) => out.push(step(key, make)), each = (kd, make, idleF) => { const { ids, pairs } = TR(kd); for (const id of ids) for (const f of id === 'idle' ? [0, 1, 2, 3] : /^fly/.test(id) ? [0] : idleF) make(id, poseP(kd, id), f); for (const [a, b] of pairs) for (const n of [1, 2]) make(a + '>' + b + n, mixP(poseP(kd, a), poseP(kd, b), n / 3), 0); };
+      const H2 = [0, 2], F4 = [0, 1, 2, 3], k0 = e0.kind;
+      if (k0 === 'dullahan') { each(k0, (key, p, f) => S('df' + f + key + '00', () => dullahanFoot(f, key, p)), H2); for (const f of F4) S('df' + f + 'idle10', () => dullahanFoot(f, 'run', poseP(k0, 'idle'))); each(k0, (key, p, f) => S('dr' + f + key + '00', () => dullahanRide(f, p, false)), H2); for (const f of F4) for (const id of ['idle', 'dashS']) S('dr' + f + id + '10', () => dullahanRide(f, poseP(k0, id), true)); for (const f of F4) { out.push(() => api.horseSpr(f, true)); out.push(() => api.horseSpr(f)); S('df' + f + 'dashS10', () => dullahanFoot(f, 'run', poseP(k0, 'dashS'))); } for (const id of ['throwS', 'idle']) for (const f of F4) { const p = Object.assign({}, poseP(k0, id), { nh: 1 }); S('df' + f + id + '01', () => dullahanFoot(f, id, p)); S('dr' + f + id + '01', () => dullahanRide(f, p, false)); } }
+      else if (k0 === 'balor') { for (const lid of [0, 1]) for (const f of F4) S('b' + f + 'walk' + lid, () => balor(f, 'walk', lid, poseP(k0, 'idle'))); each(k0, (key, p, f) => { const l = Math.round(p.eye); S('b' + f + key + l, () => balor(f, key, l, p)); for (const q of l < 1 ? [1, 2] : [2]) if (q === 1 || /roar/.test(key)) S('b' + f + key + q, () => balor(f, key, q, p)); }, H2); }
+      else if (k0 === 'dragon') for (const aw of [0, 1]) { for (const f of F4) S('dg' + f + 'walk' + aw, () => dragon(f, 'walk', aw, poseP(k0, 'idle'))); each(k0, (key, p, f) => S('dg' + f + key + aw, () => dragon(f, key, aw, p)), H2); }
+      else if (k0 === 'beowulf') for (const ar of [1, 0]) { const kd = ar ? 'beoA' : 'beoU'; for (const f of F4) { S('bw' + f + 'runidle' + ar, () => beowulf(f, 'run', ar, poseP(kd, 'idle'))); if (ar) S('bw' + f + 'bash1', () => beowulf(f, 'bash', 1, poseP(kd, 'dashS'))); else S('bw' + f + 'rundashS0', () => beowulf(f, 'run', 0, poseP(kd, 'dashS'))); } for (const l of ['leap', 'plunge']) S('bw0leap' + l + ar, () => beowulf(0, 'leap', ar, poseP(kd, l))); each(kd, (key, p, f) => S('bw' + f + 'x' + key + ar, () => beowulf(f, 'x', ar, p)), H2); }
+      else if (k0 === 'cethlenn') for (const ph of [0, 1]) { for (const f of F4) S('ce' + f + 'walk' + ph, () => cethlenn(f, 'walk', ph, poseP(k0, 'idle'))); each(k0, (key, p, f) => S('ce' + f + key + ph, () => cethlenn(f, key, ph, p)), H2); }
+      else if (k0 === 'queen') for (const ph of [0, 1]) each(k0, (key, p, f) => S('q' + f + key + ph, () => queen(f, ph, p)), F4);
       return out;
     }
     const k1 = e0.mini ? e0.mini.id : FORMS[e0.kind] ? e0.kind : null;
@@ -943,7 +946,7 @@ const TR = kd => ({ ids: Object.keys(PS[kd]).filter(k => k !== '_'), pairs: [...
   };
   const FORMS = {};                                         // 會換外形的首領：代號 → 牠的各種外形
   api.kit = { ds: () => DS, mk, pen, stack, finish, sst, mp, arm2, wpn, bez, quadLeg, FLAT, INK, MA, SC, PS, FORMS, get, blit, wield, glow, white, small, shrink };
-  api.cacheSize = () => Object.keys(cache).length; api.cacheKeys = () => Object.keys(cache);
+  api.cacheSize = () => Object.keys(cache).length; api.cacheMem = () => { let m = 0; for (const k in cache) m += cache[k].width * cache[k].height * 4; return m / 1048576; }; api.cacheKeys = () => Object.keys(cache);
   const live = (e, k, ghost) => !ghost && k >= 1 && e.x !== undefined && !e.warm;
   const lay = (c, e, x, y, flip, fn) => {                  // 起跳往上移、後仰繞著後腳轉
     const m = M, up = m ? Math.round(m.up) : 0; if (m) m.y = y - up; if (!m || !m.tl) return fn(y - up); const d = flip ? -1 : 1, air = (e.z || 0) * PX.K, X = x - d * (air > 10 ? 0 : 20), Y = y - (air > 10 ? air + 40 : 0);
@@ -986,7 +989,7 @@ const TR = kd => ({ ids: Object.keys(PS[kd]).filter(k => k !== '_'), pairs: [...
     return out;
   };
   /* 倒下：黃金從尾巴往頭褪成灰石，一節一節崩碎，最後才輪到面具 */
-  api.cromSpr = { seg: (r, v) => get('cs' + r + v + 0, () => cromSeg(r, v, 0)), head: (f, j, v) => get('ch' + f + j + v + 0, () => cromHead(f, j, v, 0)) };   // 場地大招借用的蛇身與蛇頭
+  api.cromSpr = { seg: (r, v, p) => get('cs' + r + v + (p || 0), () => cromSeg(r, v, p || 0)), head: (f, j, v, p) => get('ch' + f + j + v + (p || 0), () => cromHead(f, j, v, p || 0)) };   // 場地大招借用的蛇身與蛇頭
   api.cromFall = e => { const K = PX.K, c = e._c || { lift: 0 }, n = e.segs.length, list = e.segs.map((s, i) => ({ x: s.x * K, y: s.y * K, r: Math.max(5, Math.round(s.r * K)), i, at: 0.55 + (n - 1 - i) * 0.095, z: c.lift * ([0.7, 0.42, 0.2, 0.07][i] || 0) })); list.push({ x: e.x * K, y: e.y * K, r: 17, head: true, i: -1, at: 0.75 + n * 0.095, z: c.lift }); list.sort((a, b) => a.y - b.y); return { crom: true, t: 0, T: 0.75 + n * 0.095 + 1.1, x: e.x * K, y: e.y * K, list, bits: [] }; };
   api.cromFallStep = (q, dt) => {
     q.t += dt; for (const o of q.list) if (!o.gone && q.t > o.at) { o.gone = true; const n = o.head ? 60 : 13; for (let i = 0; i < n; i++) { const a = rand(TAU), v = rand(8, o.head ? 70 : 38); q.bits.push({ x: o.x + rand(-o.r, o.r) * 0.7, y: o.y, z: rand(2, o.r * 1.9), vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6, vz: rand(20, o.head ? 130 : 85), s: i % 4 ? 1 + (i & 1) : 3, col: ['#8f8a80', '#67635c', '#b4aea2', '#e0a83a', '#ffd77a'][i % 5], t: 0, l: rand(0.7, 1.5) }); } if (o.head) { shake(10); Sfx.play('explode'); } else if (o.i % 3 === 0) Sfx.play('hit'); }
@@ -996,7 +999,7 @@ const TR = kd => ({ ids: Object.keys(PS[kd]).filter(k => k !== '_'), pairs: [...
     for (const o of q.list) { if (o.gone) continue; const stone = q.t > o.at - 0.42, jit = q.t > o.at - 0.2 ? Math.round(Math.sin(q.t * 80 + o.i) * 1.4) : 0, x = Math.round(PX.ox + o.x) + jit, y = Math.round(PX.oy + o.y), z = Math.round(o.z * (1 - Math.min(1, q.t / 0.3) ** 2)); shadow(c, x, y, o.r); const p = stone ? 2 : 1; M = null; blit(c, o.head ? get('ch02' + '0' + p, () => cromHead(0, 2, 0, p)) : get('cs' + o.r + (o.i & 1) + p, () => cromSeg(o.r, o.i & 1, p)), x, y - z + (o.head ? 2 : 0), false, 1, 1, q.t < 0.06); }
     for (const b of q.bits) { c.globalAlpha = Math.min(1, (b.l - b.t) * 3); c.fillStyle = b.col; c.fillRect(Math.round(PX.ox + b.x), Math.round(PX.oy + b.y - b.z), b.s, b.s); } c.globalAlpha = 1;
   };
-  const cromWarm = () => { const out = []; for (const p of [0, 1]) { for (const v of [0, 1, 2]) for (const j of [0, 1, 2]) for (const f of [0, 1]) out.push(() => get('ch' + f + j + v + p, () => cromHead(f, j, v, p))); for (let r = 5; r <= 14; r++) for (const v of [0, 1]) out.push(() => get('cs' + r + v + p, () => cromSeg(r, v, p))); } return out; };
+  const cromWarm = () => { const out = []; for (const p of [0, 1]) { for (const v of [0, 1, 2]) for (const j of [0, 1, 2]) for (const f of [0, 1]) out.push(step('ch' + f + j + v + p, () => cromHead(f, j, v, p))); for (let r = 5; r <= 14; r++) for (const v of [0, 1]) out.push(step('cs' + r + v + p, () => cromSeg(r, v, p))); } return out; };
   /* 測試用：把首領的幾個姿勢排成一張圖 */
   api.sheet = function (k, who, ph) {                        // 把某位首領姿勢表裡的每個姿勢排成一張圖（含武器）
     const kd = who === 'beowulf' ? (ph ? 'beoU' : 'beoA') : who === 'ride' ? 'dullahan' : who || 'dullahan', ids = Object.keys(PS[kd]).filter(q => q !== '_'), CW = kd === 'dragon' ? 180 : 140, CH = kd === 'dragon' ? 134 : 130, N = kd === 'dragon' ? 6 : 8, W = kd === 'dullahan' ? SWORD : kd === 'balor' ? MAUL : kd === 'beoA' ? GSWORD : kd === 'cethlenn' ? JAVELIN : kd === 'queen' ? STAFF : null;

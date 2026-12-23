@@ -86,6 +86,16 @@ const DGA = (function () {
         for (let n = 0; n <= nv; n++) { const t = n / nv, lt = l0 + (l1 - l0) * t * t + (t > 0.94 ? 0.12 : 0) - 0.04, vn = t > 0.3 && t < 0.92 ? 0.5 + 0.16 * Math.sin(t * 6 + sd) : 9, br = t > 0.52 && t < 0.86 ? 0.24 + 0.1 * Math.sin(t * 9 + sd * 2) : 9, mu = Math.min(nu, Math.max(4, Math.ceil(Math.max(wide(R(t * K)), wide(R(t * (1 - sag) * K))) * 1.7)));   // 越靠近根部越窄，取樣跟著變少
           for (let m = 0; m <= mu; m++) { const u = m / mu, sn = SNP[u * 256 + 0.5 | 0], k = t * (1 - sag * sn) * K + 0.5 | 0, i = FL(FX[k] + (GX[k] - FX[k]) * u), j = FL(FY[k] + (GY[k] - FY[k]) * u); if (i < 0 || j < 0 || i >= w || j >= h) continue; let l = lt + (u < 0.5 ? 1 : -0.55) * fold * (1 - sn) + sn * 0.08; if (Math.abs(u - vn) < v1 || Math.abs(u - br) < v2 || Math.abs(u - 1 + br) < v2) l += vk; C[j * w + i] = tone(M, l, i, j); } } gr(FL(x0), FL(y0), FL(x1) + 1, FL(y1) + 1); return g;
       },
+      /* 垂下來的布：T 上緣、B 下襬（都由左到右）。o：n 幾道摺、ph 摺的位置、tw 往下時摺歪多少、amp 摺多深、l 亮度、sd 左右明暗差、hem [材質, 佔幾成] 滾邊、tear 破爛程度、bow 中間往外鼓多少、mark(u,t) 花紋 */
+      drape(T, B, M, o) {
+        o = o || {}; const at = (P, u) => { const n = P.length - 1, i = Math.min(n - 1, FL(u * n)), k = u * n - i; return [P[i][0] + (P[i + 1][0] - P[i][0]) * k, P[i][1] + (P[i + 1][1] - P[i][1]) * k]; }, span = P => { let s = 0; for (let i = 1; i < P.length; i++) s += hyp(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); return s; };
+        const n = o.n === undefined ? 4 : o.n, ph = o.ph || 0, tw = o.tw || 0, amp = o.amp === undefined ? 0.2 : o.amp, base = o.l === undefined ? 0.46 : o.l, sd = o.sd === undefined ? 0.26 : o.sd, tear = o.tear || 0, bow = o.bow || 0, nu = Math.max(4, Math.ceil(Math.max(span(T), span(B)) * z * 1.6)), ln = Math.max(...[0, 0.5, 1].map(u => { const a = at(T, u), b = at(B, u); return hyp(b[0] - a[0], b[1] - a[1]); })), nv = Math.max(4, Math.ceil(ln * z * 1.6));
+        for (let m = 0; m <= nu; m++) { const u = m / nu, a = at(T, u), b = at(B, u), cut = 1 - tear * (0.5 + 0.5 * Math.sin(u * 23 + ph * 7) * Math.sin(u * 9.7 + 2 + ph * 3)) - (tear ? hash(FL(u * nu / 2.2), 7 + FL(ph * 9)) * tear * 0.5 : 0);
+          for (let k = 0; k <= nv; k++) { const t = k / nv; if (t > cut) break; const bw = bow * Math.sin(t * Math.PI * 0.9) * (u - 0.5) * 2, i = FL(X(a[0] + (b[0] - a[0]) * t + bw)), j = FL(Y(a[1] + (b[1] - a[1]) * t)); if (i < 0 || j < 0 || i >= w || j >= h) continue; const f = Math.sin((u * n + ph + tw * t) * 6.2832); let l = base + amp * (0.3 + 0.7 * t) * (f > 0 ? f : f * 1.15) + (0.5 - u) * sd - 0.07 * t, mt = M; if (o.hem && t > (1 - o.hem[1]) * Math.min(1, cut + 0.02)) { mt = o.hem[0]; l += 0.08; } if (o.mark) { const q = o.mark(u, t, f); if (q) { if (q.p) mt = q; else l += q; } } C[j * w + i] = tone(mt, l, i, j); gr(i, j, i + 1, j + 1); } }
+        return g;
+      },
+      /* 一條火舌：根部白熱、往尖端變暗變細；P 是走向，粗細照給的 */
+      flame(P, M, o) { return g.tube(P, M, Object.assign({ amb: 1.02, gain: 0.12, grad: (s, L, v) => -0.78 * Math.pow(s / L, 0.9) - Math.abs(v) * 0.2 }, o)); },
       cut(x, y, W, H) { const a = R(X(x)), b = R(Y(y)); for (let j = Math.max(0, b); j < Math.min(h, b + R(H * z)); j++) for (let i = Math.max(0, a); i < Math.min(w, a + R(W * z)); i++) C[j * w + i] = 0; return g; }
     }; return g;
   }
