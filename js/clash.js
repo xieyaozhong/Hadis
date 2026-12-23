@@ -64,7 +64,7 @@ const CL = (function () {
   }
   const need = e => (e.boss ? 34 : 38) * (1 + (e.dnN || 0) * 0.15);
   function poise(e, dmg, o) {                                // 架勢：打掉的血量越多漲越快，終結技、反擊漲得更多
-    if (e.dn > G.t || e.brk || e.hp <= 0) return; e.po = (e.po || 0) + dmg / e.maxHp * 100 * (o.ctr ? 2.2 : o.final || o.mv === 'spc' ? 1.4 : 1); e.poT = G.t + 3; if (e.po >= need(e)) { e.po = need(e); e.brk = true; Sfx.at('shellhit', e, 1); BFX.act({ x: e.x, y: e.y + 90, dur: 0.4, draw(c, k) { const [X, Y] = P2(e.x, e.y, 30), r = 8 + easeO(k) * (e.r * K + 16); c.globalAlpha = 1 - k; HFX.ring(c, X, Y, r, r, '#ffd76a'); HFX.ring(c, X, Y, r * 0.7, r * 0.7, '#ffffff'); c.globalAlpha = 1; } }); }
+    if (e.dn > G.t || e.brk || e.hp <= 0 || e.pmv === 1) return; e.po = (e.po || 0) + dmg / e.maxHp * 100 * (o.ctr ? 2.2 : o.final || o.mv === 'spc' ? 1.4 : 1); e.poT = G.t + 3; if (e.po >= need(e)) { e.po = need(e); e.brk = true; Sfx.at('shellhit', e, 1); BFX.act({ x: e.x, y: e.y + 90, dur: 0.4, draw(c, k) { const [X, Y] = P2(e.x, e.y, 30), r = 8 + easeO(k) * (e.r * K + 16); c.globalAlpha = 1 - k; HFX.ring(c, X, Y, r, r, '#ffd76a'); HFX.ring(c, X, Y, r * 0.7, r * 0.7, '#ffffff'); c.globalAlpha = 1; } }); }
   }
   /* 跪倒：由首領的腳本在兩招之間呼叫，不會打斷飛在半空的動作 */
   function* down(e) {

@@ -113,7 +113,7 @@ const BOSS_AI = {
     for (;;) {
       const P = G.P, ph = b.hp < b.maxHp * 0.5 ? 1 : 0;
       if (!b.mounted && b.hp < b.maxHp * 0.6) {
-        b.mode = 'still'; b.anim = 'roar'; b.inv = 1.6; foeRoar(b); Sfx.play('spawn'); Story.bark('dullahan', '來吧，我的黑馬——把他踏進土裡！', 'a');
+        yield* PMV.run(b, 'dullahan'); b.mode = 'still'; b.anim = 'roar'; b.inv = 1.6; foeRoar(b); Sfx.play('spawn'); Story.bark('dullahan', '來吧，我的黑馬——把他踏進土裡！', 'a');
         b.sx = clamp(b.x + 70, 90, G.room.W - 90); b.sy = clamp(b.y - 40, 90, G.room.H - 90); b.steedT = 0; G.rings.push({ x: b.sx, y: b.sy, r: 150, t: 0, dur: 1.2, color: '#b8ff7a', fill: true });
         yield 1.35; flashScreen('#b8ff7a', 0.35, 0.45); boomFx(b.x, b.y, 220, '#b8ff7a'); b.mounted = true; b.speed *= 1.3; b.r = 42; burst(b.x, b.y, 16, '#b8ff7a'); shake(8);
       }
@@ -138,7 +138,7 @@ const BOSS_AI = {
      標槍落地後毒爆；預言印記跟著主角走、最後半秒才定住；標槍雨一排排壓過來，每排只留一個缺口；貼太近會被槍桿掃開。
      血量歸零後揭下眼罩進入第二階段：標槍一次三支、印記定住後再炸外圈，並多一招繞著主角瞬移連擲的「命運之線」 */
   *cethlenn(b) {
-    const m = b.dmgMul, room = G.room, VEN = '#8ef0a0', SEA = '#7fd8e8', FATE = '#c9a8ff'; yield b.phase ? 0.2 : 1.6; let sum = 0;
+    const m = b.dmgMul, room = G.room, VEN = '#8ef0a0', SEA = '#7fd8e8', FATE = '#c9a8ff'; yield b.phase ? 0.5 : 1.6; if (b.phase) yield* PMV.run(b, 'cethlenn'); let sum = 0;
     const lead = t => { const P = G.P; return { x: clamp(P.x + P.vx * t, 50, room.W - 50), y: clamp(P.y + P.vy * t, 50, room.H - 50) }; };
     function* javelins(n, wind, ph) {
       for (let i = 0; i < n; i++) {
@@ -206,7 +206,7 @@ const BOSS_AI = {
       const ph = b.hp < b.maxHp * 0.5 ? 1 : 0;
       if (ph && !broke) {                                         // 劍斷了：碎片四散，從此空手
         broke = true; b.phase = 1; flashScreen('#bcd6ff', 0.45, 0.5); boomFx(b.x, b.y, 240, '#bcd6ff'); b.mode = 'still'; b.anim = 'roar'; b.inv = 1.4; b.speed *= 1.2; foeRoar(b); Sfx.at('barbs', b, 1.3); shake(14); Story.bark('beowulf', SCRIPT.boss.beowulf.phase, 'a');
-        for (let i = 0; i < 10; i++) shoot(b, i / 10 * TAU + 0.2, 300, 8 * m, { color: STEEL, r: 7 }); burst(b.x, b.y, 26, STEEL, { s1: 420 }); ringFx(b.x, b.y, 260, STEEL, 0.5, true); yield 1.4;
+        for (let i = 0; i < 10; i++) shoot(b, i / 10 * TAU + 0.2, 300, 8 * m, { color: STEEL, r: 7 }); burst(b.x, b.y, 26, STEEL, { s1: 420 }); ringFx(b.x, b.y, 260, STEEL, 0.5, true); yield 1.4; yield* PMV.run(b, 'beowulf');
       }
       b.mode = 'chase'; b.anim = null; yield rand(0.45, 0.9) * (ph ? 0.65 : 1);
       const d = dist(b, G.P), r = Math.random();
@@ -239,7 +239,7 @@ const BOSS_AI = {
     const m = b.dmgMul, room = G.room, PINK = '#ffb8e6', MINT = '#9ff5d0', GOLD = '#ffe08a', DUSK = '#c9a8ff'; yield 1.4; let sum = 0, woke = false;
     for (;;) {
       const ph = b.hp < b.maxHp * 0.5 ? 1 : 0; b.phase = ph;
-      if (ph && !woke) { woke = true; b.mode = 'still'; b.anim = 'roar'; b.inv = 1.3; foeRoar(b); shake(8); flashScreen('#c9a8ff', 0.4, 0.5); boomFx(b.x, b.y, 240, '#c9a8ff'); Story.bark('queen', SCRIPT.boss.queen.phase, 'a'); ringFx(b.x, b.y, 320, DUSK, 0.7, true); burst(b.x, b.y, 30, DUSK, { s1: 380 }); yield 1.3; }
+      if (ph && !woke) { woke = true; b.mode = 'still'; b.anim = 'roar'; b.inv = 1.3; foeRoar(b); shake(8); flashScreen('#c9a8ff', 0.4, 0.5); boomFx(b.x, b.y, 240, '#c9a8ff'); Story.bark('queen', SCRIPT.boss.queen.phase, 'a'); ringFx(b.x, b.y, 320, DUSK, 0.7, true); burst(b.x, b.y, 30, DUSK, { s1: 380 }); yield 1.3; yield* PMV.run(b, 'queen'); }
       if (sum < 2 && b.hp < b.maxHp * (sum ? 0.3 : 0.72)) { sum++; b.mode = 'still'; b.anim = 'roar'; summon(sum > 1 ? 'stag' : 'elf', b, 2, 230); if (sum === 1) Story.bark('queen', SCRIPT.boss.queen.mid, 'n'); yield 1; }
       b.mode = 'keep'; b.anim = null; yield rand(0.7, 1.3) * (ph ? 0.65 : 1);
       const opts = ph ? ['petals', 'thorns', 'ring', 'blink', 'rade'] : ['petals', 'thorns', 'ring', 'blink'];
@@ -271,7 +271,7 @@ const BOSS_AI = {
     const m = b.dmgMul, room = G.room, turn = (a, c, k) => { let d = (c - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return a + clamp(d, -k, k); }; yield 1.5; let woke = false;
     for (;;) {
       const ph = b.hp < b.maxHp * 0.5 ? 1 : 0; b.phase = ph;
-      if (ph && !woke) { woke = true; b.mode = 'still'; b.anim = 'roar'; b.inv = 1.2; foeRoar(b); shake(12); flashScreen('#ff7a2a', 0.4, 0.5); boomFx(b.x, b.y, 260, '#ff7a2a'); Story.bark('cael', '另外兩顆頭也醒了——', 'a'); for (let i = 0; i < 12; i++) shoot(b, i / 12 * TAU, 230, 8 * m, { color: '#ff8a3c' }); yield 1.2; }
+      if (ph && !woke) { woke = true; b.mode = 'still'; b.anim = 'roar'; b.inv = 1.2; foeRoar(b); shake(12); flashScreen('#ff7a2a', 0.4, 0.5); boomFx(b.x, b.y, 260, '#ff7a2a'); Story.bark('cael', '另外兩顆頭也醒了——', 'a'); for (let i = 0; i < 12; i++) shoot(b, i / 12 * TAU, 230, 8 * m, { color: '#ff8a3c' }); yield 1.2; yield* PMV.run(b, 'dragon'); }
       b.mode = 'chase'; b.anim = null; b.breath = 0; yield rand(1.0, 1.8) * (ph ? 0.7 : 1);
       const r = Math.random(), d = dist(b, G.P);
       if (d < 230 && r < 0.3) {                                       // 甩尾：身邊一整圈
@@ -302,14 +302,14 @@ const BOSS_AI = {
     const m = b.dmgMul, room = G.room; yield 1.5; let sum = 0;
     for (;;) {
       const ph = b.hp < b.maxHp * 0.5 ? 1 : 0;
-      if (sum < 1 && ph) { sum++; b.mode = 'still'; b.anim = 'roar'; foeRoar(b); shake(10); summon('hound', b, 4, 200); Story.bark('crom', SCRIPT.boss.crom.mid, 'a'); yield 1.2; }
+      if (sum < 1 && ph) { sum++; b.mode = 'still'; b.anim = 'roar'; foeRoar(b); shake(10); Story.bark('crom', SCRIPT.boss.crom.mid, 'a'); yield 0.8; yield* PMV.run(b, 'crom'); summon('hound', b, 4, 200); yield 0.4; }
       b.mode = 'serpent'; b.anim = null; b.orb = angDiff(b.head, angTo(b, G.P)) > 0 ? -1 : 1; b.sspeed = b.speed * (ph ? 1.4 : 1.1); yield rand(1.6, 2.6) * (ph ? 0.7 : 1);
       const r = Math.random();
       if (r < 0.34) yield* BMV.devour(b, ph); else if (r < 0.68) yield* BMV.slither(b, ph); else yield* BMV.scales(b, ph);
     }
   },
   *balor(b) {
-    const m = b.dmgMul, room = G.room; yield 1.7; let sum = 0;
+    const m = b.dmgMul, room = G.room; yield b.phase ? 0.6 : 1.7; if (b.phase) yield* PMV.run(b, 'balor'); let sum = 0;
     for (;;) {
       const ph = b.phase, P = G.P;
       if (!ph && sum < 1 && b.hp < b.maxHp * 0.55) { sum++; b.mode = 'still'; b.anim = 'roar'; foeRoar(b); summon('sluagh', b, 2); summon('banshee', b, 1, 260); Story.bark('balor', SCRIPT.boss.balor.mid, 'a'); yield 1; }

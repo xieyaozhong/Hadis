@@ -166,6 +166,7 @@ const PXS = (() => {
   function pointer(c, o, col, w, h) { const [x, y] = P2(o.x, o.y, 20), m = 13, top = 74; if (x > 2 && x < w - 2 && y > top - 14 && y < h - 4) return; const X = clamp(x, m, w - m), Y = clamp(y, top, h - m - 4), a = Math.atan2(y - Y || y - h / 2, x - X || x - w / 2), p = Math.sin(G.t * 6) * 1.5; const tri = (r, cl) => { const cs = Math.cos(a), sn = Math.sin(a), pt = (u, v) => [X + cs * (u + p) - sn * v, Y + sn * (u + p) + cs * v]; c.fillStyle = cl; c.beginPath(); c.moveTo(...pt(7 + r, 0)); c.lineTo(...pt(-5 - r, -6 - r)); c.lineTo(...pt(-2, 0)); c.lineTo(...pt(-5 - r, 6 + r)); c.closePath(); c.fill(); }; tri(2, INK); tri(0, col); }
 
   return {
+    pointer,
     ground(c, t) {
       const room = G.room; for (const h of room.mv) if (h.k === 'crumb') crumb(c, h, t); else if (h.k === 'wind') wind(c, h, t); else if (h.k === 'roll') groove(c, h, t); for (const h of room.mv) if (h.k === 'ferry') ferry(c, h, t);
       if (room.q && room.q.sh) tide(c, room.q, t); if (room.dance) danceG(c, room.dance, t, room); if (room.herd) herdG(c, room.herd, t, room);

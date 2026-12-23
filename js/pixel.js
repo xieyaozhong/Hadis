@@ -741,15 +741,15 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
       const [x, y] = tc.wall === 'y' ? P2(tc.p, 0, 58) : P2(-6, tc.p, 10), f = Math.floor(t * 9 + tc.p) % 3; c.fillStyle = '#2a2026'; c.fillRect(x - 1, y + 2, 3, 5); c.fillStyle = pal.glow; c.fillRect(x - 2, y - 3 - (f === 1 ? 1 : 0), 5, 5); c.fillStyle = '#fff3c0'; c.fillRect(x - 1, y - 1, 3, 3); c.fillRect(x, y - 4 - (f === 2 ? 1 : 0), 1, 2);
       c.globalCompositeOperation = 'lighter'; c.fillStyle = rgba(pal.glow, 0.1 + 0.03 * f); c.beginPath(); c.arc(x, y + 4, 16, 0, TAU); c.fill(); c.globalCompositeOperation = 'source-over';
     }
-    hazGround(c, t); PXS.ground(c, t);
+    hazGround(c, t); PXS.ground(c, t); PMV.ground(c, t);
     drawGround(t);                                          // 預警圈、熔岩、召喚陣沿用向量畫法，畫在低解析度上自然成了像素
     c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = false; BFX.ground(c);
     const list = [], now = new Set(); BFX.tall(c, list);
     for (const p of room.pillars) {
       const dy = p.y - P.y, hide = !P.dead && dy > 0 && dy < 130 && Math.abs(p.x - P.x) < p.r + 22; p.a = lerp(p.a === undefined ? 1 : p.a, hide ? 0.4 : 1, 0.2);
-      list.push({ y: p.y, f: () => { const [x, y] = P2(p.x, p.y), s = p.px; if (!s) return; shadow(c, x, y - 1, s.width * 0.5); c.globalAlpha = p.a; c.drawImage(s, x - (s.width >> 1), y - s.height + 3); c.globalAlpha = 1; } });
+      list.push({ y: p.y, f: () => { const [x, y] = P2(p.x, p.y), s = p.px; if (!s) return; shadow(c, x, y - 1, s.width * 0.5); c.globalAlpha = p.dim ? 0.25 : p.a; const fu = p.fall ? p.fall.u() : 0; if (fu) { const vx = Math.cos(p.fall.a) * fu, vy = lerp(-1, Math.sin(p.fall.a) * 0.8, fu); c.save(); c.transform(1, 0, -vx, -vy, x, y); c.drawImage(s, -(s.width >> 1), 3 - s.height); c.restore(); } else c.drawImage(s, x - (s.width >> 1), y - s.height + 3); c.globalAlpha = 1; } });
     }
-    hazTall(c, t, list); terrainTall(c, t, list); PXS.tall(c, t, list);
+    hazTall(c, t, list); terrainTall(c, t, list); PXS.tall(c, t, list); PMV.tall(c, t, list);
     for (const o of room.objs) list.push({ y: o.y, f: () => {
       const [x, y] = P2(o.x, o.y);
       if (o.kind === 'npctalk') return;
@@ -762,7 +762,7 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
       now.add(e); e._px = { form: e.form, def: e.def, hitAng: e.hitAng, hitCol: e.hitCol, phase: e.phase, mounted: e.mounted, last: e.last, fled: e.fled || e.passive, fell: e.fell, _wr: e._wr, kind: e.kind, x: e.x, y: e.y, r: e.r, t: e.t, facing: e.facing, elite: e.elite, mini: e.mini, boss: e.boss, moving: false, state: 'active', alpha: 1, flash: 0 };
       if (e.segs) { for (const q of e.parts ? DR.parts(c, e, t) : PB.cromParts(c, e, t, P2, shadow)) list.push(q); } else list.push({ y: e.y + ((e.z || 0) > 30 ? 900 : 0), f: () => drawEnemy(c, e, t) });   // 飛在天上的蓋過地面上的一切
     }
-    if (PX.prev) for (const e of PX.prev) if (!now.has(e) && e._px) dying.push(e.segs && !e.parts ? PB.cromFall(e) : newCorpse(Object.assign(e._px, { x: e.x, y: e.y, hitAng: e.hitAng, hitCol: e.hitCol, fell: e.fell, fled: e.fled || e.passive, phase: e.phase, kEl: e.kEl, kMv: e.kMv, kCut: e.kCut }), t));   // 剛倒下的敵人：死因要用當下的，不能用上一格的
+    if (PX.prev) for (const e of PX.prev) if (!now.has(e) && e._px && !e.pm) dying.push(e.segs && !e.parts ? PB.cromFall(e) : newCorpse(Object.assign(e._px, { x: e.x, y: e.y, hitAng: e.hitAng, hitCol: e.hitCol, fell: e.fell, fled: e.fled || e.passive, phase: e.phase, kEl: e.kEl, kMv: e.kMv, kCut: e.kCut }), t));   // 剛倒下的敵人：死因要用當下的，不能用上一格的
     PX.prev = now;
     const ddt = clamp(t - (PX.lt === undefined ? t : PX.lt), 0, 0.05); PX.lt = t;
     for (let i = dying.length - 1; i >= 0; i--) { const q = dying[i]; if (q.crom) PB.cromFallStep(q, ddt); else stepCorpse(q, ddt); if (q.t > q.T) { dying.splice(i, 1); continue; } list.push({ y: q.y / K - (q.t > 0.25 ? 14 : 0), f: () => q.crom ? PB.cromFallDraw(c, q, shadow) : drawCorpse(c, q) }); }
@@ -772,7 +772,7 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     list.push({ y: P.y, f: () => { const hp = CL.heroPose(P, t); if (hp) { const [, Y] = P2(P.x, P.y); c.save(); c.transform(1, 0, -hp.ln, 1, hp.ln * Y, -hp.z); } drawPlayer(c, P, t); if (hp) c.restore(); CL.heroOver(c, P, t); } });   // 被打中時整個人往後仰、重擊會離地
     if (warmQ.length) { const t0 = performance.now(); while (warmQ.length && performance.now() - t0 < 3) warmQ.shift()(); }
     DV.list(list, c, t); list.sort((p, q) => p.y - q.y); for (const it of list) { it.f(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
-    HFX.draw(c, t); PXS.over(c, t); JX.warn(c, t); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+    HFX.draw(c, t); PXS.over(c, t); PMV.over(c, t); JX.warn(c, t); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
   };
   PX.sheet = function (k) {                                  // 測試用：所有程式繪製的角色（站立與跑步各一格）
     const names = Object.keys(Q), c = mk(names.length * 44 * k / 2 | 0, 2 * 62 * k), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.fillStyle = '#2a3a34'; x.fillRect(0, 0, c.width, c.height);

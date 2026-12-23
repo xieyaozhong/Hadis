@@ -88,7 +88,8 @@
     if (a === 'kill') { G.P.eaten = G.P.venom = null; for (const o of [e.tw, e]) if (o && !o.dead) { o.inv = 0; o.onZero = null; damageEnemy(o, o.hp + 10, {}); } return; }   // 秒殺連第二階段都跳過
     if (e.tw && !e.tw.dead) { const v = Math.random() < 0.5 ? e : e.tw; v.inv = 0; e.tw.inv = 0; v.def.fly = false; damageEnemy(v, v.hp + 10, {}); return; }   // 雙龍：讓其中一條先倒，看另一條吞下牠
     if (e.onZero && !e.phase) damageEnemy(e, e.hp + 10, {});      // 巴羅爾、凱思琳：直接進第二階段
-    else { e.hp = Math.min(e.hp, Math.round(e.maxHp * 0.49)); notice('血量降到一半以下', '#ffd76a'); }
+    else if (e.pmv) notice('這一場的場地招式放過了，按「重來」再看一次', '#ffd76a');
+    else { const k = e.kind === 'meiche' && e.hearts === 3 ? 0.6 : { dullahan: 0.59, oilliph: 0.44, caoranach: 0.35, meiche: 0.33 }[e.kind] || 0.49; e.hp = Math.min(e.hp, Math.round(e.maxHp * k)); notice(e.kind === 'meiche' && k > 0.5 ? '先碎一顆心，再按一次就會變身' : '等牠收完這一招就會轉階段', '#ffd76a'); }
   });
   setInterval(() => { const el = document.getElementById('bt-t'); if (el && T.stat && G.run && G.run.test && G.state === 'play') el.textContent = fmt(G.t - T.stat.t0) + (T.stat.hits ? `　受擊 ${T.stat.hits}` : ''); }, 250);
 
