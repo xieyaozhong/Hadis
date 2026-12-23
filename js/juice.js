@@ -28,19 +28,20 @@ const JX = (function () {
   const snd = (n, o, v) => { const c = Sfx.ctx; if (c && Sfx.busy.reduce((k, t) => k + (c.currentTime - t < 0.13 ? 1 : 0), 0) > 5) return; Sfx.at(n, o, v); };   // 命中的層次聲先讓給敵人的起手聲
   function mat(e, ang, big, el) {
     const M = matOf(e), arm = e.armor > 0, A = arm ? MT.metal : M, room = G.bits.length < 220, n = !room ? 1 : big ? 6 : 3;
-    for (let i = 0; i < n; i++) { const a = ang + rand(-0.8, 0.8), v = rand(90, big ? 360 : 240), b = { x: e.x + Math.cos(ang) * e.r * 0.3, y: e.y + Math.sin(ang) * e.r * 0.3, z: rand(16, 40), vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rand(60, 280), g: 900, s: A.k === 'rock' ? (i % 3 ? 2 : 3) : 2, col: pick(A.col), l: rand(0.4, 0.9), p: rand(9) }; if (A.k === 'petal') Object.assign(b, { k: 'petal', g: 300, dr: 2 }); else if (A.k === 'ember') Object.assign(b, { k: 'ember', g: -30, dr: 3 }); else if (A.k === 'streak') Object.assign(b, { k: 'streak', dr: 4, s: 1, l: rand(0.15, 0.3) }); else b.k = A.k; BFX.bit(b); }
+    const [A0, SP] = SK.spray(e.kMv, ang); if (!e.boss) SK.stain(e, e.kMv, ang, big, A); for (let i = 0; i < n; i++) { const a = A0 + rand(-SP, SP), v = rand(90, big ? 420 : 280), b = { x: e.x + Math.cos(ang) * e.r * 0.3, y: e.y + Math.sin(ang) * e.r * 0.3, z: rand(16, 40), vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rand(60, 280), g: 900, s: A.k === 'rock' ? (i % 3 ? 2 : 3) : 2, col: pick(A.col), l: rand(0.4, 0.9), p: rand(9) }; if (A.k === 'petal') Object.assign(b, { k: 'petal', g: 300, dr: 2 }); else if (A.k === 'ember') Object.assign(b, { k: 'ember', g: -30, dr: 3 }); else if (A.k === 'streak') Object.assign(b, { k: 'streak', dr: 4, s: 1, l: rand(0.15, 0.3) }); else b.k = A.k; BFX.bit(b); }
     snd(arm ? 'shellhit' : M.snd, e, M.v * (big ? 1.5 : 0.8)); const W = WSND[G.P.weapon]; if (W) snd(W[0], e, W[1] * (big ? 1.7 : 0.8)); if (ESND[el]) snd(ESND[el], e, big ? 0.7 : 0.32);
     if (arm && room) BFX.act({ x: e.x, y: e.y + 60, dur: 0.16, draw(c, k) { const [X, Y] = P2(e.x, e.y, 26), r = e.r * K * 1.15 * (1 + k * 0.15); c.globalAlpha = 0.8 * (1 - k); for (let i = -4; i <= 4; i++) { const q = ang + Math.PI + i * 0.2; px(c, X + Math.cos(q) * r, Y + Math.sin(q) * r, 2, 2, i & 1 ? '#ffd76a' : '#ffffff'); } c.globalAlpha = 1; } });   // 打在護甲上：正面彈開一道弧光
   }
   function armorBreak(e) { for (let i = 0; i < 14; i++) { const a = i / 14 * TAU + rand(-0.2, 0.2), v = rand(160, 420); BFX.bit({ k: 'rock', x: e.x, y: e.y, z: rand(20, 50), vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rand(160, 420), g: 1100, s: i % 3 ? 3 : 5, col: pick(['#ffd76a', '#c89a3a', '#fff3c0', '#8a6a2a']), l: rand(0.8, 1.5) }); } BFX.dustWave(e.x, e.y, e.r * 3.4, { dust: '#ffe9b0' }, 0.35); Sfx.at('shell', e, 1.1); Sfx.at('clang', e, 0.9); BFX.zoom(0.025, 0.25); }
 
   /* ================= 擊中反應 ================= */
-  function react(e, mv, ang) { if (e.boss) return; const k = mv === 'upper' ? 'up' : mv === 'smash' || mv === 'edge' ? 'flat' : /^(palm|sweep|rush|spc|chg|bash|ram)$/.test(mv) ? 'push' : 'jab'; if (e.re && G.t - e.re.t < 0.2 && e.re.k !== 'jab' && k === 'jab') return; e.re = { k, t: G.t, a: ang, s: ((e.reN = (e.reN || 0) + 1) & 1) ? 1 : -1, w: e.def.heavy || e.elite || e.armor > 0 ? 0.4 : 1 }; }
+  function react(e, mv, ang) { if (e.boss && (e.segs || e.re && G.t - e.re.t < 0.22)) return; const k = e.boss ? 'jab' : mv === 'upper' ? 'up' : mv === 'smash' || mv === 'edge' ? 'flat' : /^(palm|sweep|rush|spc|chg|bash|ram)$/.test(mv) ? 'push' : 'jab'; if (e.re && G.t - e.re.t < 0.2 && e.re.k !== 'jab' && k === 'jab') return; e.re = { k, t: G.t, a: ang, s: ((e.reN = (e.reN || 0) + 1) & 1) ? 1 : -1, w: e.boss ? (bodyOf(e) ? 0.06 : 0.16) : e.def.heavy || e.elite || e.armor > 0 ? 0.5 : 1 }; }
   function pose(e, t) {                                      // 回傳：離地幾格、壓扁比例、傾斜
-    const r = e.re; if (!r) return null; const u = (t - r.t) / ({ up: 0.44, flat: 0.36, push: 0.34, jab: 0.18, cheer: 0.6 })[r.k]; if (u >= 1 || u < 0) return null; const d = Math.cos(r.a) >= 0 ? 1 : -1, w = r.w;
+    const r = e.re; if (!r) return null; const u = (t - r.t) / ({ up: 0.46, flat: 0.42, push: 0.44, jab: 0.32, cheer: 0.6 })[r.k]; if (u >= 1 || u < 0) return null; const d = Math.cos(r.a) >= 0 ? 1 : -1, w = r.w;
     if (r.k === 'cheer') return { z: Math.abs(Math.sin(u * TAU)) * 5, sq: 1, ln: 0 }; if (r.k === 'up') return { z: Math.sin(u * Math.PI) * 14 * w, sq: 1 + 0.16 * Math.sin(u * Math.PI) * w, ln: d * 0.5 * Math.sin(u * Math.PI) * w };
     if (r.k === 'flat') return { z: u > 0.45 ? Math.sin((u - 0.45) / 0.55 * Math.PI) * 5 * w : 0, sq: u < 0.45 ? 1 - 0.42 * Math.sin(Math.min(1, u / 0.3) * Math.PI / 2) * w : 1 + 0.1 * Math.sin((u - 0.45) / 0.55 * Math.PI), ln: 0 };
-    if (r.k === 'push') return { z: Math.sin(u * Math.PI) * 3 * w, sq: 1, ln: d * 0.55 * (1 - u) * w }; return { z: 0, sq: 1 - 0.08 * (1 - u) * w, ln: d * 0.24 * (1 - u) * w * (r.s > 0 ? 1 : 0.55) };
+    const q = Math.exp(-u * 3.4) * Math.cos(u * 8.2) * (1 - u * u);   // 像彈簧一樣被打彎、彈回來、再晃一下
+    if (r.k === 'push') return { z: Math.sin(u * Math.PI) * 4 * w, sq: 1 - 0.12 * q * w, ln: d * 0.72 * q * w }; return { z: 0, sq: 1 - 0.13 * q * w, ln: d * 0.46 * q * w * (r.s > 0 ? 1 : 0.7) };
   }
   /* 頓幀時，被打中的那一個在原地抖 */
   const jitter = e => G.hitstopT > 0 && e.hitT > 0 ? (Math.floor(G.t * 60) & 1 ? 3.2 : -3.2) : 0;
@@ -113,7 +114,7 @@ const JX = (function () {
   /* ================= 極限閃避與反擊 ================= */
   function dodge(src) {
     const P = G.P; if (P.pdN === P.dashN || G.t - (P.pdT || -9) < 0.9) return; P.pdN = P.dashN; P.pdT = G.t; P.ctrT = 1.2; P.atkCd = Math.min(P.atkCd, 0); G.slowT = Math.max(G.slowT, 0.3); G.run.pd = (G.run.pd || 0) + 1;
-    floatText(P.x, P.y - 62, '看破！', '#bfe6ff', true); if ((SAVE.pdN || 0) < 3) { SAVE.pdN = (SAVE.pdN || 0) + 1; notice('衝刺穿過攻擊：下一擊傷害 +50%', '#bfe6ff'); } Sfx.play('ward'); Sfx.at('unsheathe', P, 0.9); buzz(18); flashScreen('#8fc8ff', 0.16, 0.3); BFX.zoom(0.03, 0.4);
+    floatText(P.x, P.y - 62, '看破！', '#bfe6ff', true); if ((SAVE.pdN || 0) < 3) { SAVE.pdN = (SAVE.pdN || 0) + 1; notice('衝刺穿過攻擊：下一擊傷害 +50%', '#bfe6ff'); } Sfx.play('ward'); Sfx.at('unsheathe', P, 0.9); buzz(18); flashScreen('#8fc8ff', 0.16, 0.3); BFX.zoom(0.03, 0.4); SK.focus(0.42, 0.42);
     if (PX.on) { const el = P.slots.attack ? P.slots.attack.def.god : 'none', gx = P.x, gy = P.y, f = PX.dashPose, fl = P.dashDx < 0; BFX.act({ x: gx, y: gy, dur: 0.45, draw(c, k) { const [X, Y] = P2(gx, gy), s = PX.heroMask(f, '#cfeaff'); c.save(); c.globalAlpha = 0.75 * (1 - k); c.translate(X, Y); if (fl) c.scale(-1, 1); const z = 1 + k * 0.35; c.scale(z, z); c.drawImage(s, -(s.width >> 1), -s.height); c.restore(); HFX.ring(c, X, Y - 10, 8 + easeO(k) * 26, 8 + easeO(k) * 26, k < 0.4 ? '#ffffff' : PAL[el][1]); } }); }
   }
   /* 反擊打中：多一道十字光 */
@@ -139,14 +140,14 @@ const JX = (function () {
     if (G.texts.length > 46 && !o.crit) return; const col = o.crit ? '#ffe066' : o.color || '#ffffff', L = (e._tx || (e._tx = [])).filter(q => q.t < 0.5), last = L[L.length - 1], now = G.t;
     if (last && last.color === col && last.crit === !!o.crit && now - last.at < 0.09) { last.n += dmg; last.text = last.n + (o.crit ? '!' : ''); last.size = size(last.n, o.crit); last.t = Math.min(last.t, 0.04); return; }
     const sz = size(dmg, o.crit), a = o.ang; let pz = 44 + (e.z || 0) + Math.min(34, e.r * 0.7), ps = sz; for (let i = L.length - 1; i >= 0; i--) { const q = L[i], need = pz + (ps + q.size) * 0.6; if (q.z < need) q.z = need; pz = q.z; ps = q.size; q.vx *= 0.3; if (L.length > 3) q.t += 0.12; }
-    const T = { x: e.x + (L.length & 1 ? 7 : -5), y: e.y, z: 44 + (e.z || 0) + Math.min(34, e.r * 0.7), text: dmg + (o.crit ? '!' : ''), n: dmg, at: now, color: col, crit: !!o.crit, big: !!o.crit, size: sz, t: 0, vx: (a !== undefined ? Math.cos(a) * 26 : 0) + rand(-6, 6) }; L.push(T); e._tx = L; G.texts.push(T); if (G.texts.length > 60) G.texts.shift();
+    const T = { x: e.x + (L.length & 1 ? 7 : -5) + (a !== undefined ? Math.cos(a) * (e.r * 0.4 + 10) : 0), y: e.y, z: 50 + (e.z || 0) + Math.min(34, e.r * 0.7), text: dmg + (o.crit ? '!' : ''), n: dmg, at: now, color: col, crit: !!o.crit, big: !!o.crit, size: sz, t: 0, vx: (a !== undefined ? Math.cos(a) * 26 : 0) + rand(-6, 6) }; L.push(T); e._tx = L; G.texts.push(T); if (G.texts.length > 60) G.texts.shift();
   }
   const size = (d, crit) => Math.min(crit ? 36 : 27, (crit ? 23 : 15) + Math.sqrt(d) * 0.85);
 
   /* 撞牆：碎石、揚塵、整個人壓扁一下 */
   function wallHit(e, vx, vy) { const a = Math.atan2(vy, vx), x = e.x + Math.cos(a) * e.r, y = e.y + Math.sin(a) * e.r; BFX.debris(x, y, 8, { rock: ['#8a8478', '#5a544a', '#b8b0a0'] }, 0.8, a + Math.PI, 1.1); for (let i = 0; i < 5; i++) BFX.puff(x, y, rand(4, 46), rand(-90, 90), rand(-90, 90), rand(10, 60), rand(4, 8), '#c8c0b0', rand(0.3, 0.6)); BFX.scar(x, y, { glow: '#8a8478', core: '#c8c0b0' }, { r: 34, dur: 1, hot: 0.1 }); e.re = { k: 'flat', t: G.t, a, s: 1, w: 0.8 }; Sfx.at('fistslam', e, 0.9); hitstop(0.04); kick(a, 7); }
   /* 房裡最後一個敵人倒下 */
-  function lastKill(e) { BFX.zoom(0.055, 0.6); ringFx(e.x, e.y, 170, '#fff3c8', 0.5); BFX.dustWave(e.x, e.y, 120, { dust: '#fff0d0' }, 0.5); G.P.finAt = G.t - 0.1; Sfx.at('stomp', e, 1); Sfx.at('silver', e, 0.7); }
+  function lastKill(e) { BFX.zoom(0.085, 0.75); SK.focus(0.6, 0.5); DUEL.gust(e.x, e.y, 620, 60); ringFx(e.x, e.y, 170, '#fff3c8', 0.5); BFX.dustWave(e.x, e.y, 120, { dust: '#fff0d0' }, 0.5); G.P.finAt = G.t - 0.1; Sfx.at('stomp', e, 1); Sfx.at('silver', e, 0.7); }
 
   const addMat = (a, b) => { Object.assign(KIND, a); Object.assign(MINI, b); };
   return { addMat, mat, armorBreak, react, pose, jitter, mask, mark, tint, under, over, doomPop, deathInit, deathStep, deathDraw, dodge, counterHit, scan, warn, num, wallHit, lastKill, MT, matOf };

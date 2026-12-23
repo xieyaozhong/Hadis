@@ -89,7 +89,7 @@
   function frame(now) {
     const raw = (now - last) / 1000, dt = Math.min(0.05, Math.max(0, raw)); last = now;
     // 效能保護：連續掉幀時自動降低解析度
-    if (G.state === 'play' && !G.paused && raw < 0.25) { slowAvg = slowAvg * 0.97 + raw * 0.03; if (++slowN > 150 && slowAvg > 0.024) { if ((G.dprCap || 2) > 1) { G.dprCap = Math.max(1, Math.min(G.dpr, G.dprCap || 2) - 0.5); resize(); } else GFX.shadows = false; slowN = 0; slowAvg = 0.016; } }   // 先降解析度，還是慢就關掉即時陰影
+    if (G.state === 'play' && !G.paused && raw < 0.25) { slowAvg = slowAvg * 0.97 + raw * 0.03; if (++slowN > 150 && slowAvg > 0.024) { if ((G.dprCap || 2) > 1) { G.dprCap = Math.max(1, Math.min(G.dpr, G.dprCap || 2) - 0.5); resize(); } else { GFX.shadows = false; G.slowGpu = true; } slowN = 0; slowAvg = 0.016; } }   // 先降解析度，還是慢就關掉即時陰影
     try { update(dt); render(); } catch (err) { console.error(err); G.lastError = String(err && err.stack || err); }
     requestAnimationFrame(frame);
   }

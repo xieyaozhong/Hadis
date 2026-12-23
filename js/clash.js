@@ -68,11 +68,12 @@ const CL = (function () {
   }
   /* 跪倒：由首領的腳本在兩招之間呼叫，不會打斷飛在半空的動作 */
   function* down(e) {
-    const T = e.boss ? 1.9 : 1.7, mode = e.mode; e.brk = false; e.po = 0; e.dnN = (e.dnN || 0) + 1; cancelTeles(e); e.mode = 'still'; e.contact = 0; e.act = null; e.anim = 'tired'; e.dn = G.t + T; e.dn0 = G.t;
-    banner2(e); hitstop(0.1); shake(9); G.slowT = Math.max(G.slowT, 0.25); BFX.zoom(0.045, 0.5); BFX.dustWave(e.x, e.y, e.r * 4.5, BFX.elOf(e), 0.45); BFX.debris(e.x, e.y, 8, BFX.elOf(e), 0.8); Sfx.at('shell', e, 1.2); Sfx.at('clubhit', e, 1); e.pulse = G.t; yield T; e.dn = 0; e.anim = null; e.mode = mode;
+    const T = e.boss ? 1.9 : 1.7, mode = e.mode; e.brk = false; e.po = 0; e.dnN = (e.dnN || 0) + 1; e.exd = e.exN = 0; cancelTeles(e); e.mode = 'still'; e.contact = 0; e.act = null; e.anim = 'tired'; e.dn = e.kn = G.t + T; e.dn0 = G.t;                    // kn：真的跪倒（可以處決）；dn 也用在龍出招後的喘息
+   
+    banner2(e); hitstop(0.1); shake(9); G.slowT = Math.max(G.slowT, 0.25); BFX.zoom(0.045, 0.5); BFX.dustWave(e.x, e.y, e.r * 4.5, BFX.elOf(e), 0.45); BFX.debris(e.x, e.y, 8, BFX.elOf(e), 0.8); Sfx.at('shell', e, 1.2); Sfx.at('clubhit', e, 1); e.pulse = G.t; yield T; e.dn = e.kn = 0; e.anim = null; e.mode = mode;
   }
   function banner2(e) { floatText(e.x, e.y - Math.min(170, PX.top(e) * 0.95), '破勢！', '#ffd76a', true); buzz([20, 30, 40]); }
-  const safe = e => !e.dead && !(e.z > 10) && !e.lasers && !e.jump && !e.breath && !e.anim && e.state === 'active' && (e.mode === 'chase' || e.mode === 'keep' || e.mode === 'serpent');
+  const safe = e => !e.dead && !(e.z > 10) && !e.lasers && !e.jump && !e.breath && !e.anim && e.state === 'active' && (e.mode === 'chase' || e.mode === 'keep' || e.mode === 'serpent' || e.mode === 'dir' && G.t - (e.rmT || -9) < 0.05 && !(e.alt > 12));
 
   /* ================= 站位與碰撞 ================= */
   function flank(e) {                                        // 等著出手的人往空的那一側繞，把主角圍起來，不要擠成一團

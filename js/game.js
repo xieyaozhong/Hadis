@@ -22,9 +22,9 @@ function hitstop(t) { G.hitstopT = Math.max(G.hitstopT, t); }
 function kick(ang, n) { const a = scrAng(ang), k = G.kick; k.x += Math.cos(a) * n; k.y += Math.sin(a) * n; const m = Math.hypot(k.x, k.y); if (m > 16) { k.x *= 16 / m; k.y *= 16 / m; } }   // 鏡頭往打擊方向頓一下再彈回
 function buzz(p) { if (SAVE.haptic === false || !Input.touch || !navigator.vibrate) return; try { navigator.vibrate(p); } catch (e) { } }                                                // 手機震動（瀏覽器支援時）
 function sparks(x, y, ang, n, color, sp = 500) { if (G.parts.length > 420) n = Math.ceil(n / 2); for (let i = 0; i < n; i++) { const a = ang + rand(-0.6, 0.6), s = rand(sp * 0.35, sp); G.parts.push({ x, y, z: 30, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: rand(-20, 170), g: 380, life: rand(0.12, 0.3), t: 0, size: rand(1.5, 3.5), color, glow: true }); } }
-function impact(e, ang, big, color, el) {                       // 打擊點：敵人朝向攻擊者那一側
+function impact(e, ang, big, color, el, mv) {                   // 打擊點：敵人朝向攻擊者那一側；mv＝哪一招，決定打擊點長什麼樣子
   const x = e.x - Math.cos(ang) * e.r * 0.5, y = e.y - Math.sin(ang) * e.r * 0.5; e.hitT = 0.14; e.hitAng = ang;
-  G.hits.push({ x, y, ang, t: 0, dur: big ? 0.22 : 0.15, big, color, el: el || 'none', rot: rand(-0.45, 0.45) }); if (G.hits.length > 24) G.hits.shift(); if (PX.on) HFX.hitBits(x, y, ang, big, el || 'none', el ? HFX.tierOf(G.P.slots.attack) : 0); else sparks(x, y, ang, big ? 10 : 5, color, big ? 660 : 480);
+  const ty = SK.hitType(mv); G.hits.push({ x, y, ang: ty === 'slash' ? SK.travel(mv, ang) : ang, t: 0, dur: big ? 0.24 : 0.17, big, color, el: el || 'none', ty, rot: rand(-0.16, 0.16) }); if (G.hits.length > 24) G.hits.shift(); if (PX.on) HFX.hitBits(x, y, ang, big, el || 'none', el ? HFX.tierOf(G.P.slots.attack) : 0); else sparks(x, y, ang, big ? 10 : 5, color, big ? 660 : 480);
 }
 function jumpK(e) { return e.jump ? Math.sin(Math.PI * clamp((e.t - e.jump.t0) / e.jump.dur, 0, 1)) : 0; }   // 躍起時離地的高度比例（0～1）
 /* ===== 流浪 NPC ===== */
@@ -317,7 +317,8 @@ const MOVES = {
   ram: { fx: 'rush', dir: 1, hand: 0, sfx: 'swC', cut: 'ray', stop: 0.08, shake: 7, kick: 9 },
   palm: { fx: 'palm', hand: 0, sfx: 'swC', cut: 'ray', stop: 0.1, shake: 9, kick: 11, delay: 0.05, boom: 0.8 }
 };
-function cutMark(e, ang, tan, color, big, el) {                 // 敵人身上一閃而過的斬痕：沿刀路畫一道白光
+function cutMark(e, ang, tan, color, big, el) {                 // 敵人身上一閃而過的斬痕：沿刀路畫一道白光（只有刀刃會；槍、拳頭、盾、石頭有自己的打擊點）
+  if (PX.on && SK.hitType(e.kMv) !== 'slash') return;
   G.cuts.push({ x: e.x, y: e.y, z: Math.min(44, e.r * 0.9), ang: tan === 'tan' ? ang + Math.PI / 2 + rand(-0.35, 0.35) : tan === 'up' ? -Math.PI / 2 : ang + rand(-0.12, 0.12), len: Math.min(110, e.r * 2.2 + (big ? 40 : 22)), t: 0, dur: big ? 0.2 : 0.13, color, big, el }); if (G.cuts.length > 20) G.cuts.shift();
 }
 function swing(ang, range, arc, dmg, slot, o = {}) {
@@ -327,7 +328,8 @@ function swing(ang, range, arc, dmg, slot, o = {}) {
   const sg = slot && slotGod(slot);
   G.slashes.push({ x: P.x, y: P.y, ang, range, arc, t: 0, dur: o.final ? 0.3 : 0.2, color: sg ? GODS[sg].color : WEAPONS[P.weapon].color, dir: P.swingDir, style: o.fx, hero: PX.on, el: sg || 'none', tier: HFX.tierOf(P.slots[slot]), m: P.mods });
   Sfx.play(o.sfx || (o.final ? 'heavy' : 'slash'));
-  if (hits) { hitstop(o.stop !== undefined ? o.stop : o.final ? 0.1 : 0.05); shake(o.shake || (o.final ? 8 : 3.5)); kick(ang, o.kick || (o.final ? 10 : 4.5)); buzz(o.final ? 22 : 10); }
+  DUEL.mow(P.x, P.y, ang, range, arc, 0, sg); DUEL.slice(P.x, P.y, ang, range, arc, 0); DUEL.scrape(P.x, P.y, ang, range, arc, hits);
+  if (hits) { hitstop(o.stop !== undefined ? o.stop : o.final ? 0.1 : 0.05); shake(o.shake || (o.final ? 8 : 3.5)); kick(ang, o.kick || (o.final ? 10 : 4.5)); buzz(o.final ? 22 : 10); if (o.final) { BFX.zoom(0.024, 0.2); Sfx.at('stomp', P, 0.4); } }
   return hits;
 }
 function thrust(ang, range, width, dmg, slot, o = {}) {
@@ -336,7 +338,7 @@ function thrust(ang, range, width, dmg, slot, o = {}) {
   if (slotGod(slot) === 'brigid') deflect(p => inLine(P.x, P.y, ang, range, width + 30, { x: p.x, y: p.y, r: p.r }));
   const sg = slotGod(slot);
   G.slashes.push({ x: P.x, y: P.y, ang, range, line: true, width, t: 0, dur: 0.18, color: sg ? GODS[sg].color : WEAPONS[P.weapon].color, style: o.fx, off: o.off || 0, hero: PX.on, el: sg || 'none', tier: HFX.tierOf(P.slots[slot]), m: P.mods });
-  Sfx.play(o.sfx || 'slash'); if (hits) { hitstop(o.stop !== undefined ? o.stop : o.final ? 0.1 : 0.05); shake(o.shake || (o.final ? 8 : 3.5)); kick(ang, o.kick || (o.final ? 10 : 5)); buzz(o.final ? 22 : 10); }
+  DUEL.mow(P.x, P.y, ang, range, 0, width / 2, sg); DUEL.slice(P.x, P.y, ang, range, 0, width / 2); DUEL.scrape(P.x, P.y, ang, range, 0.3, hits); Sfx.play(o.sfx || 'slash'); if (hits) { hitstop(o.stop !== undefined ? o.stop : o.final ? 0.1 : 0.05); shake(o.shake || (o.final ? 8 : 3.5)); kick(ang, o.kick || (o.final ? 10 : 5)); buzz(o.final ? 22 : 10); }
   return hits;
 }
 function fireP(a, speed, dmg, slot, o = {}) {
@@ -344,6 +346,7 @@ function fireP(a, speed, dmg, slot, o = {}) {
   G.projs.push(Object.assign({ from: 'p', x: P.x + Math.cos(a) * 26, y: P.y + Math.sin(a) * 26, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: 9, dmg, slot, life: 0.8, pierce: 0, hit: new Set(), kind: 'arrow', color: '#ffffff', z: 26, t: 0 }, o));
 }
 function doAttack() {
+  if (DUEL.tryExec(G.P)) return;                             // 破勢的首領就在旁邊：處決
   const P = G.P, W = WEAPONS[P.weapon], ds = P.dsT > 0, st = ds ? DASH_ATK[P.weapon] : W.combo[P.combo % W.combo.length], m = P.mods; P.dsT = 0;   // ds：衝刺攻擊
   const haste = 1 + bv('ep_haste') / 100 + (m.swift ? ({ sword: 0.3, bow: 0.35, spear: 0.3, fists: 0.25, shield: 0.25 })[P.weapon] : 0);
   autoAim(st.range ? st.range * 1.7 : 720); cutBramble(P.aim, st.range || 90); MX.strike(P.aim, st.range || 90); if (P.weapon !== 'bow') hitPots(P.aim, st.range, st.line ? 0.5 : st.arc);
@@ -351,7 +354,7 @@ function doAttack() {
   if (m.wide) { range *= 1.3; if (arc) arc = Math.min(TAU, arc * 1.3); dmg *= 1.15; }
   if (m.heavy) dmg *= 1.35;
   const ctr = P.ctrT > 0; P.ctrT = 0; const hunt = (P.huntT > 0 ? bv('lu_dash') / 100 : 0) + (ctr ? 0.5 : 0); if (P.huntT > 0) P.huntT = 0;   // 看破之後的反擊：傷害 +50%
-  const mv = MOVES[st.mv] || {}; P.move = st.mv || ''; P.swingDir = mv.dir || -P.swingDir; P.hand = mv.hand !== undefined ? mv.hand : 1;
+  const mv = MOVES[st.mv] || {}; P.move = st.mv || ''; P.swingDir = (mv.dir || (P.swingDir > 0 ? -1 : 1)) * (Math.cos(P.aim) < 0 ? -1 : 1);   /* 朝左時左右對調：第一刀永遠由上往下 */ P.hand = mv.hand !== undefined ? mv.hand : 1;
   const col = slotGod('attack') ? GODS[slotGod('attack')].color : WEAPONS[P.weapon].color;
   const o = { ang: P.aim, mv: st.mv || P.weapon, ctr, kb: st.kb || 140, bonus: hunt, final: st.final, stop: mv.stop !== undefined ? mv.stop : st.final ? Math.min(0.1, st.cd * 0.25) : Math.min(0.05, st.cd * 0.16),   // 頓幀長度跟著招式走：快拳短、重擊長
     fx: mv.fx, sfx: mv.sfx, cut: mv.cut, cutCol: '#ffffff', shake: mv.shake, kick: mv.kick };
@@ -376,7 +379,7 @@ function doAttack() {
     let L = st.lunge; const tg = nearestEnemy(P, 260); if (tg && Math.abs(angDiff(P.aim, angTo(P, tg))) < 0.7) { const tp = bodyOf(tg) ? nearPart(P, tg) : tg, gap = dist(P, tp) - tp.r - P.r, want = range * 0.5; L = gap > want ? Math.min(Math.max(L * 2.4, 330), L + (gap - want) * 9) : gap < 14 ? L * 0.35 : L; if (ds) L = Math.max(L, Math.min(st.lunge, gap * 10)); }
     P.px = Math.cos(P.aim) * L; P.py = Math.sin(P.aim) * L;
   }
-  P.atkCd = st.cd / haste; P.combo = ds ? 1 % W.combo.length : (P.combo + 1) % W.combo.length; P.comboT = P.atkCd + 0.5; P.swingT = 1; P.slowT = 0.14; P.atkAt = G.t; P.gainT = undefined; if (st.final) P.finAt = G.t;
+  P.atkCd = st.cd / haste; P.combo = ds ? 1 % W.combo.length : (P.combo + 1) % W.combo.length; P.comboT = P.atkCd + 0.5; P.swingT = 1; P.slowT = 0.14; P.atkAt = G.t; P.gainT = undefined; if (st.final) P.finAt = G.t; SK.step(P, st.mv, !!st.final || ds);
 }
 function doSpecial() {
   const P = G.P, sp = WEAPONS[P.weapon].special, big = P.mods.big;
@@ -451,7 +454,7 @@ function frostNova(x, y, v) {
 }
 
 function updatePlayer(dt) {
-  const P = G.P; if (P.dead) return; if (DR.eaten(dt)) return; if (pitFalling(dt)) return;
+  const P = G.P; if (P.dead) return; if (DR.eaten(dt)) return; if (pitFalling(dt)) return; if (DUEL.step(dt)) return;   // 處決中：動作由 duel.js 接管
   P.inv -= dt; P.atkCd -= dt; P.spcCd -= dt; P.comboT -= dt; P.huntT -= dt; P.slowT -= dt; P.atkBuf -= dt; P.spcBuf -= dt; P.castBuf -= dt; P.dashBuf -= dt; P.dsT -= dt; P.ctrT -= dt;
   P.swingT = Math.max(0, P.swingT - dt * 5); P.animT += dt;
   if (P.comboT <= 0) P.combo = 0;
@@ -513,7 +516,7 @@ function hurtPlayer(dmg, src, quiet) {
   if (G.run) G.run.hurtBy = hurtName(src); G.hurtWas = G.hurtSrc; G.hurtSrc = null;
   const fl = ksv('queen'); if (fl && G.room && !G.room.ksHit) { G.room.ksHit = true; dmg *= 1 - fl / 100; floatText(P.x, P.y - 34, '花冠', '#ffc8ec'); burst(P.x, P.y, 12, '#ffc8ec', { g: -120 }); }   // 每間房第一下由花冠擋掉大半
   dmg = Math.max(1, Math.round(DV.weaken(dmg, src) * (1 - bv('br_guard') / 100))); if (!quiet || dmg > 1) { dmg = DV.block(dmg, src, quiet); if (!dmg) return true; }   // 心軟、鎖鍊讓牠變弱；銀盾先擋
-  P.hp -= dmg; if (G.room) G.room.gHit = true; if (G.room && G.room.trial && G.room.trial.state === 'run') trialHurt(); P.inv = 0.5; G.hurtFlash = 1; shake(11); hitstop(0.09); Sfx.play('hurt'); buzz(45);
+  P.hp -= dmg; if (!quiet) DUEL.drop(); if (G.room) G.room.gHit = true; if (G.room && G.room.trial && G.room.trial.state === 'run') trialHurt(); P.inv = 0.5; G.hurtFlash = 1; shake(11); hitstop(0.09); Sfx.play('hurt'); buzz(45);
   floatText(P.x, P.y, '-' + dmg, '#ff5a5a', true); burst(P.x, P.y, 10, '#ff4a4a');
   P.hurtA = src ? angTo(P, src) : null; if (src) { const a = angTo(src, P); P.px += Math.cos(a) * 240; P.py += Math.sin(a) * 240; kick(a, 12); sparks(P.x, P.y, a, 8, '#ff7a6a', 520); }
   CL.heroHit(src, dmg, quiet); if (!quiet) CL.cheer();
@@ -580,7 +583,7 @@ function hitEnemy(e, base, slot, o = {}) {
   let dmg = (base + flat) * mult, isCrit = false;
   if (crit > 0 && Math.random() < crit) { dmg *= 2.5 + bv('lu_crit') / 100; isCrit = true; }
   damageEnemy(e, dmg, { crit: isCrit, ang: o.ang !== undefined ? o.ang : angTo(P, e), kb, color: o.color || (god ? GODS[god].color : null), stagger: true, slam: kb > 300, final: o.final, hit: !o.soft, mv: o.mv, ctr: o.ctr, cutA: o.cut === 'tan' ? (o.ang || 0) + Math.PI / 2 - 0.5 * (P.swingDir || 1) : o.mv === 'smash' || o.cut === 'up' ? -Math.PI / 2 + 0.12 : (o.ang || 0) + 0.1 });
-  DV.post(e, slot, god, sv, isCrit, o); if (e.dead) return true;
+  DUEL.tick(slot); DV.post(e, slot, god, sv, isCrit, o); if (e.dead) return true;
   const bz = ksv('beithir'); if (bz && slot === 'attack' && !e.passive && Math.random() < bz / 100) after(0.05, () => { if (!e.dead) lightning(e, 18); });   // 雷蛇的毒牙
   const nm = ksv('dullahan');
   if (nm && !e.boss && !e.mini && e.hp / e.maxHp < nm / 100) { floatText(e.x, e.y - 26, '喚名', '#b8ff7a', true); burst(e.x, e.y, 14, '#b8ff7a'); damageEnemy(e, e.hp + (e.armor || 0) + 1, { color: '#b8ff7a' }); if (e.dead) return true; }   // 報死者的韁繩：殘血直接倒下
@@ -607,7 +610,7 @@ function damageEnemy(e, dmg, o = {}) {
   if (G.t - (e.flT || -9) > (e.boss ? 0.2 : 0.13)) { e.flT = G.t; e.flash = e.boss ? 0.045 : o.crit || o.final ? 0.1 : 0.065; }   // 連打時不要整隻一直白著，才看得到牠在做什麼
   e.hpShow = 3; if (o.dot) e.flash = Math.min(e.flash, 0); if (o.color) e.hitCol = o.color; if (o.ang !== undefined) e.hitAng = o.ang;
   if (o.hit && PX.on) { JX.mat(e, o.ang, o.crit || o.final, el); JX.react(e, o.mv, o.ang); if (o.ctr) JX.counterHit(e, el); }
-  if (o.hit) { impact(e, o.ang, o.crit || o.final, o.crit ? '#ffe066' : (o.color || '#fff4d6'), HFX.elOfCol(o.color)); if (o.crit) { hitstop(0.09); shake(7); kick(o.ang, 8); } }
+  if (o.hit) { impact(e, o.ang, o.crit || o.final, o.crit ? '#ffe066' : (o.color || '#fff4d6'), HFX.elOfCol(o.color), o.mv); if (o.crit) { hitstop(0.09); shake(7); kick(o.ang, 8); } }
   if (SAVE.nums !== false) JX.num(e, dmg, o);
   if (!o.dot) Sfx.play(o.crit ? 'crit' : o.final ? 'hitHeavy' : 'hit'); if (!o.dot || Math.random() < 0.3) burst(e.x, e.y, o.crit ? 7 : 3, o.color || '#ffd9a0', { s1: 180 });
   const heavy = e.boss || e.def.heavy || e.elite || e.armor > 0;
@@ -621,7 +624,7 @@ function killEnemy(e) {
   const col = e.boss ? '#ffd76a' : '#9fffd8';
   burst(e.x, e.y, e.boss ? 70 : 16, col, { s1: e.boss ? 480 : 240, l1: e.boss ? 1.4 : 0.7, g: e.boss ? 200 : 300 });
   burst(e.x, e.y, 6, '#1a1a22', { glow: false, z1: 8 }); ringFx(e.x, e.y, e.r * 3, col, 0.3);
-  Sfx.play('kill'); foeDie(e); DV.kill(e);
+  Sfx.play('kill'); foeDie(e); DV.kill(e); DUEL.scare(e);
   if (e.tw && !e.tw.dead) { DR.twinDown(e); return; }         // 紅白雙龍：還有一條站著，戰鬥繼續
   if (e.mini && e.mini.loot) { after(1.2, () => npcLoot(e)); fateAdd('provoke'); } else if (e.mini && !e.fled) { if (e.mini.id === 'mimic') fateSet('mimic'); else fateMini(e.mini.id); }
   if (e.mini) { say(e, e.mini.say[2]); flashScreen(e.mini.color, 0.3, 0.45); G.slowT = Math.max(G.slowT, 0.8); shake(14); buzz([30, 40, 90]); notice(e.mini.name + ' 倒下了', '#ffd76a'); burst(e.x, e.y, 36, e.mini.color, { s1: 420, l1: 1 }); if (G.mini === e) G.mini = null; }
@@ -635,7 +638,7 @@ function killEnemy(e) {
   if (e.boss) {
     if (!window.BT) { const id = e.bid || e.kind, first = !Story.st().kills[id]; gainRune(ownerRune(id), first ? 3 : 1, 2.2); }   // 首領掉自己的符號：第一次打倒給 3 塊，之後 1 塊
     Music.set('calm');                                       // 首領倒下：配樂淡出
-    Story.bossKill(e.bid || e.kind); fateCheck(); G.slowT = 1.6; shake(22); flashScreen('#ffffff', 0.55, 0.6); Sfx.play('explode'); hitstop(0.2); buzz([40, 60, 140]);
+    Story.bossKill(e.bid || e.kind); fateCheck(); G.slowT = 1.6; shake(22); flashScreen('#ffffff', 0.4, 0.45); if (PX.on) { SK.focus(1.5, 0.6); DUEL.gust(e.x, e.y, 900, 90); } Sfx.play('explode'); hitstop(0.2); buzz([40, 60, 140]);
     for (const o of G.enemies) if (o !== e && !o.dead) { o.dead = true; burst(o.x, o.y, 10, '#9fffd8'); }
     G.projs = G.projs.filter(p => p.from !== 'e'); G.teles = G.teles.filter(t => t.from === 'p'); G.zones = G.zones.filter(z => z.from === 'p');
   }
@@ -684,11 +687,11 @@ function updateTeles(dt) {
     if (t.t >= t.delay && !t.done) {
       t.done = true; if (t.cancel || (t.owner && t.owner.dead)) continue;
       if (t.from === 'e' && t.dmg && !t.visual) {
-        if (playerInTele(t)) hurtPlayer(t.dmg, t.type === 'line' ? t.owner : t);
+        if (playerInTele(t) && !DUEL.clash(t)) hurtPlayer(t.dmg, t.type === 'line' ? t.owner : t); DUEL.mowTele(t);
         if (t.type === 'circle' || t.type === 'ring') { ringFx(t.x, t.y, t.r, t.color || '#ff5a4a', 0.3, true); if (t.boom) { Sfx.at(teleSnd(t), t, t.quiet && (G.booms || []).length > 5 ? 0.5 : 1);   /* 一口氣炸很多個時，後面的小聲一點 */ burst(t.x, t.y, 14, t.color || '#ff8a4a', { s1: 300 }); shake(5); boomFx(t.x, t.y, t.type === 'ring' ? t.r * 0.8 : t.r, t.color || '#ff8a4a'); } else Sfx.at(teleSnd(t), t, 0.6); }
         if (t.type === 'line' && !t.beam && t.owner && (t.owner.boss || t.owner.mini)) Sfx.at(teleSnd(t), t.owner, 0.6);
         BFX.impact(t);                                      // 地裂、岩刺、碎石與鏡頭的反應（bossfx.js）
-        if (t.type === 'cone' && !(t.owner && (t.owner.boss || t.owner.mini))) G.slashes.push({ x: t.x, y: t.y, ang: t.ang, range: t.r, arc: t.half * 2, t: 0, dur: 0.22, color: t.color || '#ff5a4a', dir: 1 });   // 扇形打下去時的一道弧光
+        if (t.type === 'cone' && !(t.owner && (t.owner.boss || t.owner.mini))) G.slashes.push({ x: t.x, y: t.y, ang: t.ang, range: t.r, arc: t.half * 2, t: 0, dur: 0.24, color: t.color || '#ff5a4a', dir: 1, by: t.owner });   // 扇形打下去時的一道弧光
         if (t.beam && !t.prop) { G.slashes.push({ x: t.x, y: t.y, ang: t.ang, range: t.len, line: true, width: t.w, t: 0, dur: 0.3, color: t.color || '#c9a0ff', beam: true }); Sfx.at('beam', t.owner || t); }
       }
       if (t.onDone) t.onDone(t);
@@ -1036,6 +1039,7 @@ function update(rawDt) {
   G.shakeX = rand(-1, 1) * G.shakeAmt + G.kick.x; G.shakeY = rand(-1, 1) * G.shakeAmt + G.kick.y;
   if (G.state !== 'play' || G.paused) { G.dt = 0; return; }
   if (Input.take('pause') && !G.P.dead && G.fade.dir !== 1) { UI.pause(); return; }
+  if (G.flash) G.flash.t += rawDt;                           // 閃光照真實時間退掉，不跟著頓幀停在最亮的地方
   if (G.hitstopT > 0) { G.hitstopT -= rawDt; G.dt = 0; return; }
   let dt = rawDt; if (G.slowT > 0) { G.slowT -= rawDt; dt *= 0.3; }
   G.dt = dt; G.run.time += dt;
@@ -1043,7 +1047,7 @@ function update(rawDt) {
   G.timers = G.timers.filter(t => !t.done);
   updatePlayer(dt);
   if (G.state !== 'play') return;
-  updateEnemies(dt); foeLoops(); updateProjs(dt); updateTeles(dt); updateZones(dt); updateHaz(dt); updateTerrain(dt); stageUpdate(dt);
+  if (DUEL.on()) DUEL.hold(dt); else { updateEnemies(dt); foeLoops(); updateProjs(dt); updateTeles(dt); updateZones(dt); updateHaz(dt); updateTerrain(dt); stageUpdate(dt); }   // 處決的時候全場靜止
   G.enemies = G.enemies.filter(e => !e.dead);
   updateRoom(dt);
   // 特效
@@ -1052,11 +1056,10 @@ function update(rawDt) {
   for (const t of G.texts) { t.t += dt; t.z += 70 * dt; t.x += t.vx * dt; } G.texts = G.texts.filter(t => t.t < 0.8);
   for (const s of G.slashes) s.t += dt; G.slashes = G.slashes.filter(s => s.t < s.dur);
   for (const s of G.cuts) s.t += dt; G.cuts = G.cuts.filter(s => s.t < s.dur);
-  updateArrows(dt); updateRanger(dt); DV.update(dt); motionFx(dt); BFX.update(dt); HFX.update(dt); CL.update(dt); updateEvents(dt); updateTrials(dt);
+  updateArrows(dt); updateRanger(dt); DV.update(dt); motionFx(dt); BFX.update(dt); HFX.update(dt); CL.update(dt); DUEL.update(dt); updateEvents(dt); updateTrials(dt);
   for (const k of G.cracks || []) k.t += dt; if (G.cracks) G.cracks = G.cracks.filter(k => k.t < k.dur);
   for (const h of G.hits) h.t += dt; G.hits = G.hits.filter(h => h.t < h.dur);
   if (G.booms) { for (const b of G.booms) b.t += dt; G.booms = G.booms.filter(b => b.t < 1.4); }
-  if (G.flash) G.flash.t += rawDt;
   if (G.says) { for (const s of G.says) s.t += dt; G.says = G.says.filter(s => s.t < s.dur); }
   for (const b of G.bolts) b.t += dt; G.bolts = G.bolts.filter(b => b.t < 0.22);
   for (const l of G.lobs) l.t += dt; G.lobs = G.lobs.filter(l => l.t < l.dur);

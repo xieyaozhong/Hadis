@@ -473,7 +473,7 @@ function drawEffects(t) {
   // 斬擊
   setGround(26); c.globalCompositeOperation = 'lighter';
   for (const s of G.slashes) {
-    if (s.hero && PX.on) continue; const k = s.t / s.dur, a = 1 - k;   // 像素模式的主角刀光在 herofx.js
+    if (PX.on && (s.hero || !s.line && !s.beam)) continue; const k = s.t / s.dur, a = 1 - k;   // 像素模式的主角刀光在 herofx.js
     if (s.style && SLASH_FX[s.style] && SLASH_FX[s.style](c, s, k, a, t)) continue;   // 各招自己的刀光
     if (s.line) { c.save(); c.translate(s.x, s.y); c.rotate(s.ang); if (s.off) c.translate(0, s.off); const w = s.width * (s.beam ? 1 : 0.55) * (1 - k * 0.6);
       if (s.beam) { const fl = 0.85 + Math.sin(t * 60 + s.x) * 0.15; c.fillStyle = rgba(s.color, 0.28 * a); c.fillRect(0, -w * 0.85, s.range, w * 1.7); c.fillStyle = rgba(s.color, 0.85 * a * fl); c.fillRect(0, -w / 2, s.range, w); c.fillStyle = rgba('#ffffff', 0.95 * a); c.fillRect(0, -w * 0.16 * (1 - k), s.range, w * 0.32 * (1 - k)); }   // 光束：外暈、本體、白熱的核心
@@ -532,7 +532,7 @@ function drawEffects(t) {
     c.restore(); glow(c, x, y, R * 0.75, h.color, 0.5 * a);
   }
   // 粒子
-  for (const p of G.parts) {
+  if (!PX.on) for (const p of G.parts) {                     // 像素模式的粒子在 strike.js，畫在低解析度的底層
     const k = p.t / p.life, x = sX(p.x, p.y), y = sY(p.x, p.y, p.z), s = p.size * (1 - k * 0.6) * G.Z;
     c.globalCompositeOperation = p.glow ? 'lighter' : 'source-over'; c.globalAlpha = 1 - k; c.fillStyle = p.color; c.fillRect(x - s, y - s, s * 2, s * 2);
   }
@@ -581,7 +581,7 @@ function drawHUD(t) {
   // 英雄試煉的進度
   const trh = G.room && trialHudText(G.room); if (trh) text(c, trh[0], vw / 2, top + 64 * u, 16 * u, trh[1], 'center', 900);
   // 首領血條
-  DR.bellyDraw(c);
+  DR.bellyDraw(c); DUEL.hud(c, u);
   const mini = G.mini && !G.mini.dead && G.enemies.includes(G.mini) ? G.mini : null, boss = mini || G.boss;   // 小首領沿用首領血條，窄一點、金色
   if (boss && !boss.dead && G.enemies.includes(boss) && boss.state !== 'spawn') {
     const bw = Math.min(vw * 0.7, 520) * (mini ? 0.72 : 1), by = top + 86 * u + (vw > 700 ? -70 * u : 0);
@@ -686,7 +686,7 @@ function render() {
     if (g3) { toTop(); c = ctx; }
     drawEntities(t); drawEffects(t);
     setScreen();
-    const g = c.createRadialGradient(G.vw / 2, G.vh / 2, Math.min(G.vw, G.vh) * 0.35, G.vw / 2, G.vh / 2, Math.max(G.vw, G.vh) * 0.75); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.62)');
+    const g = c.createRadialGradient(G.vw / 2, G.vh / 2, Math.min(G.vw, G.vh) * 0.35, G.vw / 2, G.vh / 2, Math.max(G.vw, G.vh) * 0.75); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, PX.on && SK.lit() ? 'rgba(0,0,0,0.4)' : 'rgba(0,0,0,0.62)');
     c.fillStyle = g; c.fillRect(0, 0, G.vw, G.vh);
     if (G.flash && G.flash.t < G.flash.dur) { const f = 1 - G.flash.t / G.flash.dur; c.globalCompositeOperation = 'lighter'; c.fillStyle = rgba(G.flash.color, G.flash.a * f * f); c.fillRect(0, 0, G.vw, G.vh); c.globalCompositeOperation = 'source-over'; }
     const low = G.P.hp / G.P.maxHp < 0.3 && !G.P.dead ? 0.25 + 0.12 * Math.sin(t * 5) : 0, hf = Math.max(G.hurtFlash * 0.7, low);

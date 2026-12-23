@@ -38,6 +38,7 @@ const DR = (function () {
   function* roam(b, T, o) {
     o = o || {}; const P = G.P, room = G.room, rx = o.rx || 150, ry = o.ry || 215; b.mode = 'dir'; b.anim = null; b.contact = 0; b.wallStop = false; b.thru = false; b.act = null; if (!b.rsd || Math.random() < 0.3) b.rsd = Math.random() < 0.5 ? 1 : -1; let th = Math.atan2((b.y - P.y) / ry, (b.x - P.x) / rx);
     for (let g = 0; g < T && !(b.pup > G.t); g += G.dt) {
+      b.rmT = G.t;                                           // 正在繞圈找機會：架勢滿了可以在這時候跪倒
       const mid = P.y - ry > 70 ? -Math.PI / 2 : Math.PI / 2, off = angDiff(mid, th); th += b.rsd * (o.w || 0.9) * G.dt; if (Math.abs(off) > 1.15) { th -= Math.sign(off) * 5 * G.dt; if (Math.sign(off) === b.rsd) b.rsd *= -1; } if (o.side) th = lerp(th, mid + o.side * (mid < 0 ? 0.85 : -0.85), Math.min(1, G.dt * 3));
       const [x, y] = inRoom(P.x + Math.cos(th) * rx, P.y + Math.sin(th) * ry, 60), d = Math.hypot(x - b.x, y - b.y) || 1, wv = o.weave ? Math.sin(b.t * 7) * o.weave : 0, nx = (x - b.x) / d, ny = (y - b.y) / d; b.dx = nx - ny * wv; b.dy = ny + nx * wv; b.dspeed = d < 10 ? 0 : Math.min(400, b.speed * (o.k || 1.1) * (d > 260 ? 1.6 : 1), d * 5); b.facing = angTo(b, P); yield 0;
     }

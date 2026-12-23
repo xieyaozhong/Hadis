@@ -772,7 +772,7 @@ const PB = (function () {
 
   /* ---------- 快取與繪製 ---------- */
   const step = (key, make) => { let s = null, q = null; return () => { if (cache[key]) return 0; if (!q) q = DGA.later(() => { s = make(); }); else q.shift()(); if (q.length) return 'more'; cache[key] = s; s.w = null; return 0; }; };   // 預先畫一格：能拆開的（龍）一次只畫一個部位
-  const cache = {}, get = (key, make) => { let v = cache[key]; if (!v) { v = cache[key] = make(); v.w = null; } return v; }, white = s => s.w || (s.w = mask(s));
+  const cache = {}, get = (key, make) => { let v = cache[key]; if (!v) { v = cache[key] = make(); v.w = null; } return v; }, white = s => s.w || (s.w = PX.burn(s));
   /* ---------- 動態層 ----------
      每名首領身上有兩根彈簧：lean（上半身往前後甩）與 sq（壓低／拉高），武器角度另有一根。姿勢切換時給彈簧一個衝量，
      畫的時候把圖一條一條橫切、依高度位移，看起來就像身體真的有重量：蓄力往後坐、出手往前甩、收招盪回來、挨打會晃。 */

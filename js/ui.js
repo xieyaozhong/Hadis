@@ -94,7 +94,7 @@ const UI = {
         <div><h4>鍵盤與滑鼠</h4><ul><li><b>WASD</b>　移動　／　<b>滑鼠</b>　瞄準</li><li><b>左鍵／J</b>　攻擊</li><li><b>右鍵／K</b>　特技（按住蓄力）</li><li><b>空白鍵／Shift</b>　衝刺</li><li><b>Q／L</b>　施法</li><li><b>E／F</b>　互動　　<b>Esc</b>　暫停</li></ul></div>
       </div>
       <h4>戰鬥技巧</h4>
-      <ul class="tips"><li><b>蓄力攻擊</b>　按住特技，腳下的圈縮到底就是蓄滿；閃光的那一瞬間放開，傷害再 +30%</li><li><b>格檔</b>　拿盾時按住特技舉盾，擋得住正面的攻擊（地上的火與陷阱擋不住）；剛舉起就擋到，會把攻擊彈開</li><li><b>突進攻擊</b>　衝刺途中或剛衝完時按攻擊，每把武器都有一招</li><li><b>看破</b>　衝刺剛好穿過敵人的攻擊，時間會變慢，下一擊傷害 +50%</li><li><b>取消收招</b>　攻擊後不必等動作做完，隨時可以衝刺</li><li><b>撞牆與撞人</b>　把敵人打飛到牆上或別的敵人身上，會再受傷並暈住</li><li><b>打斷</b>　敵人起手時打中就能中斷牠；身體亮橘邊的招式打不斷，要閃</li><li><b>破綻</b>　敵人出完招喘氣時，受到的傷害 +25%</li><li><b>破勢</b>　首領血條下的金色細條打滿，牠會跪倒一陣子</li></ul>
+      <ul class="tips"><li><b>蓄力攻擊</b>　按住特技，腳下的圈縮到底就是蓄滿；閃光的那一瞬間放開，傷害再 +30%</li><li><b>格檔</b>　拿盾時按住特技舉盾，擋得住正面的攻擊（地上的火與陷阱擋不住）；剛舉起就擋到，會把攻擊彈開</li><li><b>突進攻擊</b>　衝刺途中或剛衝完時按攻擊，每把武器都有一招</li><li><b>看破</b>　衝刺剛好穿過敵人的攻擊，時間會變慢，下一擊傷害 +50%</li><li><b>取消收招</b>　攻擊後不必等動作做完，隨時可以衝刺</li><li><b>撞牆與撞人</b>　把敵人打飛到牆上或別的敵人身上，會再受傷並暈住</li><li><b>打斷</b>　敵人起手時打中就能中斷牠；身體亮橘邊的招式打不斷，要閃</li><li><b>破綻</b>　敵人出完招喘氣時，受到的傷害 +25%</li><li><b>破勢與處決</b>　首領血條下的金色細條打滿，牠會跪倒；這時靠近按攻擊，發動處決</li><li><b>拼刀</b>　敵人揮下來的瞬間出手，兩把武器會互相彈開，不會受傷</li><li><b>斬落</b>　近身武器揮到飛來的箭與飛刀，會把它斬成兩截</li></ul>
       <h4>流程</h4>
       <p class="para">清空房間裡的敵人 → 領取獎勵 → 從門上的圖示挑選下一間的獎勵。每一層有 ${ROOMS_PER_BIOME} 個房間：第 4 間是岔路（試煉、機關長廊、聖泉、邂逅），倒數第二間是營火，最後一間是首領。倒下後會回到這裡，但<b>歐甘石</b>與<b>銀枝</b>會保留：歐甘石可在達格達的大釜換取永久強化，銀枝能喚醒新的神器。</p>
       <p class="tip">像素素材：0x72「DungeonTileset II」（CC0）</p>
@@ -459,10 +459,11 @@ const UI = {
       ${row('haptic', '震動', '命中與受傷時震動（手機需支援）', sw(s.haptic !== false), s.haptic !== false)}
       ${row('shake', '畫面晃動', '重擊與爆炸時的鏡頭晃動', sh >= 1 ? '強' : sh > 0 ? '弱' : '關', sh > 0)}
       ${row('nums', '傷害數字', '打中敵人時跳出的數字', sw(s.nums !== false), s.nums !== false)}
+      ${row('light', '光影', '火把、招式與爆炸會照亮周圍；手機發燙或變慢時可以關掉', sw(s.light !== false), s.light !== false)}
       ${row('btn', '觸控按鍵大小', '右下角攻擊、衝刺等按鍵', ['小', '中', '大'][bz], true)}
       </div><button class="btn primary" data-act="back">返回</button>`, Object.assign({ back, resume: back }, ...[
       ['aid', () => { s.aid = !s.aid; }], ['sfx', () => { s.sfx = !s.sfx; }], ['music', () => { s.music = !s.music; Music.setOn(s.music); if (s.music && G.state !== 'play') Music.set('hub'); }],
-      ['haptic', () => { s.haptic = s.haptic === false; buzz(20); }], ['shake', () => { s.shake = sh >= 1 ? 0.45 : sh > 0 ? 0 : 1; }], ['nums', () => { s.nums = s.nums === false; }], ['btn', () => { s.btnSize = (bz + 1) % 3; refit(); }]
+      ['haptic', () => { s.haptic = s.haptic === false; buzz(20); }], ['shake', () => { s.shake = sh >= 1 ? 0.45 : sh > 0 ? 0 : 1; }], ['nums', () => { s.nums = s.nums === false; }], ['light', () => { s.light = s.light === false; }], ['btn', () => { s.btnSize = (bz + 1) % 3; refit(); }]
     ].map(([k, f]) => ({ [k]: () => { f(); saveGame(); const y = this.el.firstChild.scrollTop; this.settings(back); this.el.firstChild.scrollTop = y; } }))));
   },
   /* 誓禁：逐條加減禁制 */
@@ -599,7 +600,7 @@ const UI = {
     this.show('end', `
       <div class="logo ${win ? 'win' : 'lose'}"><div class="crest">${this.img(win ? 'triskele' : 'skull', win ? '#ffd76a' : '#ff5a4a', 'crest-ic')}</div><h2>${win ? '重返人間' : '魂歸彼世'}</h2>
       <p class="tag">${win ? (SCRIPT.winTag[run.endBoss] || SCRIPT.winTag.ddraig) + '迷霧散開，你聞到了人間青草的氣味。但彼世不會忘記你——下一次，立下禁制再來。' : '迷霧再次合攏。但你每倒下一次，達格達的大釜就多添一把柴。'}</p></div>
-      <div class="sum"><div><span>抵達</span><b>${BIOMES[Math.min(BIOMES.length - 1, run.biome)].name}　第 ${run.roomNo} 間</b></div><div><span>擊殺</span><b>${run.kills}</b></div><div><span>時間</span><b>${m}:${String(s).padStart(2, '0')}</b></div>
+      <div class="sum"><div><span>抵達</span><b>${BIOMES[Math.min(BIOMES.length - 1, run.biome)].name}　第 ${run.roomNo} 間</b></div><div><span>擊殺</span><b>${run.kills}</b></div>${run.cbMax > 3 ? `<div><span>最高連擊</span><b>${run.cbMax}</b></div>` : ''}${run.exN ? `<div><span>處決</span><b>${run.exN} 次</b></div>` : ''}<div><span>時間</span><b>${m}:${String(s).padStart(2, '0')}</b></div>
       <div><span>帶回歐甘石</span><b class="dk">+${run.dark}${win ? '（含逃脫獎勵 ' + run.winBonus + '）' : ''}${run.seerBonus ? '（渡鴉的頭骨 +' + run.seerBonus + '）' : ''}</b></div><div><span>帶回銀枝</span><b class="ky">+${run.keys}</b></div>${runeTotal(run.runes) ? `<div><span>帶回盧恩符石</span><b class="rn">${Object.keys(run.runes).map(k => this.img('rune:' + k, runeColor(k), 'ic rn') + RUNES[k].name + ' ×' + run.runes[k]).join('　')}</b></div>` : ''}</div>
       ${win ? '<p class="para c">可以到主選單的<b>誓禁（蓋許）</b>立下更重的禁制。</p>' : ''}
       ${!win && run.fell && run.hurtBy ? `<div class="fell"><span>倒在　<b>${run.hurtBy.name}</b>　手下</span>${HURT_TIP[run.hurtBy.tip] ? `<p>${HURT_TIP[run.hurtBy.tip]}</p>` : ''}</div>` : ''}
