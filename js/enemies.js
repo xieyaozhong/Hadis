@@ -11,14 +11,15 @@ function baseEnemy(o) {
 }
 function spawnEnemy(kind, x, y, o = {}) {
   const d = ENEMIES[kind], run = G.run, hs = run.hpScale * (o.elite ? 2.6 : 1);
-  const b = run.biome, e = baseEnemy({ kind, def: d, x, y, r: d.r * (o.elite ? 1.3 : 1), hp: d.hp * hs, maxHp: d.hp * hs, speed: d.speed * [1, 1.07, 1.15][b], keep: Math.min(d.keep || 300, Math.max(250, G.vw / G.Z * 0.46)), elite: !!o.elite, dmgMul: run.dmgScale * (o.elite ? 1.25 : 1), cdMul: [1, 0.88, 0.76][b], wuMul: [1, 0.95, 0.9][b], pMul: [1, 1.1, 1.2][b] });
+  const b = run.biome, e = baseEnemy({ kind, def: d, x, y, r: d.r * (o.elite ? 1.3 : 1), hp: d.hp * hs, maxHp: d.hp * hs, speed: d.speed * [1, 1.07, 1.15, 1.18][b], keep: Math.min(d.keep || 300, Math.max(250, G.vw / G.Z * 0.46)), elite: !!o.elite, dmgMul: run.dmgScale * (o.elite ? 1.25 : 1), cdMul: [1, 0.88, 0.76, 0.74][b], wuMul: [1, 0.95, 0.9, 0.88][b], pMul: [1, 1.1, 1.2, 1.22][b] });
   if (o.elite) e.armor = e.maxArmor = d.hp * run.hpScale * 1.2; else if (d.guard) e.armor = e.maxArmor = d.hp * hs * d.guard;   // 掠襲者自帶一層護甲
+  if (d.form && PX.on) e.form = d.form;
   if (PX.warmFoe) PX.warmFoe(kind);
   if (o.fast) e.st = 0.45;
   if (o.mini) {                                              // 小首領：有名字、有血條、不會被打斷
-    const M = e.mini = o.mini; e.def = Object.assign({}, d, { name: M.name, heavy: true, gold: 30, fly: d.fly || M.id === 'aibell' }); e.hp = e.maxHp = Math.round(MINI_HP * (M.hp || 1) * run.hpScale * [0.87, 0.8, 0.65][b]);   // 後兩層的小首領不要比正首領還耐打
+    const M = e.mini = o.mini; e.form = null; e.def = Object.assign({}, d, { name: M.name, heavy: true, gold: 30, fly: d.fly || M.id === 'aibell' || !!M.fly }); e.hp = e.maxHp = Math.round(MINI_HP * (M.hp || 1) * run.hpScale * [0.87, 0.8, 0.65, 0.56][b]);   // 後兩層的小首領不要比正首領還耐打
     e.armor = e.maxArmor = Math.round(e.maxHp * 0.2); e.r = M.r || d.r * 1.5; e.st = 1.2;
-    e.speed = (M.speed || d.speed) * [1, 1.1, 1.2][b]; e.keep = M.keep || 260; e.D = (M.dmg || 10) * e.dmgMul / [1.25, 1.35, 1.45][b]; e.phase = 0;
+    e.speed = (M.speed || d.speed) * [1, 1.1, 1.2, 1.22][b]; e.keep = M.keep || 260; e.D = (M.dmg || 10) * e.dmgMul / [1.25, 1.35, 1.45, 1.5][b]; e.phase = 0;
     geisEnemy(e, o); e.script = AI.mini(e); G.mini = e; banner(M.name, M.title, M.color, 2.4); foeRoar(e); G.enemies.push(e); after(1.3, () => { if (!e.dead) say(e, M.say[0]); }); return e;
   }
   e.script = AI[d.ai](e); geisEnemy(e, o);
@@ -31,6 +32,7 @@ function spawnBoss() {
   if (d.id === 'balor') b.onZero = balorPhase2;
   if (d.id === 'queen') { b.def.fly = true; b.keep = 235; }
   if (d.id === 'cethlenn') { b.onZero = cethPhase2; b.keep = 250; }   // 精靈女王飄在半空，不會被立石擋住
+  if (DR.INIT[d.id]) DR.INIT[d.id](b, d);                    // 第四章的龍：外形、駝背、第二條龍
   b.script = BOSS_AI[d.id](b);
   G.enemies.push(b); G.boss = b;
   banner(d.name, d.title, '#ff5a4a', 3); foeRoar(b); shake(10);
@@ -46,7 +48,7 @@ function stagger(e, t, force) {
    畫面外的敵人不能起手，會先走進畫面——被看不見的東西打死最冤枉。等過就回傳 true。 */
 function onScr(e, m = 24) { const x = sX(e.x, e.y), y = sY(e.x, e.y, 30); return x > -m && x < G.vw + m && y > -m && y < G.vh + m; }
 function* myTurn(e, hold, far) {
-  if (e.mini || e.boss || !G.run) return false; const b = G.run.biome, cap = (far ? [2, 2, 3] : [2, 3, 3])[b] + (gv('horde') > 1 ? 1 : 0), keep = e.keep; let t = 0;
+  if (e.mini || e.boss || !G.run) return false; const b = G.run.biome, cap = (far ? [2, 2, 3, 3] : [2, 3, 3, 3])[b] + (gv('horde') > 1 ? 1 : 0), keep = e.keep; let t = 0;
   for (;;) {
     const on = onScr(e), n = on ? G.enemies.reduce((k, o) => k + (o !== e && !o.dead && o.turnT > G.t && o.turnFar === !!far ? 1 : 0), 0) : 0;
     if (on && (n < cap || t > 4)) break;

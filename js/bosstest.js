@@ -4,11 +4,11 @@
 (() => {
   const T = window.BT = { opt: Object.assign({ god: true, dmg: 1, boons: 0, skip: true, weapon: 'sword' }, SAVE.bossTest || {}), cur: null, stat: null };
   const hud = document.getElementById('bt-hud'), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  const LAYER = ['第一層．妖精塚', '第二層．俯伏之原', '第三層．托里島玻璃塔'];
+  const LAYER = ['第一層．妖精塚', '第二層．俯伏之原', '第三層．托里島玻璃塔', '第四層．龍眠之淵（半路上的龍）', '第四層．龍眠之淵（最深處的龍）'];
   for (const k in WEAPONS) SAVE.weapons[k] = true;           // 測試頁開放所有武器
   SAVE.seenHelp = true; Story.mark('intro'); saveGame();
   const keep = () => { SAVE.bossTest = T.opt; saveGame(); };
-  const bossesOf = b => [BOSSES[b]].concat(ALT_BOSS[b] || []);
+  const bossesOf = b => b === 4 ? CH4_MID : [BOSSES[b]].concat(ALT_BOSS[b] || []);   // 4＝第四層半路上的那一條
   const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
   /* ---------- 清單 ---------- */
@@ -23,10 +23,10 @@
         <button class="b ${o.skip ? 'on' : ''}" data-act="skip"><b>跳過對話：${o.skip ? '開' : '關'}</b><small>關掉可看登場與擊敗台詞</small></button>
         <button class="b" data-act="weapon"><b>武器：${esc(WEAPONS[o.weapon].name)}</b><small>點一下換下一把（共 ${wk.length} 把）</small></button>
       </div>`;
-    for (let b = 0; b < 3; b++) {
-      html += `<h3>${LAYER[b]}</h3><div class="grid">`;
+    for (const b of [0, 1, 2, 4, 3]) {
+      html += `<h3>${LAYER[b === 4 ? 3 : b === 3 ? 4 : b]}</h3><div class="grid">`;
       for (const d of bossesOf(b)) html += `<button class="b boss" data-act="boss" data-b="${b}" data-id="${d.id}"><b>${esc(d.name)}</b><small>首領．${esc(d.title || '')}</small></button>`;
-      MINIS[b].forEach((m, i) => { html += `<button class="b" data-act="mini" data-b="${b}" data-i="${i}"><b>${esc(m.name)}</b><small>小首領．${esc(m.title)}</small></button>`; });
+      (MINIS[b] || []).forEach((m, i) => { html += `<button class="b" data-act="mini" data-b="${b}" data-i="${i}"><b>${esc(m.name)}</b><small>小首領．${esc(m.title)}</small></button>`; });
       html += '</div>';
     }
     html += `<h3>翻臉的 NPC（在第一層打）</h3><div class="grid">`;
@@ -56,12 +56,12 @@
   }
   function setup() {
     G.boss = null; G.mini = null;                                // 清掉上一場留下的首領，免得按鈕作用到已經倒下的那個
-    const cur = T.cur, run = G.run; run.test = true; run.biome = cur.b; run.roomNo = cur.mini ? 4 : 6; Story.auto = T.opt.skip;
+    const cur = T.cur, run = G.run; run.test = true; run.biome = Math.min(3, cur.b); run.roomNo = cur.mini ? 4 : cur.b === 4 ? 2 : 6; Story.auto = T.opt.skip;
     if (T.opt.boons) giveBoons(T.opt.boons);
     if (cur.mini) {
       run.minis = []; enterRoom({ type: 'combat', reward: null, elite: true });
       G.room.waves = [[{ kind: cur.mini.kind, elite: true, mini: cur.mini }]]; G.room.waveIdx = 0; G.room.waveDelay = 0.8;
-    } else { run.alt = { [cur.b]: cur.id }; enterRoom({ type: 'boss', reward: null }); }
+    } else { run.alt = { [cur.b === 4 ? '3m' : cur.b]: cur.id }; enterRoom({ type: 'boss', reward: null }); }
     if (PX.on) PX.warm(cur.mini ? { kind: cur.mini.kind, mini: cur.mini } : { kind: cur.id, boss: true });   // 趁登場前把招式圖先畫好
     G.fade.a = 1; G.fade.dir = -1;
     T.stat = { t0: G.t, hits: 0, dmg: 0, name: cur.mini ? cur.mini.name : bossesOf(cur.b).find(d => d.id === cur.id).name };
@@ -76,7 +76,7 @@
     if (a === 'again') { T.start(T.cur); return; }
     if (!e || e.dead || e.state === 'spawn') { notice('首領還沒出場', '#ffb03a'); return; }
     e.inv = 0; e.armor = 0;
-    if (a === 'kill') { e.onZero = null; damageEnemy(e, e.hp + 10, {}); return; }   // 秒殺連第二階段都跳過
+    if (a === 'kill') { G.P.eaten = G.P.venom = null; for (const o of [e.tw, e]) if (o && !o.dead) { o.inv = 0; o.onZero = null; damageEnemy(o, o.hp + 10, {}); } return; }   // 秒殺連第二階段都跳過
     if (e.onZero && !e.phase) damageEnemy(e, e.hp + 10, {});      // 巴羅爾、凱思琳：直接進第二階段
     else { e.hp = Math.min(e.hp, Math.round(e.maxHp * 0.49)); notice('血量降到一半以下', '#ffd76a'); }
   });

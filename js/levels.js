@@ -41,10 +41,10 @@ function planApply(room, plan) {
   const X = x => (fx ? 1 - x : x) * W;
   for (const [x, y, r] of plan.p) if (far(X(x), y * H, r + 90)) room.pillars.push({ x: X(x), y: y * H, r });
   if (!PX.on) return;                                       // 機關只有像素畫風有畫
-  const run = G.run, hz = (room.scene || {}).hz || {}, k = [0.55, 0.75, 0.9][run.biome];   // 第一間先不放機關
+  const run = G.run, hz = (room.scene || {}).hz || {}, k = [0.55, 0.75, 0.9, 0.9][run.biome];   // 第一間先不放機關
   if (run.biome === 0 && run.roomNo < 2) return;   // 第一間先不放機關
   for (const [x, y, w, h] of plan.v || []) pitAdd(room, X(x), y * H, w, h);
-  let n = 0; const top = [2, 3, 4][run.biome], wet = room.scene.hz && (hz.a === 'water' || hz.a === 'ice');
+  let n = 0; const top = [2, 3, 4, 4][run.biome], wet = room.scene.hz && (hz.a === 'water' || hz.a === 'ice');
   for (const [x, y, w, h, ph] of shuffle(plan.a.slice())) if (hz.a && n < (plan.id === 'checker' ? 8 : wet ? top + 1 : top) && (Math.random() < k || !n)) { if (hazArea(room, hz.a, X(x), y * H, w, h, ph)) n++; }
   for (const [x, y] of plan.o) if (hz.o && Math.random() < k) hazPoint(room, hz.o, X(x), y * H);
 }
@@ -176,10 +176,11 @@ const SPECIAL_SAY = {
 /* ---------- 流程：每層的門怎麼開 ---------- */
 function stageDoors(n) {                                    // n＝下一間是本層第幾間
   const run = G.run, room = G.room;
-  if (room.type === 'boss') return [{ type: 'combat', reward: { type: 'boon', god: pick(MAIN_GODS) }, nextBiome: true }];
+  if (room.type === 'boss' && !room.mid) return [{ type: 'combat', reward: { type: 'boon', god: pick(MAIN_GODS) }, nextBiome: true }];
   if (n === ROOMS_PER_BIOME) return [{ type: 'boss', reward: { type: 'boss' } }];
   if (n === ROOMS_PER_BIOME - 1) return [{ type: 'rest', reward: { type: 'shop' } }];
-  if (n === 4) {                                            // 岔路：三扇門通往三種不同的特殊房
+  if (run.biome === 3 && n === MID_ROOM) return [{ type: 'boss', reward: { type: 'boss' } }];   // 第四章的半路上還有一條龍
+  if (n === (run.biome === 3 ? 5 : 4)) {                    // 岔路：三扇門通往三種不同的特殊房
     const ks = ['trial', 'gauntlet']; if ((run.npcs || []).length < WANDERERS.length) ks.push('npc'); ks.push('spring'); if (PX.on) ks.push('vault');
     const out = shuffle(ks).slice(0, 3); if (G.P.hp / G.P.maxHp < 0.35 && !out.includes('spring')) out[2] = 'spring';   // 傷得重的時候一定看得到聖泉
     return out.map(k => ({ type: k, reward: { type: k } }));
@@ -193,7 +194,7 @@ function stageDoors(n) {                                    // n＝下一間是�
 function routeNodes() {
   const run = G.run, r = run.route || []; return Array.from({ length: ROOMS_PER_BIOME }, (_, i) => {
     const n = i + 1, v = r[i], cur = n === run.roomNo; if (v) return { icon: v.icon, col: v.col, elite: v.elite, cur, done: !cur };
-    return n === ROOMS_PER_BIOME ? { icon: 'skull', col: '#ff5a4a' } : n === ROOMS_PER_BIOME - 1 ? { icon: 'shop', col: '#ffd76a' } : n === 4 ? { icon: 'triskele', col: '#7fe0ff' } : { icon: '', col: '#8a94a0' };
+    return n === ROOMS_PER_BIOME ? { icon: 'skull', col: '#ff5a4a' } : n === ROOMS_PER_BIOME - 1 ? { icon: 'shop', col: '#ffd76a' } : run.biome === 3 && n === MID_ROOM ? { icon: 'skull', col: '#ffb03a' } : n === (run.biome === 3 ? 5 : 4) ? { icon: 'triskele', col: '#7fe0ff' } : { icon: '', col: '#8a94a0' };
   });
 }
 function routeAdd(d) { const run = G.run; if (d.nextBiome || !run.route) run.route = []; const r = d.reward || { type: 'boss' }; run.route.push({ icon: rewardIcon(r), col: rewardColor(r), elite: !!d.elite }); }
@@ -209,6 +210,11 @@ const INTERLUDE = {
     [['narr', 'n', '平原的盡頭是海。一艘沒有槳的小船等在那裡，船底乾得像從來沒碰過水。'], ['manannan', 's', '上來吧。這一段我載你，不收錢。'], ['narr', 'n', '浪頭上，一座玻璃塔把月光折成了碎片。']],
     [['narr', 'n', '海面結了一層薄冰。每走一步，腳下就亮一下，像有人在水底提著燈。'], ['cael', 'n', '下面的人……是在替我照路嗎？'], ['narr', 'n', '沒有人回答。但燈一直亮到塔門口。']],
     [['narr', 'n', '塔的影子比塔先到。你走進影子裡，聽見高處有個女人在哼歌。'], ['cael', 'n', '魯格說過，他母親被關在這裡。'], ['narr', 'n', '歌聲停了一下，像是聽見了誰的名字。然後又繼續唱。']]
+  ],
+  3: [
+    [['narr', 'n', '你掉了很久。久到開始懷疑「底」是不是真的存在。'], ['narr', 'n', '然後是水聲。一座大得看不見對岸的地底湖，水底下有兩個影子，一紅一白，纏在一起。'], ['cael', 'a', '所以塔一直在晃……是因為牠們。'], ['morrigan', 'n', '塔、城、王座，都蓋在牠們背上。往前走，小戰士。人間在這條龍脈的另一頭。']],
+    [['narr', 'n', '石壁上刻著一排又一排的字，越往下越舊。最底下那一行，連字都還沒發明，只有一道爪痕。'], ['cael', 'n', '……是牠們自己刻的？'], ['narr', 'n', '爪痕還是溫的。']],
+    [['narr', 'n', '一個披狼皮的老人坐在路邊，對著空氣說話。'], ['cael', 'n', '你在跟誰說話？'], ['narr', 'n', '「跟你啊。」他說，「你上禮拜才回答我。」他看了你一眼，又補一句：「啊，還沒到上禮拜。」']]
   ]
 };
 function interlude(b) { if (window.BT || !INTERLUDE[b]) return; const s = Story.st(), k = s['inter' + b] || 0, L = INTERLUDE[b][k]; if (!L) return; after(0.45, () => Story.play(L, () => { s['inter' + b] = k + 1; saveGame(); })); }
@@ -220,7 +226,7 @@ function cpSave(d) {
   p.boons = Object.values(P.boons).map(b => [b.def.id, b.rarity, b.lv]);
   SAVE.cp = { v: 1, d: { type: d.type, reward: d.reward, elite: d.elite, nextBiome: d.nextBiome, side: d.side }, run: JSON.parse(JSON.stringify(G.run)), P: p }; saveGame();
 }
-function cpInfo() { const c = SAVE.cp; if (!c || c.v !== 1 || !c.run || !c.P) return null; const nb = c.d.nextBiome, b = Math.min(2, c.run.biome + (nb ? 1 : 0)); return { text: `${BIOMES[b].name}　第 ${nb ? 1 : c.run.roomNo + (c.d.side ? 0 : 1)} 間`, weapon: WEAPONS[c.run.weapon].name }; }
+function cpInfo() { const c = SAVE.cp; if (!c || c.v !== 1 || !c.run || !c.P) return null; const nb = c.d.nextBiome, b = Math.min(BIOMES.length - 1, c.run.biome + (nb ? 1 : 0)); return { text: `${BIOMES[b].name}　第 ${nb ? 1 : c.run.roomNo + (c.d.side ? 0 : 1)} 間`, weapon: WEAPONS[c.run.weapon].name }; }
 function cpResume() {
   const c = SAVE.cp; if (!cpInfo()) { SAVE.cp = null; return false; }
   PX.clear(); Sfx.init(); G.run = JSON.parse(JSON.stringify(c.run)); const P = G.P = newPlayer(c.run.weapon); for (const k of CP_KEYS) if (c.P[k] !== undefined) P[k] = c.P[k];

@@ -648,9 +648,9 @@ const PB = (function () {
     const c = mk(src.width, src.height + 3); c.getContext('2d').drawImage(src, 0, 0); c.meta = { hand: N.hand || (set.meta && set.meta.hs && set.meta.hs[i]) || [4, -14] }; return c;   // 底下多留 3 格，讓腳踩在原點
   }
   for (const id in NPC_DEF) { const N = NPC_DEF[id]; MA[id] = { npc: true, quad: N.quad, top: N.top, wep: N.wep, frame: (f, pose, ph) => npcSprite(id, f, pose, ph) }; }
-  const MINI_API = {};
+  const MINI_API = {}, colOf = e => (e.mini || e.def || {}).color || '#ffe9c8';
   MINI_API.miniTop = e => { const A = MA[e.form || e.mini.id]; return A && A.top || 70; };
-  MINI_API.hasMini = e => !!(e.mini && MA[e.mini.id]);
+  MINI_API.hasMini = e => !!((e.form && MA[e.form]) || (e.mini && MA[e.mini.id]));   // form：第四章的龍與新小怪也走這一套（pxdragon.js）
   /* 小首領與 NPC 現在該畫哪一張：姿勢 → 補間 → 格數 */
   const miniKd = id => 'm_' + id;
   function miniPose(e, ghost) {
@@ -669,13 +669,14 @@ const PB = (function () {
     const lift = ghost ? Math.round((ghost.z || 0) * 44) : Math.round(jumpK(e) * 44 + e._alt * PX.K + (A.float ? A.float + Math.sin(t * 2.6 + (e.t || 0)) * 2 : 0)), Y = y - lift, live = clip >= 1 && !ghost, h = s.meta.hand;
     if (live && e._alt > 12) { const q = Math.min(1, e._alt / 150), wv = Math.sin(t * 13) * 3; c.fillStyle = 'rgba(0,0,0,' + (0.42 - q * 0.12) + ')'; c.beginPath(); c.ellipse(x, y, 9, 5, 0, 0, TAU); c.fill(); if (A.wings) { c.beginPath(); c.moveTo(x - 4, y); c.lineTo(x - 30 - wv, y - 5); c.lineTo(x - 22, y + 4); c.lineTo(x, y + 4); c.lineTo(x + 22, y + 4); c.lineTo(x + 30 + wv, y - 5); c.lineTo(x + 4, y); c.fill(); } }   // 飛在天上時，影子跟在地上
     const flp = live && e.jump && e.jump.flip ? clamp((e.t - e.jump.t0) / e.jump.dur, 0, 1) : 0; if (flp > 0 && flp < 1) { c.save(); c.translate(x, Y - 14); c.rotate(-dir * TAU * (flp * flp * (3 - 2 * flp))); blit(c, s, 0, 14, flip, al, clip, fl); c.restore(); return; }   // 後空翻
-    if (live && ph) glow(c, x, Y - A.top * 0.5, A.top * 0.45, rgba(e.mini.color, 0.16));
+    if (live && ph) glow(c, x, Y - A.top * 0.5, A.top * 0.45, rgba(colOf(e), 0.16));
     const rot = A.wep ? (whirl ? t * 22 : dir * w.p.rot) : 0, behind = A.wep && w.p.bk > 0.5, held = A.wep && !(w.p.nw > 0.5) && !(e.noWep > G.t);
     if (behind && live && held) wield(c, A.wep, x + dir * h[0], Y + h[1], rot, fl, e);
     if (whirl && w.p.tk > 0.5 && live) { const sq = Math.cos(t * 26); c.save(); c.translate(x, 0); c.scale(Math.abs(sq) < 0.2 ? 0.2 : sq, 1); c.translate(-x, 0); blit(c, s, x, Y, false, al, clip, fl); c.restore(); }   // 縮進殼裡打轉
     else blit(c, s, x, Y, flip, al, clip, fl);
     if (A.wep && !behind && live && held) wield(c, A.wep, x + dir * h[0], Y + h[1], rot, fl, e);
     if (!live) return;
+    if (A.over) A.over(c, e, t, x, Y, dir, s, w.p, glow);
     const M2 = s.meta, tipTo = q => { e._tip = [x + dir * q[0] - PX.ox, Y + q[1] - PX.oy]; };
     if (id === 'fachan' && (w.p.eye > 0.5 || ph)) { glow(c, x + dir * M2.eye[0], Y + M2.eye[1], w.p.eye > 0.5 ? 11 + Math.sin(t * 26) * 2 : 4, 'rgba(255,220,120,0.4)'); if (w.p.eye > 0.5) tipTo(M2.eye); }
     if (id === 'carman') { glow(c, x + dir * M2.palm[0], Y + M2.palm[1], wu ? 8 : 4, ph ? 'rgba(220,160,255,0.4)' : 'rgba(180,255,140,0.35)'); if (e.act !== 'slam') tipTo(M2.palm); }
@@ -741,7 +742,7 @@ const PB = (function () {
     const T = PS['m_' + id] = { _: { rot: R0 ? R0._ : 0, bk: 0, nw: 0, dn: 0 }, idle: {} }; for (const q of ['tired', 'roar', 'leap', 'plunge', 'slamW', 'slamS', 'sweepW', 'sweepS', 'castW', 'castS', 'throwW', 'throwS', 'dashW', 'dashS', 'heaveW', 'heaveS']) T[q] = R0 ? { rot: R0[q] === undefined ? R0._ : R0[q], bk: /^(slamW|sweepW|throwW|dashW|leap)$/.test(q) && id === 'smith' ? 1 : 0 } : {};
   }
   const PF = {}, poseP = (kd, id) => PF[kd + id] || (PF[kd + id] = Object.assign({}, PS[kd]._, PS[kd][id])), mixV = (a, b, k) => Array.isArray(a) ? a.map((v, i) => Math.round(v + (b[i] - v) * k)) : a + (b - a) * k;
-  const mixP = (a, b, k) => { const o = {}; for (const q in a) { o[q] = mixV(a[q], b[q], k); if (['dn', 'ln', 'st', 'jw', 'cp', 'sp', 'fl', 'tl', 'op', 'kb', 'kk', 'ky', 'hd', 'sm', 'low', 'br', 'cl', 'up', 'tn', 'tg'].includes(q)) o[q] = Math.round(o[q]); } return o; };
+  const mixP = (a, b, k) => { const o = {}; for (const q in a) { o[q] = mixV(a[q], b[q], k); if (['dn', 'ln', 'st', 'jw', 'cp', 'sp', 'fl', 'tl', 'op', 'kb', 'kk', 'ky', 'hd', 'sm', 'low', 'br', 'cl', 'up', 'tn', 'tg'].includes(q) && !Array.isArray(o[q])) o[q] = Math.round(o[q]); } return o; };
   const FALL = { throw: 'cast', heave: 'slam', grab: 'dash', thrust: 'sweep', back: 'sweep', sweep: 'cast', slam: 'cast', dash: 'cast', flap: 'slam', crouch: 'slam', blow: 'cast', pick: 'slam' };   // 沒有專屬姿勢時退回相近的一種
   function poseId(e, kd) {                                   // 現在該擺什麼姿勢
     const an = e.anim, T = PS[kd]; if (!an || an === 'hurt') return 'idle'; if (an === 'whirl') return T.sweepS ? 'sweepS' : 'idle'; if (T[an]) return an; if (an !== 'windup' && an !== 'strike') return 'idle';
@@ -914,8 +915,9 @@ const TR = kd => ({ ids: Object.keys(PS[kd]).filter(k => k !== '_'), pairs: [...
       else if (k0 === 'queen') for (const ph of [0, 1]) each(k0, (key, p, f) => get('q' + f + key + ph, () => queen(f, ph, p)), [0, 1, 2, 3]);
       return out;
     }
-    if (e0.mini && MA[e0.mini.id]) {                         // 小首領與 NPC：同樣把姿勢表與補間格先畫好
-      for (const id of e0.mini.id === 'pucabeast' ? ['pucabeast', 'pucaeagle'] : [e0.mini.id]) { const A = MA[id], kd = miniKd(id), ids = Object.keys(PS[kd]).filter(q => q !== '_'), put = (f, key, pid, ph, p) => out.push(() => get('mn' + id + f + key + ph, () => A.frame(f, pid, parseInt(ph), p)));
+    const k1 = e0.mini ? e0.mini.id : FORMS[e0.kind] ? e0.kind : null;
+    if (k1 && (MA[k1] || FORMS[k1])) {                       // 小首領與 NPC：同樣把姿勢表與補間格先畫好
+      for (const id of k1 === 'pucabeast' ? ['pucabeast', 'pucaeagle'] : FORMS[k1] || [k1]) { const A = MA[id], kd = miniKd(id), ids = Object.keys(PS[kd]).filter(q => q !== '_'), put = (f, key, pid, ph, p) => out.push(() => get('mn' + id + f + key + ph, () => A.frame(f, pid, parseInt(ph), p)));
       for (const ph of [0, 1]) { for (let f = 0; f < (A.npc && !A.quad ? 6 : 4); f++) put(f, 'move', 'move', ph, poseP(kd, 'idle')); for (const pid of ids) for (const f of pid === 'idle' || A.spin || (A.npc && A.quad) ? [0, 1, 2, 3] : A.npc ? [0, 1] : A.wings ? [0, 1, 2, 3] : [0, 2]) put(f, pid, pid, ph, poseP(kd, pid)); if (!A.npc && !A.spin) for (const q of pairsOf(kd)) { const [a, b] = q.split('>'); for (const n of [1, 2]) put(0, a + '>' + b + n, b, ph, mixP(poseP(kd, a), poseP(kd, b), n / 3)); } }
         const ex = id === 'muirdris' ? ['c', { nc: 1 }, ['throwS', 'throwW>throwS', 'throwS>idle', 'throwS>tired'], [0, 1]] : id === 'greenknight' ? ['h', { nh: 1 }, ['tired', 'pick', 'roar>tired', 'idle>tired', 'tired>idle', 'tired>pick'], [1]] : null;   // 大鉗射出去、頭還在地上時的樣子
         if (ex) for (const ph of ex[3]) for (const k of ex[2]) { const [a, b] = k.split('>'); if (!b) for (const f of [0, 2]) put(f, k, k, ph + ex[0], Object.assign({}, poseP(kd, k), ex[1])); else if (pairsOf(kd).has(k)) for (const n of [1, 2]) put(0, k + n, b, ph + ex[0], Object.assign({}, mixP(poseP(kd, a), poseP(kd, b), n / 3), ex[1])); }
@@ -928,6 +930,8 @@ const TR = kd => ({ ids: Object.keys(PS[kd]).filter(k => k !== '_'), pairs: [...
     }
     return out;
   };
+  const FORMS = {};                                         // 會換外形的首領：代號 → 牠的各種外形
+  api.kit = { mk, pen, stack, finish, sst, mp, arm2, wpn, bez, quadLeg, FLAT, INK, MA, SC, PS, FORMS, get, blit, wield, glow, white };
   api.cacheSize = () => Object.keys(cache).length; api.cacheKeys = () => Object.keys(cache);
   const live = (e, k, ghost) => !ghost && k >= 1 && e.x !== undefined && !e.warm;
   const lay = (c, e, x, y, flip, fn) => {                  // 起跳往上移、後仰繞著後腳轉
@@ -941,8 +945,8 @@ const TR = kd => ({ ids: Object.keys(PS[kd]).filter(k => k !== '_'), pairs: [...
   };
   api.draw = function (c, e, t, x, y, flip, fl, al, k, ghost) { if (!ghost && (e.z || 0) > 12) { skyShadow(c, e, x, y); const P = G.P, over = Math.abs(P.x - e.x) < 220 && P.y - 20 < e.y - e.z + 10 && P.y > e.y - e.z - 270; e._sa = lerp(e._sa === undefined ? 1 : e._sa, over && e.anim !== 'dive' ? 0.42 : 1, 0.2); al *= e._sa; }   // 飛過主角頭上時變半透明，別擋住人
     M = live(e, k, ghost) ? motion(e, t, x, y, flip, api.top(e)) : null; AL = al; if (M) { M.fx = FX[e.kind]; M.al = al; } try { lay(c, e, x, y, flip, Y => draw0(c, e, t, x, Y, flip, fl, al, k, ghost)); } finally { M = null; AL = 1; } };
-  api.drawAny = (c, g, t, X, Y, flip, al) => (g.mini ? api.drawMini : api.draw).call(api, c, g, t, X, Y, flip, false, al, 1, { sq: 1, z: 0 });   // 分身與殘影：照本尊的樣子畫一份，不影響本尊的補間
-  const mini0 = api.drawMini; api.drawMini = function (c, e, t, x, y, flip, fl, al, k, ghost) { M = live(e, k, ghost) ? motion(e, t, x, y, flip, api.miniTop(e)) : null; AL = al; if (M) { M.fx = e.mini.color; M.al = al; } try { lay(c, e, x, y, flip, Y => mini0(c, e, t, x, Y, flip, fl, al, k, ghost)); } finally { M = null; AL = 1; } };
+  api.drawAny = (c, g, t, X, Y, flip, al) => (MINI_API.hasMini(g) ? api.drawMini : api.draw).call(api, c, g, t, X, Y, flip, false, al, 1, { sq: 1, z: 0 });   // 分身與殘影：照本尊的樣子畫一份，不影響本尊的補間
+  const mini0 = api.drawMini; api.drawMini = function (c, e, t, x, y, flip, fl, al, k, ghost) { M = live(e, k, ghost) ? motion(e, t, x, y, flip, api.miniTop(e)) : null; AL = al; if (M) { M.fx = colOf(e); M.al = al; } try { lay(c, e, x, y, flip, Y => mini0(c, e, t, x, Y, flip, fl, al, k, ghost)); } finally { M = null; AL = 1; } };
   /* ---------- 克羅姆：頭與每一節分開排序，回傳 [{y, f}]。
      頭有高度（抬頭蓄力、衝撞時壓低），前四節當脖子跟著抬；身體有橫向波動；蓄力時一道光從尾巴往頭部推；鑽地時由頭到尾一節節沉下去 ---------- */
   const cromPal = e => e.hp < e.maxHp * 0.5 ? 1 : 0, hole = (c, x, y, r, k) => { const a = Math.sin(Math.min(1, k * 1.15) * Math.PI * 0.86 + 0.2); if (a <= 0) return; c.globalAlpha = Math.min(1, a * 1.5); c.fillStyle = '#5a3420'; c.beginPath(); c.ellipse(x, y + 1, r + 4, r * 0.45 + 3, 0, 0, TAU); c.fill(); c.fillStyle = '#1a0a08'; c.beginPath(); c.ellipse(x, y + 1, r + 1, r * 0.45, 0, 0, TAU); c.fill(); c.fillStyle = '#8a5a36'; for (let i = 0; i < 9; i++) { const q = i / 9 * TAU + r; c.fillRect(Math.round(x + Math.cos(q) * (r + 4)) - 1, Math.round(y + 1 + Math.sin(q) * (r * 0.45 + 3)) - 1, 2 + (i & 1), 2); } c.globalAlpha = 1; };

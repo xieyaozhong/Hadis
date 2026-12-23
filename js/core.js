@@ -156,6 +156,7 @@ const Music = {
     hub: { root: 146.8, notes: [0, 2, 3, 5, 7, 9, 10, 12], tempo: 0.34, wave: 'triangle', lilt: false },
     b0: { root: 146.8, notes: [0, 2, 3, 5, 7, 9, 10, 12], tempo: 0.2, wave: 'triangle', lilt: true },
     b1: { root: 130.8, notes: [0, 2, 3, 5, 7, 8, 10, 12], tempo: 0.19, wave: 'triangle', lilt: true },
+    b3: { root: 138.6, notes: [0, 1, 4, 5, 7, 8, 10, 12], tempo: 0.225, wave: 'triangle', lilt: true },
     b2: { root: 164.8, notes: [0, 2, 4, 5, 7, 9, 10, 12], tempo: 0.185, wave: 'triangle', lilt: true },
     boss: { root: 110, notes: [0, 2, 3, 5, 7, 8, 10, 12], tempo: 0.15, wave: 'sawtooth', lilt: true }
   },

@@ -147,5 +147,6 @@ const JX = (function () {
   /* 房裡最後一個敵人倒下 */
   function lastKill(e) { BFX.zoom(0.055, 0.6); ringFx(e.x, e.y, 170, '#fff3c8', 0.5); BFX.dustWave(e.x, e.y, 120, { dust: '#fff0d0' }, 0.5); G.P.finAt = G.t - 0.1; Sfx.at('stomp', e, 1); Sfx.at('silver', e, 0.7); }
 
-  return { mat, armorBreak, react, pose, jitter, mask, mark, tint, under, over, doomPop, deathInit, deathStep, deathDraw, dodge, counterHit, scan, warn, num, wallHit, lastKill, MT, matOf };
+  const addMat = (a, b) => { Object.assign(KIND, a); Object.assign(MINI, b); };
+  return { addMat, mat, armorBreak, react, pose, jitter, mask, mark, tint, under, over, doomPop, deathInit, deathStep, deathDraw, dodge, counterHit, scan, warn, num, wallHit, lastKill, MT, matOf };
 })();

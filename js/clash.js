@@ -133,5 +133,6 @@ const CL = (function () {
   /* 主角中招時，等著出手的小怪會樂得跳兩下 */
   function cheer() { let n = 0; for (const e of G.enemies) if (n < 3 && !e.dead && !e.boss && !e.mini && !e.passive && e.state === 'active' && !e.anim && !e.stun && !e.def.heavy && dist(e, G.P) < 330 && dist(e, G.P) > 90) { e.re = { k: 'cheer', t: G.t + n * 0.06, a: 0, s: 1, w: 1 }; n++; } }
 
-  return { enter, spawnGround, spawnStep, arrive, solid, broken, open, openHit, poise, down, safe, flank, bump, heroHit, heroPose, heroTint, heroOver, muzzle, projEnd, graze, over, bar2, update, cheer };
+  const addHit = (a, b) => { Object.assign(HT, a); Object.assign(HM, b); }, addEnter = a => Object.assign(EN, a);
+  return { addHit, addEnter, enter, spawnGround, spawnStep, arrive, solid, broken, open, openHit, poise, down, safe, flank, bump, heroHit, heroPose, heroTint, heroOver, muzzle, projEnd, graze, over, bar2, update, cheer };
 })();

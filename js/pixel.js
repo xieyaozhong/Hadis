@@ -223,6 +223,26 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
       for (const [dx, k] of [[-0.4, 0.8], [-0.12, 1], [0.18, 0.92], [0.42, 0.66]]) { const bh = h * k; for (let j = 0; j < bh; j++) { const q = j / bh, X = cx + dx * w + Math.pow(q, 1.6) * w * 0.34, ww = 5 - q * 3.4; R('#e8dfc4', X - ww / 2, by - j, ww, 1); R('#b0a282', X + ww / 2 - 1, by - j, 1, 1); if (q < 0.9) R('#fffbe8', X - ww / 2, by - j, 1, 1); } } R('#6a5a48', cx - w * 0.5, by - 2, w, 4); R('#4c4034', cx - w * 0.4, by - 3, w * 0.3, 2); }
     else if (kind === 'spire') {                              // 斷掉的玻璃柱：基座鑲金，斷口透光
       const cw = w * 0.52; R('#8a7a4a', cx - cw / 2 - 3, by - 5, cw + 6, 6); R('#ffe9b0', cx - cw / 2 - 3, by - 5, cw + 6, 1); for (let i = 0; i < cw; i++) { const bh = h * (0.74 + 0.26 * Math.abs(Math.sin(i * 0.55 + seed * 3))), u = i / cw; R(u < 0.22 ? '#f4faff' : u < 0.6 ? '#a8c8f4' : '#6a8cc8', cx - cw / 2 + i, by - 5 - bh, 1, bh); R('#ffffff', cx - cw / 2 + i, by - 5 - bh, 1, 2); } for (let j = 0; j < 3; j++) R('rgba(255,255,255,0.55)', cx - cw * 0.3, by - h * (0.25 + j * 0.2), cw * 0.5, 1); R('#ffe9b0', cx - cw / 2, by - h * 0.42, cw, 2); }
+    else if (kind === 'fang') {                               // 地底湖的石筍：半邊紅、半邊白，像兩排牙
+      for (const [dx, k, c1, c2, c3] of [[-0.32, 0.62, '#c86a5a', '#8a3a34', '#f0a090'], [0.3, 0.7, '#d8dce4', '#949cac', '#ffffff'], [-0.04, 1, '#b8a8a8', '#7a6a70', '#e8dcdc']]) { const bh = h * k, ww = w * 0.36; for (let j = 0; j < bh; j++) { const hw = ww / 2 * Math.pow(1 - j / bh, 0.7), X = cx + dx * w; R(c1, X - hw, by - j, hw * 2, 1); R(c3, X - hw, by - j, Math.max(1, hw * 0.4), 1); R(c2, X + hw * 0.4, by - j, hw * 0.6, 1); if (j % 7 === 3) R(c2, X - hw * 0.6, by - j, hw * 1.2, 1); } } R('#4a3c44', cx - w * 0.48, by - 2, w * 0.96, 3); }
+    else if (kind === 'hoard') {                              // 龍的金堆：錢幣、杯子，上面斜插一把劍
+      for (let i = 0; i < w; i++) { const u = i / w, bh = h * 0.46 * Math.sin(Math.min(1, u * 1.02) * Math.PI) + rn(i) * 2; R('#c08a2a', cx - w / 2 + i, by - bh, 1, bh); R(i % 3 ? '#ffd76a' : '#fff3b0', cx - w / 2 + i, by - bh, 1, 1 + (i % 2)); } for (let i = 0; i < w * 0.9; i++) { const X = cx - w * 0.42 + rn(i) * w * 0.84, Y = by - rn(i + 40) * h * 0.3; R(i % 3 ? '#ffd76a' : '#8a5e1a', X, Y, 2, 1); }
+      for (let j = 0; j < h * 0.62; j++) R(j < h * 0.36 ? '#c8d4e4' : '#8a5a3a', cx + 2 + j * 0.16, by - h * 0.38 - j, 2, 1); R('#e8c468', cx + 1 + h * 0.36 * 0.16 - 3, by - h * 0.74, 9, 2); R('#c0203a', cx - w * 0.3, by - h * 0.24, 3, 3); R('#5ac8f0', cx + w * 0.2, by - h * 0.2, 3, 2); }
+    else if (kind === 'stormrod') {                           // 被雷劈過無數次的立石：焦黑的裂縫裡還在閃
+      const cw = w * 0.5; for (let j = 0; j < h; j++) { const t = j / h, hw = cw * (0.34 + 0.2 * t), X = cx + Math.sin(seed + j * 0.23) * 1.2; R(pal.stone, X - hw, by - h + j, hw * 2, 1); R(shade(pal.stone, 0.28), X - hw, by - h + j, hw * 0.5, 1); R(shade(pal.stone, -0.4), X + hw * 0.5, by - h + j, hw * 0.5, 1); } let X = cx, y = by - h + 2; while (y < by - 4) { X += (rn(y) - 0.5) * 5; R('#1a1420', X - 1, y, 3, 2); R('#ffe27a', X, y, 1, 2); if (y % 9 < 2) R('#ffe27a', X + 1, y + 1, 4, 1); y += 2; } R('#3a3a44', cx - cw * 0.6, by - 3, cw * 1.2, 3); R('#ffffff', cx - 1, by - h - 1, 2, 2); }
+    else if (kind === 'redspire') {                           // 被血染紅的礁石，尖端掛著牛骨
+      for (const [dx, k] of [[-0.26, 0.66], [0.26, 0.78], [0, 1]]) { const bh = h * k, ww = w * 0.42; for (let j = 0; j < bh; j++) { const hw = ww / 2 * Math.pow(1 - j / bh, 0.55) + Math.sin(j * 0.6 + seed + dx) * 0.8, X = cx + dx * w; R('#8a3a44', X - hw, by - j, hw * 2, 1); R('#c85a60', X - hw, by - j, Math.max(1, hw * 0.45), 1); R('#4e1a24', X + hw * 0.4, by - j, hw * 0.6, 1); } } R('#e8e2d0', cx - 4, by - h * 0.62, 9, 5); R('#e8e2d0', cx - 8, by - h * 0.66, 4, 2); R('#e8e2d0', cx + 5, by - h * 0.66, 4, 2); R('#2a0e14', cx - 2, by - h * 0.59, 2, 2); R('#2a0e14', cx + 2, by - h * 0.59, 2, 2); R('#5a1420', cx - w * 0.46, by - 2, w * 0.92, 3); }
+    else if (kind === 'cairn') {                              // 疊起來的灰石堆，縫裡塞著烏鴉的羽毛
+      let y = by, i = 0; while (y > by - h) { const ww = w * (0.86 - 0.62 * (by - y) / h) * (0.86 + rn(i) * 0.28), hh = Math.max(4, h * (0.17 - i * 0.012)), X = cx + (rn(i + 5) - 0.5) * 4; for (let j = 0; j < hh; j++) { const hw = ww / 2 * Math.sqrt(Math.max(0.2, 1 - Math.pow((j - hh / 2) / (hh * 0.62), 2))); R('#8a828a', X - hw, y - hh + j, hw * 2, 1); if (j < hh * 0.35) R('#b8b0b8', X - hw, y - hh + j, hw * 1.4, 1); if (j > hh * 0.7) R('#5a525c', X - hw, y - hh + j, hw * 2, 1); } y -= hh - 1; i++; } R('#1e1a2a', cx + w * 0.22, by - h * 0.62, 2, 8); R('#463c5e', cx + w * 0.22 + 2, by - h * 0.6, 1, 6); }
+    else if (kind === 'silverpost') {                         // 銀釜聖所的柱子：貼著銀箔浮雕，柱頭一對鹿角
+      const cw = Math.max(8, w * 0.42); for (let j = 0; j < h * 0.8; j++) { R(j % 11 === 0 ? '#e6c468' : '#aebccc', cx - cw / 2, by - j, cw, 1); R('#f0f6ff', cx - cw / 2, by - j, 2, 1); R('#66768c', cx + cw / 2 - 2, by - j, 2, 1); } for (let i = 0; i < 3; i++) { const Y = by - h * (0.16 + i * 0.22); R('#66768c', cx - 2, Y - 4, 4, 5); R('#ffffff', cx - 1, Y - 3, 1, 1); R('#66768c', cx - 3, Y + 2, 6, 1); } R('#e6c468', cx - cw / 2 - 2, by - h * 0.8 - 2, cw + 4, 3); R('#7a8898', cx - cw / 2 - 3, by - 4, cw + 6, 5);
+      for (const s of [-1, 1]) { for (let k = 0; k < h * 0.2; k++) R('#d8c8a0', cx + s * (2 + k * 0.75), by - h * 0.82 - k, 2, 1); R('#d8c8a0', cx + s * (h * 0.09), by - h * 0.94, 1, 4); R('#d8c8a0', cx + s * (h * 0.15), by - h * 1.0, 1, 3); } }
+    else if (kind === 'dragonskull') {                        // 側躺的龍頭骨：長吻、空眼窩、往後掃的大角，一半埋在土裡
+      const k = (w + h) / 118, v = k, P = a => a.map(q => [q[0] * k, q[1] * v]), B1 = '#e4dac0', B2 = '#a89878', B3 = '#fffbe8'; const sk = PB.kit.stack(Math.ceil(k * 104), Math.ceil(k * 62), part => {
+        part(q => q.p(P([[-10, -33], [-24, -46], [-46, -52], [-34, -41], [-20, -27]]), '#b8a880').p(P([[-28, -45], [-22, -42], [-27, -39]]), '#8a7a5a')); part(q => q.p(P([[-24, 2], [-20, -10], [6, -8], [28, -4], [30, 2]]), B2).p(P([[4, -8], [6, -13], [9, -8]]), B3).p(P([[14, -7], [16, -12], [19, -6]]), B3));
+        part(q => q.p(P([[-26, -8], [-29, -24], [-20, -35], [-6, -36], [4, -27], [20, -23], [31, -17], [32, -9], [24, -8], [-6, -10], [-14, -5]]), B1).p(P([[-22, -30], [-8, -33], [0, -28], [-12, -27]]), B3)); part(q => q.p(P([[-6, -29], [-24, -37], [-50, -34], [-34, -28], [-18, -21]]), '#d8c8a0').l(-40 * k, -34 * v, -20 * k, -32 * v, '#f4ecd0'));
+        part(q => { q.p(P([[-10, -25], [-1, -23], [-3, -16], [-11, -17]]), '#2a1a18').r(-7 * k, -21 * v, 3, 2, '#ff8a4a').p(P([[22, -17], [27, -15], [23, -13]]), '#2a1a18'); for (let i = 0; i < 6; i++) q.p(P([[-2 + i * 6, -10], [1 + i * 6, -3], [3 + i * 6, -10]]), B3); q.l(-20 * k, -20 * v, -14 * k, -10 * v, B2); }, PB.kit.FLAT); });
+      const o = mk(sk.width, sk.height), z = o.getContext('2d'); if (rn(3) > 0.5) { z.translate(o.width, 0); z.scale(-1, 1); } z.drawImage(sk, 0, 0); z.setTransform(1, 0, 0, 1, 0, 0); return o; }
     else if (kind === 'mast') {                               // 沉船殘骸：斷桅、破帆與船肋
       for (const s of [-1, 1]) for (let j = 0; j < h * 0.55; j++) { const q = j / (h * 0.55), X = cx + s * w * (0.46 - 0.2 * q * q); R('#4a3422', X - 2, by - j, 4, 1); R('#6e5034', X - 2, by - j, 1, 1); }
       R('#3a281a', cx - 2, by - h, 5, h); R('#7a5a3a', cx - 2, by - h, 2, h); R('#5a4028', cx - w * 0.45, by - h * 0.82, w * 0.9, 2); for (let i = 0; i < w * 0.7; i++) { const L = h * (0.22 + 0.12 * Math.sin(i * 0.9 + seed)); R(i % 5 ? '#b8b4a0' : '#98947e', cx - w * 0.35 + i, by - h * 0.82 + 2, 1, L); } for (let j = 0; j < 4; j++) R('#5a9aa8', cx - 3, by - 3 - j * 5, 6, 1); }
@@ -305,10 +325,12 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
   }
   PX.weaponSpr = n => { const r = T[n], c = mk(r[2] + 2, r[3] + 2); c.getContext('2d').drawImage(img, r[0], r[1], r[2], r[3], 1, 1, r[2], r[3]); return outline(c, OUT); };
   let hatC = null; PX.hatSpr = () => { if (hatC) return hatC; const c = mk(20, 20), z = c.getContext('2d'), R = (col, X, Y, w, h) => { z.fillStyle = col; z.fillRect(X, Y, w, h); }; for (let j = 0; j < 9; j++) R(j % 3 === 2 ? '#8a1414' : '#c82222', 5 + (j >> 1), 13 - j, Math.max(1, 10 - j), 1); R('#8a1414', 3, 14, 14, 2); R('#e85050', 6, 12, 2, 2); return hatC = outline(c, OUT); };
+  PX.drawEnemy = (c, e, t) => drawEnemy(c, e, t);
   /* 畫一個敵人（或死亡殘影）；回傳畫的內容供死亡時重播 */
   function drawEnemy(c, e, t, ghost) { if (ghost) { drawFoe(c, e, t, ghost); return; } JX.under(c, e, t); drawFoe(c, e, t); JX.over(c, e, t); CL.over(c, e, t); }   // 異常狀態畫在身體前後
+  const NOCFG = {};
   function drawFoe(c, e, t, ghost) {
-    const re = ghost ? null : JX.pose(e, t), cfg = S[e.kind] || S.sluagh, a = scrAng(e.facing), flip = Math.cos(a) < 0, sp = e.state === 'spawn', wu = e.anim === 'windup', stk = e.anim === 'strike';
+    const re = ghost ? null : JX.pose(e, t), cfg = S[e.kind] || (e.form ? NOCFG : S.sluagh), a = scrAng(e.facing), flip = Math.cos(a) < 0, sp = e.state === 'spawn', wu = e.anim === 'windup', stk = e.anim === 'strike';
     const ho = ghost ? [0, 0] : hitOff(e); let [x, y] = P2(e.x + ho[0], e.y + ho[1]); const k0 = sp ? clamp(1 - e.st / (e.boss ? 1.5 : 0.75), 0.05, 1) : 1, en = sp && !ghost ? CL.enter(e, k0) : null; if (en) x += Math.round(en.dx); const s = (cfg.s || 1) * (e.mini ? 2 : 1), k = en ? en.clip : k0, fl = e.flash > 0 || (ghost && !ghost.plain);
     const al = (ghost ? ghost.a : e.alpha * (e.ghosty > G.t ? 0.5 : 1)) * (cfg.alpha || 1) * (en ? en.al : sp ? Math.min(1, k * 2) : 1); if (wu) x += Math.round(Math.sin(t * 46));
     const lift = (cfg.float ? cfg.float + Math.round(Math.sin(t * 2.4 + e.t) * 1.5) : 0) + Math.round((ghost ? ghost.z || 0 : jumpK(e)) * 14) + (re ? Math.round(re.z) : 0) + (en ? Math.round(en.z) : 0), sq = ghost ? ghost.sq : 1;
@@ -353,14 +375,14 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
   }
   /* ---------- 倒下的敵人：拍下最後一格，往被打的方向摔倒，再從上往下化成光點飄走；手上的武器會飛出去 ---------- */
   function newCorpse(e, t) {
-    const big = PB.kinds[e.kind] || PB.hasMini(e), cfg = S[e.kind] || S.sluagh, w = big ? 200 : 64, h = big ? 150 : 56, cv = mk(w, h), x = cv.getContext('2d'); x.imageSmoothingEnabled = false;
+    const own = PB.hasMini(e), big = PB.kinds[e.kind] || own && (e.boss || e.mini), cfg = S[e.kind] || S.sluagh, w = own && e.boss ? 244 : big ? 200 : own ? 150 : 64, h = own && e.boss ? 180 : big ? 150 : own ? 96 : 56, cv = mk(w, h), x = cv.getContext('2d'); x.imageSmoothingEnabled = false;
     const o = [PX.ox, PX.oy], sh = G.shakeX; PX.ox = Math.round(w / 2 - e.x * K); PX.oy = Math.round(h - 8 - e.y * K);
     if (e.kind !== 'wisp' && e.kind !== 'ogham') try { const nw = S[e.kind] && S[e.kind].w; if (nw) S[e.kind].w = null; drawEnemy(x, Object.assign({}, e, { flash: 0, trail: null }), t, { a: 1, sq: 1, plain: 1 }); if (nw) S[e.kind].w = nw; } catch (err) { }
     PX.ox = o[0]; PX.oy = o[1];
     const im = x.getImageData(0, 0, w, h), p = im.data, px = []; let y0 = h; for (let i = 3; i < p.length; i += 4) if (p[i] > 40) { px.push(i - 3); y0 = Math.min(y0, i / 4 / w | 0); }
     for (let i = 0; i < px.length; i++) px[i] = [px[i], ((px[i] / 4 / w | 0) - y0) / Math.max(1, h - 8 - y0) + Math.random() * 0.9]; px.sort((a, b) => a[1] - b[1]);
     const quad = ['hound', 'stag', 'bull', 'kelpie', 'catsith'].includes(e.kind), ang = e.hitAng === undefined ? rand(TAU) : e.hitAng, dir = Math.cos(ang) >= 0 ? 1 : -1;
-    const q = { cv, x2: x, im, px, n: 0, t: 0, T: e.boss ? 2.6 : big ? 1.7 : 0.95, fall: big ? 0 : quad ? 0.5 : 1, hold: e.boss ? 0.7 : big ? 0.4 : 0.3, w, h, x: e.x * K, y: e.y * K, ang, dir, col: e.hitCol || ['#9fffd8', '#ffb35a', '#a8d8ff'][G.run ? G.run.biome : 0], motes: [], sp: e.fell ? 0 : big ? 0 : 26, fell: e.fell, r: e.r };
+    const q = { cv, x2: x, im, px, n: 0, t: 0, T: e.boss ? 2.6 : big ? 1.7 : 0.95, fall: big ? 0 : quad ? 0.5 : 1, hold: e.boss ? 0.7 : big ? 0.4 : 0.3, w, h, x: e.x * K, y: e.y * K, ang, dir, col: e.hitCol || ['#9fffd8', '#ffb35a', '#a8d8ff', '#ffd08a'][G.run ? G.run.biome : 0], motes: [], sp: e.fell ? 0 : big ? 0 : 26, fell: e.fell, r: e.r };
     if (cfg.w && !big && !e.fell && T[cfg.w]) q.drop = { n: cfg.w, x: 0, y: 0, z: 10, vx: Math.cos(ang) * 40 + rand(-14, 14), vy: Math.sin(ang) * 22, vz: 70, rot: 0, vr: dir * rand(9, 15) };
     if (!e.fled && !e.fell) JX.deathInit(q, e, big);
     if (e.fled) { q.T = 0.55; q.hold = 0; q.fall = 0; q.sp = 0; q.drop = null; } return q;   // 離開或化光散去的：不倒地，直接消散
@@ -400,7 +422,7 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     const room = G.room;
     for (const q of G.prints || []) { const [x, y] = P2(q.x, q.y); c.globalAlpha = 0.5 * Math.min(1, (3.2 - q.t) * 0.8); c.fillStyle = q.col; const w = q.big ? 4 : 2; if (Math.abs(Math.cos(q.a)) > 0.6) c.fillRect(x - 1, y, w + 1, q.big ? 2 : 1); else c.fillRect(x, y - 1, q.big ? 2 : 1, w + 1); } c.globalAlpha = 1;   // 腳印
     for (const [n, p] of (room.pits || []).entries()) {       // 深處飄著霧與光點
-      const [x, y] = P2(p.x, p.y), w = p.w * K, h = p.h * K, col = (room.scene && room.scene.pitGlow) || ['#4fd8b0', '#ff5a1a', '#6aa8ff'][room.biome]; c.fillStyle = col;
+      const [x, y] = P2(p.x, p.y), w = p.w * K, h = p.h * K, col = (room.scene && room.scene.pitGlow) || ['#4fd8b0', '#ff5a1a', '#6aa8ff', '#ff8a4a'][room.biome]; c.fillStyle = col;
       for (let i = 0, m = Math.round(w * h / 300) + 2; i < m; i++) { const u = (t * (0.05 + (i % 3) * 0.02) + i * 0.37 + n * 0.2) % 1, X = x + 3 + ((i * 61.7 + Math.sin(t * 0.5 + i) * 5) % (w - 8) + w - 8) % (w - 8), Y = y + h - 4 - u * (h - 18); if (h < 20) break; c.globalAlpha = 0.5 * Math.sin(u * Math.PI); c.fillRect(Math.round(X), Math.round(Y), i % 4 ? 1 : 5, 1); } c.globalAlpha = 1;
     }
     { const P = G.P; if (P.trail.length && !P.dead) { const dg = P.slots.dash ? P.slots.dash.def.god : ''; if (PX.dashG !== dg) { PX.dashG = dg; const s = Q.cael[ANIM.dash], k = mk(s.width, s.height), z = k.getContext('2d'); z.drawImage(mask(s), 0, 0); z.globalCompositeOperation = 'source-in'; z.fillStyle = dg ? HFX.PAL[dg][dg === 'morrigan' ? 1 : 2] : '#ff9a5a'; z.fillRect(0, 0, s.width, s.height); PX.dashC = k; }   // 衝刺殘影：主角的剪影
@@ -627,7 +649,7 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
   /* 深淵：看得見北側的斷面往下沒入黑暗，邊緣是碎裂的地磚 */
   function pitPaint(x, room, mx, my, sc, pal, b) {
     if (!room.pits || !room.pits.length) return; const cells = new Set(), key = (i, j) => i + ',' + j; for (const p of room.pits) for (let i = 0; i < p.w / 45; i++) for (let j = 0; j < p.h / 45; j++) cells.add(key(p.x / 45 + i, p.y / 45 + j));
-    const has = (i, j) => cells.has(key(i, j)), deep = ['#06100f', '#0e0403', '#081226'][b], glowC = sc.pitGlow || ['#4fd8b0', '#ff5a1a', '#6aa8ff'][b], hash = (i, j, k) => { const v = Math.sin(i * 12.9 + j * 78.2 + k * 37.7) * 43758.5; return v - Math.floor(v); };
+    const has = (i, j) => cells.has(key(i, j)), deep = ['#06100f', '#0e0403', '#081226', '#0c0610'][b], glowC = sc.pitGlow || ['#4fd8b0', '#ff5a1a', '#6aa8ff', '#ff8a4a'][b], hash = (i, j, k) => { const v = Math.sin(i * 12.9 + j * 78.2 + k * 37.7) * 43758.5; return v - Math.floor(v); };
     for (const q of cells) { const [i, j] = q.split(',').map(Number), X = mx + i * 16, Y = my + j * 16; x.fillStyle = deep; x.fillRect(X, Y, 16, 16); }
     for (const q of cells) {
       const [i, j] = q.split(',').map(Number), X = mx + i * 16, Y = my + j * 16; let up = 0; while (up < 3 && has(i, j - up - 1)) up++;
@@ -654,10 +676,10 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     // 地表變化：用雜訊在地板上長出一片片苔蘚／餘燼／霜，每個房間都不一樣，也打破圖塊的重複感
     const gs = 13, gw = Math.ceil(pw / gs) + 2, grid = []; for (let i = 0; i < gw * (Math.ceil(ph / gs) + 2); i++) grid.push(Math.random());
     const sm = q => q * q * (3 - 2 * q), nz = (X, Y) => { const fx = X / gs, fy = Y / gs, i = fx | 0, j = fy | 0, u = sm(fx - i), v = sm(fy - j), o = j * gw + i; return lerp(lerp(grid[o], grid[o + 1], u), lerp(grid[o + gw], grid[o + gw + 1], u), v); };
-    const acc = sc.acc || [rpal.moss, '#ff8a3a', '#eaf6ff'][b];
+    const acc = sc.acc || [rpal.moss, '#ff8a3a', '#eaf6ff', '#ffcf6a'][b];
     for (let Y = 0; Y < ph; Y += 2) for (let X = 0; X < pw; X += 2) { const n = nz(X, Y); if (n > 0.66) { x.fillStyle = rgba(acc, Math.min(0.45, (n - 0.66) * 2)); x.fillRect(mx + X, my + Y, 2, 2); } else if (n < 0.3) { x.fillStyle = 'rgba(0,0,0,' + ((0.3 - n) * 0.9).toFixed(2) + ')'; x.fillRect(mx + X, my + Y, 2, 2); } }
     pitPaint(x, room, mx, my, sc, rpal, b);
-    const doorsTop = room.doors.filter(d => d.wall === 'y').map(d => Math.round(d.p * K)), tor = room.torches.filter(q => q.wall === 'y').map(q => Math.round(q.p * K)), ban = ['wall_banner_green', 'wall_banner_red', 'wall_banner_blue'][b];
+    const doorsTop = room.doors.filter(d => d.wall === 'y').map(d => Math.round(d.p * K)), tor = room.torches.filter(q => q.wall === 'y').map(q => Math.round(q.p * K)), ban = ['wall_banner_green', 'wall_banner_red', 'wall_banner_blue', 'wall_banner_yellow'][b];
     for (let i = -1; i <= tw; i++) { const X = mx + i * 16; tile('wall_top_mid', X, 0); tile('wall_mid', X, 16); tile('wall_mid', X, 32); const cx = i * 16 + 8, free = !doorsTop.some(p => Math.abs(p - cx) < 36) && !tor.some(p => Math.abs(p - cx) < 12); if (free && i >= 0 && i < tw) { const q = Math.random(); if (q < 0.16) tile(ban, X, 24); else if (q < 0.22) tile('wall_hole_' + (1 + (i & 1)), X, 32); else if (q < 0.27) tile('wall_goo', X, 32); } }
     if (sc.wall && sc.wall !== 'cracks') for (let X = mx + 1; X < mx + pw - 2; X += 3) { if (Math.random() > 0.42) continue; const L = 2 + (Math.random() * 7 | 0);   // 牆腳垂下來的藤蔓、樹根或冰柱
       if (sc.wall === 'icicles') { x.fillStyle = '#dff4ff'; x.fillRect(X, my - 1, 2, L >> 1); x.fillRect(X, my - 1 + (L >> 1), 1, (L >> 1) + 1); }
@@ -736,10 +758,10 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     } });
     for (const e of G.enemies) {
       if (e.hidden) continue;   // 普卡在攤子上時由攤子畫
-      now.add(e); e._px = { hitAng: e.hitAng, hitCol: e.hitCol, phase: e.phase, mounted: e.mounted, last: e.last, fled: e.fled || e.passive, fell: e.fell, _wr: e._wr, kind: e.kind, x: e.x, y: e.y, r: e.r, t: e.t, facing: e.facing, elite: e.elite, mini: e.mini, boss: e.boss, moving: false, state: 'active', alpha: 1, flash: 0 };
-      if (e.segs) { for (const q of PB.cromParts(c, e, t, P2, shadow)) list.push(q); } else list.push({ y: e.y + ((e.z || 0) > 30 ? 900 : 0), f: () => drawEnemy(c, e, t) });   // 飛在天上的蓋過地面上的一切
+      now.add(e); e._px = { form: e.form, def: e.def, hitAng: e.hitAng, hitCol: e.hitCol, phase: e.phase, mounted: e.mounted, last: e.last, fled: e.fled || e.passive, fell: e.fell, _wr: e._wr, kind: e.kind, x: e.x, y: e.y, r: e.r, t: e.t, facing: e.facing, elite: e.elite, mini: e.mini, boss: e.boss, moving: false, state: 'active', alpha: 1, flash: 0 };
+      if (e.segs) { for (const q of e.parts ? DR.parts(c, e, t) : PB.cromParts(c, e, t, P2, shadow)) list.push(q); } else list.push({ y: e.y + ((e.z || 0) > 30 ? 900 : 0), f: () => drawEnemy(c, e, t) });   // 飛在天上的蓋過地面上的一切
     }
-    if (PX.prev) for (const e of PX.prev) if (!now.has(e) && e._px) dying.push(e.segs ? PB.cromFall(e) : newCorpse(Object.assign(e._px, { x: e.x, y: e.y, hitAng: e.hitAng, hitCol: e.hitCol, fell: e.fell, fled: e.fled || e.passive, phase: e.phase, kEl: e.kEl, kMv: e.kMv, kCut: e.kCut }), t));   // 剛倒下的敵人：死因要用當下的，不能用上一格的
+    if (PX.prev) for (const e of PX.prev) if (!now.has(e) && e._px) dying.push(e.segs && !e.parts ? PB.cromFall(e) : newCorpse(Object.assign(e._px, { x: e.x, y: e.y, hitAng: e.hitAng, hitCol: e.hitCol, fell: e.fell, fled: e.fled || e.passive, phase: e.phase, kEl: e.kEl, kMv: e.kMv, kCut: e.kCut }), t));   // 剛倒下的敵人：死因要用當下的，不能用上一格的
     PX.prev = now;
     const ddt = clamp(t - (PX.lt === undefined ? t : PX.lt), 0, 0.05); PX.lt = t;
     for (let i = dying.length - 1; i >= 0; i--) { const q = dying[i]; if (q.crom) PB.cromFallStep(q, ddt); else stepCorpse(q, ddt); if (q.t > q.T) { dying.splice(i, 1); continue; } list.push({ y: q.y / K - (q.t > 0.25 ? 14 : 0), f: () => q.crom ? PB.cromFallDraw(c, q, shadow) : drawCorpse(c, q) }); }

@@ -7,9 +7,11 @@ const BIOMES = [
   { name: '俯伏之原', sub: '血偶像與十二立石的焦土', music: 'b1',
     pal: { void0: '#120503', void1: '#4a1808', floor: '#39291f', tileA: '#4b362a', tileB: '#402e24', grout: '#1b100b', wall0: '#5c4032', wall1: '#23130d', trim: '#f2b84a', glow: '#ff7a2a', ember: '#ffb066', stone: '#7a6250', moss: '#a8642a' } },
   { name: '托里島玻璃塔', sub: '邪眼之王俯視的海上孤塔', music: 'b2',
-    pal: { void0: '#040a1a', void1: '#12325c', floor: '#2f4668', tileA: '#3f5c86', tileB: '#36527c', grout: '#172842', wall0: '#5b7dac', wall1: '#1d2e54', trim: '#9fe8ff', glow: '#8fd0ff', ember: '#d8f4ff', stone: '#6f8fb8', moss: '#4fb8c8' } }
+    pal: { void0: '#040a1a', void1: '#12325c', floor: '#2f4668', tileA: '#3f5c86', tileB: '#36527c', grout: '#172842', wall0: '#5b7dac', wall1: '#1d2e54', trim: '#9fe8ff', glow: '#8fd0ff', ember: '#d8f4ff', stone: '#6f8fb8', moss: '#4fb8c8' } },
+  { name: '龍眠之淵', sub: '玻璃塔底下，互相撕咬了一千年的古龍', music: 'b3',
+    pal: { void0: '#08040c', void1: '#321226', floor: '#3a2e34', tileA: '#554850', tileB: '#4a3e46', grout: '#1c1218', wall0: '#6c5a62', wall1: '#2a1a24', trim: '#ffcf6a', glow: '#ff9a5a', ember: '#ffe0b0', stone: '#8c7c82', moss: '#a84a3a' } }
 ];
-const ROOMS_PER_BIOME = 8;
+const ROOMS_PER_BIOME = 8, MID_ROOM = 4;                       // 第四章走到第 4 間時，半路上會先遇到一條龍
 
 const GODS = {
   taranis: { name: '塔拉尼斯', title: '雷輪之主', color: '#ffe066', quote: '雷輪滾過之處，萬物都得低頭。' },
@@ -151,6 +153,11 @@ const ENEMIES = {
   kelpie: { name: '凱爾派水馬', ai: 'charger', hp: 140, speed: 150, r: 24, dmg: 12, windup: 0.6, recover: 0.8, chargeLen: 560, chargeSpeed: 980, cost: 3, gold: 8 },
   ember: { name: '餘燼屍', ai: 'melee', hp: 125, speed: 96, r: 21, dmg: 11, range: 82, windup: 0.6, recover: 0.9, cost: 2, gold: 5, deathLava: 66 },      // 倒下的地方會留下一灘熔岩
   selkie: { name: '海豹女', ai: 'lobber', hp: 80, speed: 140, r: 17, dmg: 10, keep: 360, blast: 84, cd: [1.3, 2.1], cost: 2.2, gold: 6 },
+  wyrm: { name: '幼龍', ai: 'melee', form: 'wyrm', color: '#ff8a3a', hp: 58, speed: 175, r: 15, dmg: 8, cost: 1.4, gold: 4 },                                       // 剛破殼，火還噴不遠
+  gwiber: { name: '維伯飛蛇', ai: 'melee', form: 'gwiber', color: '#ff9ab0', hp: 72, speed: 165, r: 16, dmg: 9, keep: 300, cost: 2, gold: 5, fly: true },            // 威爾斯的飛蛇：俯衝掠過，再吐毒
+  egg: { name: '龍蛋', ai: 'egg', form: 'egg', color: '#ffb03a', hp: 60, speed: 0, r: 17, dmg: 0, cost: 1.2, gold: 6, heavy: true },                                 // 放著不管就會孵出幼龍
+  slayer: { name: '石化屠龍者', ai: 'melee', form: 'slayer', color: '#e8d8a0', hp: 150, speed: 112, r: 21, dmg: 12, cost: 3, gold: 8, heavy: true, guard: 0.35 },    // 沒打贏龍、站著變成石頭的人
+  heartsnake: { name: '掙脫的蛇', ai: 'heart', form: 'heart00', color: '#ff4a6a', hp: 120, speed: 150, r: 15, dmg: 8, cost: 9, gold: 6 },                            // 梅赫的心碎掉時跑出來的，越放越大
   shaman: { name: '佛摩爾薩滿', ai: 'warder', hp: 95, speed: 110, r: 18, dmg: 7, keep: 430, windup: 0.8, cd: [3.0, 4.4], cost: 3, gold: 8 }               // 替同伴罩上護甲，要優先處理
 };
 /* 各區的場景：同一區的房間在這幾種之間變化——色調、地表、擺設、柱子的樣子與排法、熔岩多寡都不同 */
@@ -169,7 +176,15 @@ const SCENES = [
     { name: '沉船墓場', hz: { a: 'water', o: 'geyser', col: '#8fd8e8' }, tint: 'rgba(40,90,110,0.34)', acc: '#5a9aa8', deco: ['plank', 'shell', 'plank', 'puddle', 'coin'], prop: 'mast', wall: 'roots', pal: { trim: '#a8d8e0', glow: '#8fd8e8', ember: '#d0f4ff', moss: '#3a6a70', void1: '#0a2030', tileA: '#38505a', tileB: '#30464e', floor: '#263840' } },
     { name: '冰封鏡廊', hz: { a: 'ice', o: 'bar', col: '#a8d8ff' }, tint: 'rgba(150,200,255,0.28)', acc: '#eaf6ff', deco: ['frost', 'frost', 'stars'], prop: 'crystal', wall: 'icicles', pal: { trim: '#d8f0ff', glow: '#a8d8ff', ember: '#ffffff', moss: '#a8d0e8', void1: '#1a3a64', tileA: '#4a6a90', tileB: '#406086', floor: '#345070' } },
     { name: '礁岸', hz: { a: 'water', o: 'geyser', col: '#7fe0c8' }, tint: 'rgba(40,150,140,0.32)', acc: '#7fe0c8', deco: ['puddle', 'shell', 'shell', 'star', 'reed'], prop: 'coral', wall: 'vines', lay: ['diag', 'ring', 'two', 'none'], pal: { trim: '#8fe6d6', glow: '#7fe0c8', ember: '#bff7ec', moss: '#2f8a80', void1: '#0a2e30', tileA: '#2f4f52', tileB: '#284548', floor: '#203a3c' } },
-    { name: '觀星頂', hz: { a: 'ice', o: 'bar', col: '#c9a8ff' }, tint: 'rgba(110,80,220,0.3)', acc: '#c9a8ff', deco: ['stars', 'stars', 'rune'], prop: 'crystal', wall: 'icicles', lay: ['none', 'two', 'ring', 'four'], pal: { trim: '#d8c0ff', glow: '#c9a8ff', ember: '#e8dcff', void1: '#241a4a', tileA: '#3a3660', tileB: '#322e54', floor: '#2a2648' } }]
+    { name: '觀星頂', hz: { a: 'ice', o: 'bar', col: '#c9a8ff' }, tint: 'rgba(110,80,220,0.3)', acc: '#c9a8ff', deco: ['stars', 'stars', 'rune'], prop: 'crystal', wall: 'icicles', lay: ['none', 'two', 'ring', 'four'], pal: { trim: '#d8c0ff', glow: '#c9a8ff', ember: '#e8dcff', void1: '#241a4a', tileA: '#3a3660', tileB: '#322e54', floor: '#2a2648' } }],
+  [{ name: '雙龍池', hz: { a: 'water', o: 'geyser', col: '#ffb08a' }, tint: 'rgba(180,70,70,0.22)', acc: '#e8a090', deco: ['puddle', 'puddle', 'bone', 'coin', 'reed'], prop: 'fang', wall: 'roots', lay: ['two', 'diag', 'four', 'none'], pal: { trim: '#ffb08a', glow: '#ff9a7a', ember: '#ffe0d8', moss: '#a84a44', void1: '#34121c', tileA: '#584a50', tileB: '#4c4046', floor: '#3a3036' } },
+    { name: '黃金龍巢', hz: { a: 'spike', o: 'bar', col: '#ffd76a' }, tint: 'rgba(190,140,40,0.24)', acc: '#ffcf4a', plain: 0.72, deco: ['coin', 'coin', 'coin', 'skull', 'bone'], prop: 'hoard', wall: 'cracks', lava: [0, 1], pal: { trim: '#ffd76a', glow: '#ffc84a', ember: '#fff0b0', moss: '#a87a2a', void1: '#3a2408', tileA: '#5a4c36', tileB: '#4e4230', floor: '#3e3424' } },
+    { name: '雷鳴隘谷', hz: { a: 'spike', o: 'bar', col: '#ffe27a' }, tint: 'rgba(70,90,160,0.3)', acc: '#ffe27a', deco: ['reed', 'grass', 'puddle', 'bone'], prop: 'stormrod', wall: 'roots', lay: ['two', 'ring', 'diag', 'none'], pal: { trim: '#ffe27a', glow: '#a8c0ff', ember: '#e8f0ff', moss: '#4a6a7a', void1: '#101a3a', tileA: '#434c62', tileB: '#3a4256', floor: '#2e3546', stone: '#6a7894' } },
+    { name: '紅湖之濱', hz: { a: 'water', o: 'geyser', col: '#ff6a6a' }, tint: 'rgba(170,20,40,0.3)', acc: '#e0485a', deco: ['skull', 'bone', 'puddle', 'bone'], prop: 'redspire', wall: 'cracks', pal: { trim: '#ff8a7a', glow: '#ff5a5a', ember: '#ffc0b0', moss: '#8a2a34', void1: '#3e0814', tileA: '#4e3438', tileB: '#422a2e', floor: '#341f24', stone: '#7a3a40' } },
+    { name: '香農故道', hz: { a: 'water', o: 'geyser', col: '#7fd8c8' }, tint: 'rgba(50,120,100,0.3)', acc: '#7fd8b0', deco: ['reed', 'puddle', 'plank', 'shell', 'reed'], prop: 'tree', wall: 'vines', lay: ['diag', 'two', 'none', 'ring'], pal: { trim: '#a8e8b8', glow: '#7fd8c8', ember: '#d8fff0', moss: '#4a8a5a', void1: '#0c2c2a', tileA: '#4a4e40', tileB: '#404438', floor: '#33372c' } },
+    { name: '巴羅灰岸', hz: { a: 'spike', o: 'geyser', col: '#e0a8c0' }, tint: 'rgba(150,130,150,0.26)', acc: '#c8a8b8', deco: ['ash', 'ash', 'bone', 'ash'], prop: 'cairn', wall: 'roots', lay: ['ring', 'four', 'none', 'two'], pal: { trim: '#e8b8c8', glow: '#ff7a9a', ember: '#ffd8e4', moss: '#7a5a6a', void1: '#24141f', tileA: '#565058', tileB: '#4a454c', floor: '#3a353c', stone: '#8a828a' } },
+    { name: '銀釜聖所', hz: { a: 'bramble', o: 'bar', col: '#e6ecf4' }, tint: 'rgba(90,130,90,0.24)', acc: '#e6c468', deco: ['grass', 'coin', 'grass', 'thorn'], prop: 'silverpost', wall: 'vines', lay: ['ring', 'ring', 'two', 'four'], pal: { trim: '#e6c468', glow: '#c8f0a8', ember: '#ffffff', moss: '#5a8a4a', void1: '#142414', tileA: '#4c545a', tileB: '#42494e', floor: '#343a3e', stone: '#a8b4c0' } },
+    { name: '龍骨深溝', pit: 1, hz: { a: 'spike', o: 'geyser', col: '#ffcf8a' }, tint: 'rgba(170,140,110,0.24)', acc: '#e8d8b0', deco: ['bone', 'bone', 'skull', 'coin'], prop: 'dragonskull', wall: 'cracks', pitGlow: '#ff8a4a', pal: { trim: '#f0e0b8', glow: '#ffb06a', ember: '#fff0d8', moss: '#a88a5a', void1: '#3a1c0c', tileA: '#5a5048', tileB: '#4e453e', floor: '#3e3630', stone: '#d8ccb0' } }]
 ];
 /* 菁英房的小首領：每層四名，同一輪不重複。各有專屬造型（pxboss.js）、專屬招式與半血後的二階段（minis.js 的 MINI_SET）。
    kind＝3D 畫風與舊版備援沿用哪種怪物的模型；hp＝血量倍數；dmg＝每招基礎傷害；say＝登場／二階段／倒下的台詞 */
@@ -197,7 +212,15 @@ const MINIS = [
     { id: 'fintan', kind: 'wisp', name: '芬坦', title: '活了五千年、化成巨鷹的人', color: '#ffd76a', hp: 0.95, dmg: 11, speed: 210, r: 28, keep: 300,
       say: ['我看過洪水，也看過你這樣的人來了又走。', '五千年的眼睛，看得見你下一步。', '……又……要換一個身體了……'] },
     { id: 'bricriu', kind: 'darkman', name: '布里克留', title: '毒舌者', color: '#e07aff', hp: 1, dmg: 11, speed: 175, r: 22, keep: 280,
-      say: ['哎呀，這不是那個迷路的小戰士嗎？', '你知道別人背後都怎麼說你嗎？', '……說句好話……很難嗎……'] }]
+      say: ['哎呀，這不是那個迷路的小戰士嗎？', '你知道別人背後都怎麼說你嗎？', '……說句好話……很難嗎……'] }],
+  [{ id: 'abhartach', kind: 'sluagh', name: '阿瓦爾塔赫', title: '殺了兩次都爬回來的矮王', color: '#ff5a6a', hp: 1.05, dmg: 11, speed: 185, r: 24,
+      say: ['從你手腕上割一碗給我。國王要的，不是請求。', '你們埋了我兩次。兩次都忘了把我倒過來。', '……頭……朝下了……'] },
+    { id: 'myrddin', kind: 'druid', name: '米爾丁', title: '看見雙龍的瘋預言者', color: '#7ad8ff', hp: 1, dmg: 11, speed: 140, r: 23, keep: 290,
+      say: ['紅的、白的、紅的……噓，牠們要開始了。', '你還沒打我，我已經痛了三天了！', '……結局我早就說過了……你都沒在聽……'] },
+    { id: 'orna', kind: 'wisp', name: '奧爾娜', title: '會說話的無主之劍', color: '#9fdcff', hp: 0.95, dmg: 11.5, speed: 200, r: 24, fly: true,
+      say: ['拔我出鞘的人，得聽我把戰績講完。', '接下來這件，是關於你的。', '……這一段……要怎麼講……'] },
+    { id: 'dobharchu', kind: 'kelpie', name: '多瓦庫', title: '黑湖的水獺之王', color: '#8fe6d6', hp: 1.05, dmg: 11, speed: 215, r: 30,
+      say: ['（水面破開，一隻比獵犬還大的白色水獺走上岸。）', '（牠吹了一聲長長的口哨。黑湖那頭，有什麼回應了。）', '（牠最後一次吹響口哨。這次沒有回應。）'] }]
 ];
 const MINI_HP = 700;                                       // 小首領的基礎血量（再乘上該層的血量倍率與各自的倍數）
 /* ===== 流浪 NPC：在「邂逅」房間（普卡則在營火旁）提供服務；連打三下就會翻臉，打贏有專屬戰利品 =====
@@ -263,6 +286,18 @@ const KEEPSAKES = [
     line: ['……一塊石頭。你以為我會被石頭打動？拿走，這是從我眼瞼上剝下來的碎片。別盯著它看太久。', '你刻下我的名字，卻不怕。……有趣。', '我看了一輩子的死。從你身上，我第一次看見了別的東西。'] },
   { who: 'cethlenn', g: 'boss', name: '預言之紗', v: [10, 15, 20], desc: v => `每層一次：生命跌破 30% 時，紗會替你擋下接下來 2 秒的傷害，並回復 ${v}% 生命`,
     line: ['我早就看見你會送這塊石頭來。……但看見，和收到，還是不一樣。這面紗給你，它會替你看一次死。', '我看見的結局裡，你總是倒在剩三成生命的地方。這次，紗會先替你擋。', '我收回我的預言。你會回到人間的——我只是還沒看見，是哪一次。'] },
+  { who: 'beithir', g: 'boss', name: '雷蛇的毒牙', v: [8, 12, 16], desc: v => `攻擊命中時有 ${v}% 機率引來一道落雷`, voice: 'narr',
+    line: ['貝希爾用尾尖撥了撥那塊石頭，一道小小的電光在上面跳了兩下。牠低頭，吐出一顆還在冒煙的牙。', '這一次牠把石頭吞了下去。肚子裡悶悶地響了一聲雷，然後又是一顆牙。', '牠沒有再用刺對著你。牠游到泉水邊，讓出一半的位置，等你先喝。'] },
+  { who: 'ramhorn', g: 'boss', name: '銀釜的碎片', v: [15, 25, 35], desc: v => `所有回復效果 +${v}%`, voice: 'narr',
+    line: ['蛇用羊角把石頭頂起來，轉了三圈，放進釜裡。釜底浮上來一塊碎銀，照得出你昨天的臉。', '銀片上的傷口比你身上的少一道。蛇看著你，好像在說：你看，已經好了。', '牠把整條身體繞在釜邊，像浮雕上那樣。那是牠讓人看見的最安心的樣子。'] },
+  { who: 'oilliph', g: 'boss', name: '風笛手的簧管', v: [5, 8, 12], desc: v => `移動速度 +${v}%`, voice: 'narr',
+    line: ['奧利菲斯特把石頭吞了。過一會兒，牠肚子裡傳來一聲：「喂！別往裡面丟東西！」接著吐出一根簧管。', '「又是你？」肚子裡的聲音說，「再來一首快的！」巨蟲痛苦地閉上了眼睛。', '這次牠自己哼了起來。走音得很嚴重，但拍子是對的。風笛手在裡面替牠打拍子。'] },
+  { who: 'ddraig', g: 'boss', name: '紅白雙鱗', v: [6, 10, 14], desc: v => `生命高於一半時傷害 +${v}%；低於一半時受到的傷害 -${v}%`, voice: 'narr',
+    line: ['兩條龍同時咬住了石頭，誰也不肯放。最後石頭裂成兩半，牠們各吐出一片鱗，一紅一白，剛好拼得起來。', '紅龍把石頭推給白龍。白龍愣了很久，又推回去。你趁機撿走了地上的兩片鱗。', '牠們躺在一起睡著了，尾巴還纏著。這一千年來，塔第一次沒有搖晃。'] },
+  { who: 'caoranach', g: 'boss', name: '乾掉的繭', v: [1, 2, 3], desc: v => `每清空一間房，生命上限 +${v}`,
+    line: ['給我的？……我生了那麼多孩子，沒有一個帶東西回來過。這是我小時候睡的繭，它會慢慢把你養大。', '你又來了。你比我的孩子還常回來。……吃飽了沒？', '他們叫我眾魔之母，叫了那麼久，忘了「母」是什麼意思。你沒忘。'] },
+  { who: 'meiche', g: 'boss', name: '不再跳的心', v: [15, 25, 35], desc: v => `每輪一次：倒下時，它會再跳一下，讓你以 ${v}% 生命站起來`,
+    line: ['石頭上刻的是「人」。……沒有人這樣叫過我。這顆心已經不跳了，但它欠我一下，現在欠你。', '我母親有沒有說過，她後悔？……算了。別告訴我。再拿一塊去。', '你把我殺了這麼多次，每次都記得先問我的名字。梅赫。謝謝你記得。'] },
   { who: 'dagda', g: 'npc', name: '大釜的長勺', v: [10, 20, 30], desc: v => `生命上限 +${v}`,
     line: ['給我的？哈哈！好久沒人送我東西了。這柄勺子拿去，喝粥的時候多舀一點。', '又一塊？你該不會是想讓我少罵你兩句吧。……有用。', '這勺子我用了三千年。現在它是你的了——別拿來打人，用另一頭。'] },
   { who: 'puca', g: 'npc', name: '普卡的幸運金幣', v: [10, 20, 30], desc: v => `普卡的營火裡所有東西便宜 ${v}%`,
@@ -279,7 +314,7 @@ const KEEPSAKES = [
     line: ['我的渡鴉早就告訴我你會送石頭來。牠們還說，你會用剩下的歐甘石換更多東西。頭骨拿去。', '渡鴉在你的影子裡築了巢。別緊張，這是好事——大概。', '我看見你的命線還很長。長得連我的渡鴉都數不完。'] }
 ];
 const KS_BY = {}; for (const k of KEEPSAKES) KS_BY[k.who] = k;
-/* 二十個古弗薩克符文，各自只屬於一個人；g＝筆畫（x 約 ±5、y 約 ±9 的線段，繪製時刻在石頭上） */
+/* 古弗薩克符文（第四章的六個有幾個是盎格魯．撒克遜人後來加的），各自只屬於一個人；g＝筆畫（x 約 ±5、y 約 ±9 的線段，繪製時刻在石頭上） */
 const RUNES = {
   fehu: { name: '菲胡', mean: '財富', g: [[[-3, -9], [-3, 9]], [[-3, -3], [4, -8]], [[-3, 2], [4, -3]]] },
   uruz: { name: '烏魯茲', mean: '野牛之力', g: [[[-4, 9], [-4, -9], [4, -4], [4, 9]]] },
@@ -301,10 +336,16 @@ const RUNES = {
   ehwaz: { name: '埃瓦茲', mean: '駿馬', g: [[[-4, 9], [-4, -9], [0, -3], [4, -9], [4, 9]]] },
   laguz: { name: '拉古茲', mean: '湖海', g: [[[-2, 9], [-2, -9], [4, -4]]] },
   dagaz: { name: '達格茲', mean: '白晝', g: [[[-5, -8], [-5, 8], [5, -8], [5, 8], [-5, -8]]] },
+  othala: { name: '歐瑟拉', mean: '祖先的土地', g: [[[-5, 9], [4, -3], [0, -9], [-4, -3], [5, 9]]] },
+  gar: { name: '蓋爾', mean: '長矛與雷電', g: [[[-5, -8], [5, 8]], [[5, -8], [-5, 8]], [[0, -4], [4, 0], [0, 4], [-4, 0], [0, -4]]] },
+  ingwaz: { name: '殷瓦茲', mean: '種子與豐饒', g: [[[0, -7], [6, 0], [0, 7], [-6, 0], [0, -7]]] },
+  ior: { name: '伊奧爾', mean: '河裡的巨蛇', g: [[[0, -9], [0, 9]], [[-5, -6], [5, 6]], [[5, -6], [-5, 6]]] },
+  ear: { name: '埃爾', mean: '墳土', g: [[[0, 9], [0, -9]], [[-6, 1], [-6, -4], [0, -9], [6, -4], [6, 1]]] },
+  mannaz: { name: '曼納茲', mean: '人', g: [[[-4, 9], [-4, -9], [4, -2]], [[4, 9], [4, -9], [-4, -2]]] },
   berkanan: { name: '貝卡納', mean: '樺樹', g: [[[-3, -9], [-3, 9]], [[-3, -9], [3, -4.5], [-3, 0], [3, 4.5], [-3, 9]]] }
 };
 const KS_RUNE = { taranis: 'hagalaz', manannan: 'laguz', morrigan: 'tiwaz', lugh: 'sowilo', brigid: 'kaunan', cailleach: 'isaz', epona: 'ehwaz',
-  dullahan: 'eihwaz', queen: 'wunjo', crom: 'jera', dragon: 'thurisaz', beowulf: 'uruz', balor: 'naudiz', cethlenn: 'algiz',
+  dullahan: 'eihwaz', queen: 'wunjo', crom: 'jera', dragon: 'thurisaz', beowulf: 'uruz', balor: 'naudiz', cethlenn: 'algiz', beithir: 'gar', ramhorn: 'ingwaz', oilliph: 'ior', ddraig: 'othala', caoranach: 'ear', meiche: 'mannaz',
   dagda: 'dagaz', puca: 'fehu', bard: 'ansuz', smith: 'gebo', pilgrim: 'raidho', seer: 'perthro', ranger: 'berkanan' };
 const RUNE_OWNER = {}; for (const k of KEEPSAKES) { k.rune = KS_RUNE[k.who]; RUNE_OWNER[k.rune] = k.who; }
 function isNpc(e) { return !!(e.npc || (e.mini && e.mini.loot)); }   // 和平的或翻臉的 NPC（照一般人的大小畫）
@@ -316,18 +357,29 @@ function roomPal(room) { return room && room.pal || BIOMES[room ? room.biome : 0
 const BIOME_POOL = [
   ['sluagh', 'sluagh', 'hound', 'hunter', 'bogman', 'fomor', 'stag', 'elf', 'lepre', 'redcap', 'redcap', 'wisp', 'catsith'],
   ['sluagh', 'hound', 'bogman', 'banshee', 'fomor', 'hunter', 'bull', 'raider', 'druid', 'lepre', 'ember', 'ember', 'kelpie', 'wisp', 'redcap'],
-  ['darkman', 'banshee', 'elf', 'fomor', 'ogham', 'raider', 'hound', 'druid', 'bull', 'stag', 'selkie', 'selkie', 'shaman', 'catsith', 'kelpie']
+  ['darkman', 'banshee', 'elf', 'fomor', 'ogham', 'raider', 'hound', 'druid', 'bull', 'stag', 'selkie', 'selkie', 'shaman', 'catsith', 'kelpie'],
+  ['wyrm', 'wyrm', 'wyrm', 'gwiber', 'gwiber', 'gwiber', 'egg', 'egg', 'slayer', 'slayer', 'slayer', 'ember', 'ogham', 'shaman', 'kelpie', 'lepre', 'redcap']
 ];
 const DRAGON = { id: 'dragon', name: '艾連．特雷亨', title: '爬出克魯阿罕洞窟的三首火龍', hp: 3000, r: 52, speed: 150 };
 const QUEEN = { id: 'queen', name: '烏娜', title: '仙丘的精靈女王', hp: 1500, r: 30, speed: 165 };
 const BEOWULF = { id: 'beowulf', name: '貝武夫', title: '耶阿特的屠龍王', hp: 3100, r: 34, speed: 185 };
 const CETHLENN = { id: 'cethlenn', name: '凱思琳', title: '曲齒的預言王后', hp: 3300, r: 32, speed: 175 };
-const ALT_BOSS = [[QUEEN], [BEOWULF, DRAGON], [CETHLENN]];   // 各區與原首領輪替的其他首領（新加入的排前面）
+/* 第四章的龍：半路上一條（MID_ROOM）、最深處一條，各自輪替 */
+const CH4_MID = [
+  { id: 'beithir', name: '貝希爾', title: '和雷電同名的蛇', hp: 3300, r: 34, speed: 175 },
+  { id: 'ramhorn', name: '公羊角蛇', title: '從銀釜浮雕裡游下來的神獸', hp: 3300, r: 34, speed: 185 },
+  { id: 'oilliph', name: '奧利菲斯特', title: '犁出香農河的巨蟲', hp: 3700, r: 36, speed: 150 }];
+const CH4_END = [
+  { id: 'ddraig', name: '紅白雙龍', title: '在塔底下互咬了一千年', hp: 2650, r: 36, speed: 165 },
+  { id: 'caoranach', name: '奎拉納赫', title: '紅湖底下的眾魔之母', hp: 5400, r: 24, speed: 215 },
+  { id: 'meiche', name: '梅赫', title: '茉莉甘的兒子', hp: 5200, r: 26, speed: 150 }];
+function midBoss() { const r = G.run; return r.biome === 3 && r.roomNo <= MID_ROOM; }
+const ALT_BOSS = [[QUEEN], [BEOWULF, DRAGON], [CETHLENN], CH4_END.slice(1)];   // 各區與原首領輪替的其他首領（新加入的排前面）
 /* 這一輪該區的首領：還沒見過的輪替首領必定先出現（有好幾名時，新加入的先），都見過之後平均輪替；同一輪內不會變 */
 function bossDef() {
-  const run = G.run, bi = run.biome, all = [BOSSES[bi]].concat(ALT_BOSS[bi] || []), chosen = run.alt || (run.alt = {});
+  const run = G.run, mid = midBoss(), bi = mid ? '3m' : run.biome, all = mid ? CH4_MID : [BOSSES[bi]].concat(ALT_BOSS[bi] || []), chosen = run.alt || (run.alt = {});
   if (chosen[bi] === undefined) {
-    const fresh = all.slice(1).find(d => !Story.seen('boss_' + d.id)), forTrueEnd = bi === 2 && !fresh && SAVE.stats.wins >= 2 && !Story.seen('trueEnd');   // 真結局要打穿巴羅爾的邪眼，輪到那一場時不抽籤
+    const fresh = (run.biome === 3 ? all : all.slice(1)).find(d => !Story.seen('boss_' + d.id)), forTrueEnd = bi === 2 && !fresh && SAVE.stats.wins >= 2 && !Story.seen('trueEnd');   // 真結局要打穿巴羅爾的邪眼，輪到那一場時不抽籤
     chosen[bi] = (forTrueEnd ? all[0] : fresh || all[Math.floor(Math.random() * all.length)]).id;
   }
   return all.find(d => d.id === chosen[bi]) || all[0];
@@ -335,7 +387,8 @@ function bossDef() {
 const BOSSES = [
   { id: 'dullahan', name: '杜拉漢', title: '提著自己頭顱的無頭騎士', hp: 1600, r: 34, speed: 165, dm: 0.85 },
   { id: 'crom', name: '克羅姆．克魯赫', title: '俯伏之原的黃金血偶像', hp: 3200, r: 38, speed: 190 },
-  { id: 'balor', name: '巴羅爾', title: '佛摩爾的邪眼之王', hp: 3600, r: 40, speed: 165 }
+  { id: 'balor', name: '巴羅爾', title: '佛摩爾的邪眼之王', hp: 3600, r: 40, speed: 165 },
+  CH4_END[0]
 ];
 
 /* ===== 達格達的大釜（永久強化） ===== */

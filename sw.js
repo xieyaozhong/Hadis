@@ -5,10 +5,11 @@ const EXTRA = ['./', 'index.html', 'manifest.json', 'assets/pixel/dungeon.png', 
 const OWNERS = [
   'dagda', 'taranis', 'manannan', 'morrigan', 'lugh', 'brigid', 'cailleach',
   'epona', 'puca', 'bard', 'smith', 'pilgrim', 'ranger', 'seer', 'queen', 'beowulf', 'dullahan',
-  'crom', 'dragon', 'cethlenn', 'balor'
+  'crom', 'dragon', 'cethlenn', 'balor',
+  'beithir', 'ramhorn', 'oilliph', 'ddraig', 'caoranach', 'meiche'
 ];
 const ART_FILES = [
-  ...['faces', 'cael', ...OWNERS].map(id => 'assets/portraits/' + id + '.webp'),
+  ...['faces', 'faces2', 'cael', ...OWNERS].map(id => 'assets/portraits/' + id + '.webp'),
   ...['sword', 'bow', 'spear', 'fists', ...OWNERS].map(id => 'assets/items/' + id + '.webp')
 ];
 self.addEventListener('install', e => e.waitUntil((async () => {

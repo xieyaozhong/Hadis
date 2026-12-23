@@ -254,7 +254,7 @@ function drawGround(t) {
   for (const z of G.zones) {
     const a = Math.min(1, z.t * 4, (z.dur - z.t) * 2);
     if (z.kind === 'lava') lavaDraw(z, a);
-    else if (z.kind === 'bog') { c.fillStyle = rgba('#3a2a4a', 0.55 * a); circ(c, z.x, z.y, z.r); c.strokeStyle = rgba('#8a6ab0', 0.6 * a); c.lineWidth = 3; c.beginPath(); c.arc(z.x, z.y, z.r * 0.92, 0, TAU); c.stroke(); c.fillStyle = rgba('#b89ad8', 0.5 * a); for (let i = 0; i < 5; i++) { const k = (t * 0.6 + i * 0.21) % 1, an = i * 2.4 + z.x; circ(c, z.x + Math.cos(an) * z.r * 0.5, z.y + Math.sin(an) * z.r * 0.5, 4 + k * 6); } }   // 卡爾曼的枯萎之地：會讓人變慢
+    else if (z.kind === 'bog') { if (z.hide) continue; c.fillStyle = rgba('#3a2a4a', 0.55 * a); circ(c, z.x, z.y, z.r); c.strokeStyle = rgba('#8a6ab0', 0.6 * a); c.lineWidth = 3; c.beginPath(); c.arc(z.x, z.y, z.r * 0.92, 0, TAU); c.stroke(); c.fillStyle = rgba('#b89ad8', 0.5 * a); for (let i = 0; i < 5; i++) { const k = (t * 0.6 + i * 0.21) % 1, an = i * 2.4 + z.x; circ(c, z.x + Math.cos(an) * z.r * 0.5, z.y + Math.sin(an) * z.r * 0.5, 4 + k * 6); } }   // 卡爾曼的枯萎之地：會讓人變慢
     else if (!PX.on) { c.save(); c.translate(z.x, z.y); c.rotate(t * 9); c.strokeStyle = rgba(GODS.morrigan.color, 0.8 * a); c.lineWidth = 4; for (let i = 0; i < 4; i++) { c.rotate(TAU / 4); c.beginPath(); c.arc(0, 0, z.r * 0.72, 0, 1.0); c.stroke(); } c.fillStyle = rgba(GODS.morrigan.color, 0.14 * a); circ(c, 0, 0, z.r); c.restore(); }
   }
   if (!PX.on) for (const p of G.projs) if (p.kind === 'rift') { c.save(); c.translate(p.x, p.y); c.rotate(t * 11); c.strokeStyle = rgba(p.color, 0.85); c.lineWidth = 5; for (let i = 0; i < 3; i++) { c.rotate(TAU / 3); c.beginPath(); c.arc(0, 0, p.r * 0.7, 0, 1.3); c.stroke(); } c.fillStyle = rgba(p.color, 0.16); circ(c, 0, 0, p.r); c.restore(); }
@@ -295,7 +295,7 @@ function drawGround(t) {
   // 互動圈
   if (G.interact) { const it = G.interact; c.strokeStyle = rgba('#ffffff', 0.5 + 0.3 * Math.sin(t * 5)); c.lineWidth = 3; c.setLineDash([14, 10]); c.lineDashOffset = -t * 30; c.beginPath(); c.arc(it.x, it.y, 46, 0, TAU); c.stroke(); c.setLineDash([]); }
   // 首領腳下的氣場
-  for (const e of G.enemies) if (e.boss && e.state !== 'spawn') { const bc = e.kind === 'dullahan' ? '#b8ff7a' : e.kind === 'queen' ? (e.phase ? '#c9a8ff' : '#9ff5d0') : e.kind === 'beowulf' ? '#9cc4ff' : e.kind === 'cethlenn' ? (e.phase ? '#c9a8ff' : '#8fe6d6') : e.kind === 'crom' ? '#ff8a2a' : '#ff5a1a'; c.globalCompositeOperation = 'lighter'; glow(c, e.x, e.y, e.r * 5.5, bc, (0.2 + 0.06 * Math.sin(t * 4)) * e.alpha); c.globalCompositeOperation = 'source-over'; }
+  for (const e of G.enemies) if (e.boss && e.state !== 'spawn') { const bc = e.kind === 'dullahan' ? '#b8ff7a' : e.kind === 'queen' ? (e.phase ? '#c9a8ff' : '#9ff5d0') : e.kind === 'beowulf' ? '#9cc4ff' : e.kind === 'cethlenn' ? (e.phase ? '#c9a8ff' : '#8fe6d6') : e.kind === 'crom' ? '#ff8a2a' : e.form && e.def.color || '#ff5a1a'; c.globalCompositeOperation = 'lighter'; glow(c, e.x, e.y, e.r * 5.5, bc, (0.2 + 0.06 * Math.sin(t * 4)) * e.alpha); c.globalCompositeOperation = 'source-over'; }
   // 投影：主光在左上，影子落向右下
   const blob = !(GFX.on && GFX.shadows) && !PX.on;   // 3D 模式有即時陰影，不畫假影子
   const shadow = (x, y, r, a = 1, len = 1.4) => { if (!blob) return; c.fillStyle = `rgba(0,0,0,${0.3 * a})`; ell(c, x + r * 0.5 * len, y + r * 0.04, r * len, r * 0.88); c.fillStyle = `rgba(0,0,0,${0.24 * a})`; circ(c, x, y, r * 0.72); };
@@ -571,10 +571,12 @@ function drawHUD(t) {
   // 英雄試煉的進度
   const trh = G.room && trialHudText(G.room); if (trh) text(c, trh[0], vw / 2, top + 64 * u, 16 * u, trh[1], 'center', 900);
   // 首領血條
+  DR.bellyDraw(c);
   const mini = G.mini && !G.mini.dead && G.enemies.includes(G.mini) ? G.mini : null, boss = mini || G.boss;   // 小首領沿用首領血條，窄一點、金色
   if (boss && !boss.dead && G.enemies.includes(boss) && boss.state !== 'spawn') {
     const bw = Math.min(vw * 0.7, 520) * (mini ? 0.72 : 1), by = top + 86 * u + (vw > 700 ? -70 * u : 0);
-    bar(c, vw / 2 - bw / 2, by, bw, (mini ? 8 : 11) * u, boss.hp / boss.maxHp, mini ? '#ffb03a' : boss.phase ? '#ff7a1a' : '#ff5a3a', undefined, (boss.hpG || 0) / boss.maxHp); CL.bar2(c, vw / 2 - bw * 0.3, by + (mini ? 13 : 16) * u, bw * 0.6, 3 * u, boss);
+    const tw = !mini && boss.tw && !boss.tw.dead ? boss.tw : null; if (tw) { const w2 = bw / 2 - 4 * u, one = (e, x, col) => { bar(c, x, by, w2, 11 * u, e.hp / e.maxHp, col, undefined, (e.hpG || 0) / e.maxHp); CL.bar2(c, x + w2 * 0.15, by + 16 * u, w2 * 0.7, 3 * u, e); }, red = boss.kind === 'ddraig' ? boss : tw, wh = red === boss ? tw : boss; one(red, vw / 2 - bw / 2, '#ff5a3a'); one(wh, vw / 2 + 4 * u, '#bfe0f4'); } else {   // 紅白雙龍：左右各一條
+    bar(c, vw / 2 - bw / 2, by, bw, (mini ? 8 : 11) * u, boss.hp / boss.maxHp, mini ? '#ffb03a' : boss.phase ? '#ff7a1a' : '#ff5a3a', undefined, (boss.hpG || 0) / boss.maxHp); CL.bar2(c, vw / 2 - bw * 0.3, by + (mini ? 13 : 16) * u, bw * 0.6, 3 * u, boss); }
     text(c, boss.def.name, vw / 2, by - 13 * u, 15 * u, '#ffe9d0', 'center', 900);
     BFX.drawName(c, vw / 2, by + 30 * u, u);             // 正在出的招式
   }

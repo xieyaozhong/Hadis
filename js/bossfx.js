@@ -317,5 +317,6 @@ const BFX = (function () {
     else { c.globalCompositeOperation = 'lighter'; c.globalAlpha = Math.min(1, (1 - k) * 2.5); px(c, X + (b.g < 100 ? Math.sin(b.t * 6 + b.p) * 1.5 : 0), Y, b.s, b.s, b.col); }
   }
   const reset = () => { G.acts = []; G.bits = []; G.scars = []; G.mvName = null; G.zoomFx = null; };
-  return { impact, slam, act, bit, debris, extra, puff, scar, spike, dustWave, zoom, applyZoom, boomerang, drop, coach, riders, tide, ghost, shrooms, hand, whip, tailSweep, gazeBeam, aimSpear, stuckSpear, volleyUp, bolt, arcLine, rays, pillar, ravens, vortex, wake, words, pop, tongue, sons, eagles, pierce, tooth, headFall, anvilDraw, coinDraw, ravenPx, morph, lift, boulderDraw, crash, flap, fireTrail, name, drawName, update, ground, tall, reset, elOf, EL, EL_FOE, parade, warm, word, tint, rock, spr, jag };
+  const addEl = (a, b, c) => { for (const k in a) EL[k] = Object.assign({}, BASE, a[k]); for (const k in b) EL_FOE[k] = Object.assign({}, BASE, b[k]); Object.assign(MEL, c); };   // 第四章的角色從 ch4.js 登記
+  return { addEl, impact, slam, act, bit, debris, extra, puff, scar, spike, dustWave, zoom, applyZoom, boomerang, drop, coach, riders, tide, ghost, shrooms, hand, whip, tailSweep, gazeBeam, aimSpear, stuckSpear, volleyUp, bolt, arcLine, rays, pillar, ravens, vortex, wake, words, pop, tongue, sons, eagles, pierce, tooth, headFall, anvilDraw, coinDraw, ravenPx, morph, lift, boulderDraw, crash, flap, fireTrail, name, drawName, update, ground, tall, reset, elOf, EL, EL_FOE, parade, warm, word, tint, rock, spr, jag };
 })();

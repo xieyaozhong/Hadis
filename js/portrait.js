@@ -507,12 +507,14 @@ const PORTRAITS = {
 const PT_ROWS = ['cael', 'dagda', 'taranis', 'manannan', 'morrigan', 'lugh', 'brigid', 'cailleach',
   'epona', 'puca', 'bard', 'smith', 'pilgrim', 'ranger', 'seer', 'queen', 'beowulf', 'dullahan',
   'crom', 'dragon', 'cethlenn', 'balor'];
+/* 第四章的龍類首領，頭像在另一張 faces2.webp */
+const PT_ROWS2 = ['beithir', 'ramhorn', 'oilliph', 'ddraig', 'caoranach', 'meiche'];
 const PT_FRAMES = 'nsao';
 function ptFrame(ex) { return Math.max(0, PT_FRAMES.indexOf(ex)); }
 
 /* 大圖每人一張。只保留最近的四人，避免手機長時間遊玩時常駐所有圖檔。 */
 function portraitSheet(id) {
-  if (!PT_ROWS.includes(id)) return null;
+  if (!PT_ROWS.includes(id) && !PT_ROWS2.includes(id)) return null;
   let img = PT.sheets.get(id);
   if (img) PT.sheets.delete(id);
   else {
@@ -554,6 +556,14 @@ function ptKnotHalo(c, color) {
   c.restore();
 }
 
+/* 圖還沒載到、又沒有向量備用圖的角色：先放牠在場上的像素造型 */
+function ptPixel(c, id) {
+  ptKnotHalo(c, CAST[id].color);
+  try {
+    const kit = PB.kit, f = (kit.FORMS[id] || [id])[0], A = kit.MA[f], s = A.frame(0, '_', 0, Object.assign({}, kit.PS['m_' + f]._)), k = Math.min(330 / s.width, 360 / s.height);
+    c.save(); c.imageSmoothingEnabled = false; c.drawImage(s, 200 - s.width * k / 2, 420 - s.height * k, s.width * k, s.height * k); c.restore();
+  } catch (e) { }
+}
 function portraitCanvas(id, ex = 'n', sheet = PT.sheets.get(id), cv = document.createElement('canvas')) {
   cv.width = PT.W * 2; cv.height = PT.H * 2;
   const c = cv.getContext('2d');
@@ -576,7 +586,7 @@ function portraitCanvas(id, ex = 'n', sheet = PT.sheets.get(id), cv = document.c
     const color = id === 'cethlenn' && ex === 'a' ? '#c9a8ff' : id === 'balor' && ex === 'o' ? '#ff3a0a' : CAST[id].color;
     ptKnotHalo(c, color);
   } else {
-    (PORTRAITS[id] || PORTRAITS.cael)(c, ex);
+    PORTRAITS[id] ? PORTRAITS[id](c, ex) : ptPixel(c, id);
     c.globalCompositeOperation = 'destination-out';
     const fade = c.createLinearGradient(0, PT.H - 90, 0, PT.H);
     fade.addColorStop(0, 'transparent'); fade.addColorStop(1, '#000');
@@ -597,21 +607,22 @@ function showPortrait(canvas, id, ex, isCurrent) {
   setTimeout(() => { if (!img.complete) paint(); }, 220);
 }
 
-/* 頭像共用一張小圖，不必為了開人物誌解碼二十二張大圖。 */
+/* 頭像共用兩張小圖，不必為了開人物誌解碼二十八張大圖。 */
 function portraitAvatar(id, ex, cls = 'av') {
-  if (!PT.faces) {
-    const img = PT.faces = new Image();
+  const two = PT_ROWS2.includes(id), key = two ? 'faces2' : 'faces', rows = two ? PT_ROWS2 : PT_ROWS;
+  if (!PT[key]) {
+    const img = PT[key] = new Image();
     img.onerror = () => {
       document.querySelectorAll('[data-face]').forEach(el => {
-        el.style.cssText = ptFallbackStyle(el.dataset.face, el.dataset.ex);
+        if (rows.includes(el.dataset.face)) el.style.cssText = ptFallbackStyle(el.dataset.face, el.dataset.ex);
       });
     };
-    img.src = 'assets/portraits/faces.webp';
+    img.src = `assets/portraits/${key}.webp`;
   }
-  const row = PT_ROWS.indexOf(id), x = ptFrame(ex) * 100 / 3, y = row * 100 / (PT_ROWS.length - 1);
-  const style = row < 0 || (PT.faces.complete && !PT.faces.naturalWidth)
+  const row = rows.indexOf(id), x = ptFrame(ex) * 100 / 3, y = row * 100 / (rows.length - 1);
+  const style = row < 0 || (PT[key].complete && !PT[key].naturalWidth)
     ? ptFallbackStyle(id, ex)
-    : `background-image:url(assets/portraits/faces.webp);background-size:400% ${PT_ROWS.length * 100}%;background-position:${x}% ${y}%`;
+    : `background-image:url(assets/portraits/${key}.webp);background-size:400% ${rows.length * 100}%;background-position:${x}% ${y}%`;
   return `<i class="${cls}" aria-hidden="true" data-face="${id}" data-ex="${ex}" style="${style}"></i>`;
 }
 

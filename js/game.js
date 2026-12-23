@@ -236,7 +236,7 @@ function newPlayer(weapon) {
   };
 }
 function healPlayer(n) {
-  const P = G.P, before = P.hp; n *= 1 - 0.2 * gv('hunger'); P.hp = Math.min(P.maxHp, P.hp + Math.round(n));   // 空釜之誓
+  const P = G.P, before = P.hp; n *= (1 - 0.2 * gv('hunger')) * (1 + ksv('ramhorn') / 100); P.hp = Math.min(P.maxHp, P.hp + Math.round(n));   // 空釜之誓
   if (P.hp > before) { floatText(P.x, P.y, '+' + (P.hp - before), '#7dff9a'); burst(P.x, P.y, 8, '#7dff9a', { g: -200, vz0: 60, vz1: 160 }); }
 }
 function nearestEnemy(from, range, skip) {
@@ -419,7 +419,7 @@ function frostNova(x, y, v) {
 }
 
 function updatePlayer(dt) {
-  const P = G.P; if (P.dead) return; if (pitFalling(dt)) return;
+  const P = G.P; if (P.dead) return; if (DR.eaten(dt)) return; if (pitFalling(dt)) return;
   P.inv -= dt; P.atkCd -= dt; P.spcCd -= dt; P.comboT -= dt; P.huntT -= dt; P.slowT -= dt; P.atkBuf -= dt; P.spcBuf -= dt; P.castBuf -= dt; P.dashBuf -= dt; P.dsT -= dt; P.ctrT -= dt;
   P.swingT = Math.max(0, P.swingT - dt * 5); P.animT += dt;
   if (P.comboT <= 0) P.combo = 0;
@@ -443,7 +443,7 @@ function updatePlayer(dt) {
     if (P.dashT <= 0) endDash();
   } else {
     const bog = P.dashT <= 0 && G.zones.some(z => z.kind === 'bog' && Math.hypot(P.x - z.x, P.y - z.y) < z.r - 6);   // 沼王的泥沼：走起來變慢
-    const sp = PLAYER_SPEED * (1 + bv('ep_speed') / 100) * (P.slowT > 0 ? 0.3 : 1) * (bog || P.snare > G.t ? 0.55 : 1);
+    const sp = PLAYER_SPEED * (1 + bv('ep_speed') / 100 + ksv('oilliph') / 100) * (P.slowT > 0 ? 0.3 : 1) * (bog || P.snare > G.t ? 0.55 : 1);
     const sl = hazSlow(P), tx = wx * sp * mag * sl, ty = wy * sp * mag * sl, gk = onIce(P) ? Math.min(1, dt * 2.6) : 1;   // 薄冰：速度慢慢才跟上
     P.icx = lerp(P.icx || 0, tx, gk); P.icy = lerp(P.icy || 0, ty, gk); P.x += P.icx * dt; P.y += P.icy * dt;
   }
@@ -476,7 +476,7 @@ function updatePlayer(dt) {
 function hurtPlayer(dmg, src, quiet) {
   const P = G.P; if (P.inv > 0 && !quiet && src && !P.dead && G.state === 'play' && (P.dashT > 0 || P.dsT > 0.08)) JX.dodge(src); if (P.inv > 0 || P.dead || G.state !== 'play') return false;
   if (!quiet && Math.random() < bv('ep_dodge') / 100) { floatText(P.x, P.y, '閃避', '#ffb347'); P.inv = 0.3; return false; }
-  dmg *= 1 - ksv('dragon') / 100; if (SAVE.aid) dmg *= 1 - aidPct() / 100;   // 達努的庇佑
+  dmg *= 1 - ksv('dragon') / 100; if (P.hp <= P.maxHp * 0.5) dmg *= 1 - ksv('ddraig') / 100; if (SAVE.aid) dmg *= 1 - aidPct() / 100;   // 達努的庇佑
   if (G.run) G.run.hurtBy = hurtName(src); G.hurtWas = G.hurtSrc; G.hurtSrc = null;
   const fl = ksv('queen'); if (fl && G.room && !G.room.ksHit) { G.room.ksHit = true; dmg *= 1 - fl / 100; floatText(P.x, P.y - 34, '花冠', '#ffc8ec'); burst(P.x, P.y, 12, '#ffc8ec', { g: -120 }); }   // 每間房第一下由花冠擋掉大半
   dmg = Math.max(1, Math.round(dmg * (1 - bv('br_guard') / 100)));
@@ -491,6 +491,7 @@ function hurtPlayer(dmg, src, quiet) {
     G.run.ksVeil = G.run.biome; P.inv = 2; healPlayer(P.maxHp * veil / 100); notice('預言之紗', '#8fe6d6'); ringFx(P.x, P.y, 160, '#8fe6d6', 0.5, true); flashScreen('#8fe6d6', 0.25, 0.4);
   }
   if (P.hp <= 0) {
+    const hrt = ksv('meiche'); if (hrt && !G.run.ksHeart) { G.run.ksHeart = true; P.hp = Math.max(1, Math.round(P.maxHp * hrt / 100)); P.inv = 2; G.slowT = 0.8; Sfx.play('defy'); banner('不再跳的心', '它又跳了一下', '#ff4a6a', 1.8); ringFx(P.x, P.y, 220, '#ff4a6a', 0.5, true); burst(P.x, P.y, 26, '#ff4a6a', { s1: 340 }); G.projs = G.projs.filter(p => p.from !== 'e'); return true; }   // 每輪一次
     if (P.defy > 0) {
       P.defy--; P.hp = Math.round(P.maxHp * 0.5); P.inv = 2.2; G.slowT = 0.9; Sfx.play('defy'); banner('大釜重生', '達格達的釜火還沒熄', '#ff5a6e', 1.8);
       ringFx(P.x, P.y, 260, '#ff5a6e', 0.5, true); burst(P.x, P.y, 30, '#ff5a6e', { s1: 360 });
@@ -529,6 +530,7 @@ function hitEnemy(e, base, slot, o = {}) {
   if (e.dead || e.state === 'spawn' || e.inv > 0) return false;
   const P = G.P; let mult = 1 + (o.bonus || 0), flat = 0, crit = bv('lu_mark') / 100 + ksv('balor') / 100 + (o.crit || 0), kb = o.kb || 0, chill = o.chill || 0;
   if (e.boss || e.mini) mult += ksv('beowulf') / 100;
+  const tws = ksv('ddraig'); if (tws && P.hp > P.maxHp * 0.5) mult += tws / 100;   // 紅白雙鱗：紅的那一面
   if (slot === 'attack' || slot === 'special') mult += ksv('smith') / 100;
   const fl = ksv('ranger'); if (fl && slot === 'attack' && !e.passive && Math.random() < fl / 100) { const a = rand(TAU); rangerArrow(e.x + Math.cos(a) * 520, e.y + Math.sin(a) * 520, e, Math.round(16 + 6 * G.run.biome), 0.05); }   // 遊俠的箭羽：暗處補射一箭
   const sb = slot ? P.slots[slot] : null, sv = sb ? boonVal(sb) : 0, god = sb ? sb.def.god : null;
@@ -544,6 +546,7 @@ function hitEnemy(e, base, slot, o = {}) {
   if (crit > 0 && Math.random() < crit) { dmg *= 2.5 + bv('lu_crit') / 100; isCrit = true; }
   damageEnemy(e, dmg, { crit: isCrit, ang: o.ang !== undefined ? o.ang : angTo(P, e), kb, color: o.color || (god ? GODS[god].color : null), stagger: true, slam: kb > 300, final: o.final, hit: !o.soft, mv: o.mv, ctr: o.ctr, cutA: o.cut === 'tan' ? (o.ang || 0) + Math.PI / 2 - 0.5 * (P.swingDir || 1) : o.mv === 'smash' || o.cut === 'up' ? -Math.PI / 2 + 0.12 : (o.ang || 0) + 0.1 });
   if (e.dead) return true;
+  const bz = ksv('beithir'); if (bz && slot === 'attack' && !e.passive && Math.random() < bz / 100) after(0.05, () => { if (!e.dead) lightning(e, 18); });   // 雷蛇的毒牙
   const nm = ksv('dullahan');
   if (nm && !e.boss && !e.mini && e.hp / e.maxHp < nm / 100) { floatText(e.x, e.y - 26, '喚名', '#b8ff7a', true); burst(e.x, e.y, 14, '#b8ff7a'); damageEnemy(e, e.hp + (e.armor || 0) + 1, { color: '#b8ff7a' }); if (e.dead) return true; }   // 報死者的韁繩：殘血直接倒下
   if (god === 'taranis') lightning(e, sv); else if (god === 'morrigan') applyDoom(e, sv);
@@ -584,6 +587,7 @@ function killEnemy(e) {
   burst(e.x, e.y, e.boss ? 70 : 16, col, { s1: e.boss ? 480 : 240, l1: e.boss ? 1.4 : 0.7, g: e.boss ? 200 : 300 });
   burst(e.x, e.y, 6, '#1a1a22', { glow: false, z1: 8 }); ringFx(e.x, e.y, e.r * 3, col, 0.3);
   Sfx.play('kill'); foeDie(e);
+  if (e.tw && !e.tw.dead) { DR.twinDown(e); return; }         // 紅白雙龍：還有一條站著，戰鬥繼續
   if (e.mini && e.mini.loot) { after(1.2, () => npcLoot(e)); fateAdd('provoke'); } else if (e.mini && !e.fled) { if (e.mini.id === 'mimic') fateSet('mimic'); else fateMini(e.mini.id); }
   if (e.mini) { say(e, e.mini.say[2]); flashScreen(e.mini.color, 0.3, 0.45); G.slowT = Math.max(G.slowT, 0.8); shake(14); buzz([30, 40, 90]); notice(e.mini.name + ' 倒下了', '#ffd76a'); burst(e.x, e.y, 36, e.mini.color, { s1: 420, l1: 1 }); if (G.mini === e) G.mini = null; }
   if (e.def.deathLava && !e.fled && !e.fell) G.zones.push({ from: 'e', kind: 'lava', x: e.x, y: e.y, r: e.def.deathLava, dur: 4.5, t: 0, tick: 0.5, acc: 0 });   // 餘燼屍倒下的地方留一灘熔岩
@@ -594,9 +598,9 @@ function killEnemy(e) {
   if (e.golden) goldenLoot(e);
   if (e.elite || e.boss) { const d = e.boss ? 0 : 3; if (d) { run.dark += d; notice('+' + d + ' 歐甘石', '#c08bff'); } }
   if (e.boss) {
-    if (!window.BT) { const first = !Story.st().kills[e.kind]; gainRune(ownerRune(e.kind), first ? 3 : 1, 2.2); }   // 首領掉自己的符號：第一次打倒給 3 塊，之後 1 塊
+    if (!window.BT) { const id = e.bid || e.kind, first = !Story.st().kills[id]; gainRune(ownerRune(id), first ? 3 : 1, 2.2); }   // 首領掉自己的符號：第一次打倒給 3 塊，之後 1 塊
     Music.set('calm');                                       // 首領倒下：配樂淡出
-    Story.bossKill(e.kind); fateCheck(); G.slowT = 1.6; shake(22); flashScreen('#ffffff', 0.55, 0.6); Sfx.play('explode'); hitstop(0.2); buzz([40, 60, 140]);
+    Story.bossKill(e.bid || e.kind); fateCheck(); G.slowT = 1.6; shake(22); flashScreen('#ffffff', 0.55, 0.6); Sfx.play('explode'); hitstop(0.2); buzz([40, 60, 140]);
     for (const o of G.enemies) if (o !== e && !o.dead) { o.dead = true; burst(o.x, o.y, 10, '#9fffd8'); }
     G.projs = G.projs.filter(p => p.from !== 'e'); G.teles = G.teles.filter(t => t.from === 'p'); G.zones = G.zones.filter(z => z.from === 'p');
   }
@@ -750,11 +754,11 @@ function enterRoom(d) {
   cpSave(d); const run = G.run, P = G.P;
   if (d.nextBiome) { run.biome++; run.roomNo = 0; }
   if (!d.side) { run.roomNo++; run.depth++; routeAdd(d); }   // 仙丘裂隙是岔出去的，不佔房間數
-  run.hpScale = [1, 1.5, 2.1][run.biome] * (1 + 0.04 * (run.roomNo - 1)) * (1 + 0.15 * gv('hide'));
-  run.dmgScale = [1, 1.2, 1.45][run.biome] * (1 + 0.15 * gv('fang'));
+  run.hpScale = [1, 1.5, 2.1, 2.5][run.biome] * (1 + 0.04 * (run.roomNo - 1)) * (1 + 0.15 * gv('hide'));
+  run.dmgScale = [1, 1.2, 1.45, 1.58][run.biome] * (1 + 0.15 * gv('fang'));
   if (run.curse > 0 && (d.type === 'combat' || d.type === 'boss')) { run.hpScale *= 1.35; run.dmgScale *= 1.25; run.curse--; after(1.2, () => notice('血誓：敵人更強（還剩 ' + run.curse + ' 間）', '#ff6a6a')); }   // 血誓祭壇的代價
   resetLists();
-  const room = G.room = buildRoom(d.type, d.reward, d.elite);
+  const room = G.room = buildRoom(d.type, d.reward, d.elite); room.mid = d.type === 'boss' && midBoss(); P.venom = P.eaten = null;
   PX.clear(); P.fallT = P.hangT = 0; P.safe = null; room.t0 = G.t; P.exit = null; P._cape = null; P.icx = P.icy = 0; P.x = room.W - 120; P.y = room.H - 120; P.aim = P.moveAng = -2.356; P.px = P.py = 0; P.dashT = 0; P.blood = 0; P.trail = []; P.inv = 0.6;
   G.cam.x = isoX(P.x, P.y); G.cam.y = isoY(P.x, P.y) - 60;
   const b = BIOMES[run.biome];
@@ -769,7 +773,7 @@ function enterRoom(d) {
   if (run.gold >= 600) fateSet('rich');
   hazTips(room); if (d.nextBiome) interlude(run.biome); if (d.type === 'spring') openDoors();
   if (d.type === 'rest') { openDoors(); placeNpc('puca', room.W * 0.64, room.H * 0.3, true); }
-  if (PX.on && !window.BT) { const wm = (room.waves || []).flat().find(w => w.mini); if (d.type === 'rest') { const bd = bossDef(); PX.warm({ kind: bd.id, boss: true }); } else if (wm) PX.warm({ kind: wm.kind, mini: wm.mini }); }   // 先把等一下要出場的首領畫好，出招才不會頓
+  if (PX.on && !window.BT) { const wm = (room.waves || []).flat().find(w => w.mini); if (d.type === 'rest') { const bd = bossDef(); PX.warm({ kind: bd.id, boss: true }); } else if (run.biome === 3 && run.roomNo === 2) PX.warm({ kind: bossDef().id, boss: true }); else if (wm) PX.warm({ kind: wm.kind, mini: wm.mini }); }   // 先把等一下要出場的首領畫好，出招才不會頓
   if (PX.on) { PX.heroPoses(); HFX.warm(); }
   rangerRoll(d, room); eventRoll(d, room);
   if (d.type === 'npc') { const left = WANDERERS.filter(k => !(run.npcs || []).includes(k)), id = pick(left.length ? left : WANDERERS); (run.npcs = run.npcs || []).push(id); placeNpc(id, room.W / 2, room.H * 0.36); notice('邂逅　' + NPCS[id].name, NPCS[id].color); openDoors(); }
@@ -783,7 +787,7 @@ function buildRoom(type, reward, elite) {
   roomSize(type, room, plan);
   const W = room.W, H = room.H, cx = W / 2, cy = H / 2, add = (x, y, r = 34) => room.pillars.push({ x, y, r });
   const scs = SCENES[run.biome]; let si = run.biome === 1 ? 2 : 0;                    // 這個房間的場景：戰鬥房在該區幾種場景間輪換（不連續重複），首領房看是誰
-  if (type === 'boss') si = ARENAS[bossDef().id].si; else if (type === 'vault') si = [2, 4, 1][run.biome]; else if (type === 'combat' || type === 'trial' || type === 'gauntlet') { si = randi(0, scs.length - 1); if (si === run.lastScene) si = (si + 1) % scs.length; run.lastScene = si; }
+  if (type === 'boss') si = ARENAS[bossDef().id].si; else if (type === 'vault') si = [2, 4, 1, 1][run.biome]; else if (type === 'combat' || type === 'trial' || type === 'gauntlet') { si = randi(0, scs.length - 1); if (si === run.lastScene) si = (si + 1) % scs.length; run.lastScene = si; }
   if (plan && plan.v && PX.on && Math.random() < 0.55) run.lastScene = si = scs.length - 1;   // 有深淵的平面圖多半配上該層的深淵場景
   room.scene = type === 'rift' ? SCENES[0][3] : scs[si]; room.pal = Object.assign({}, BIOMES[run.biome].pal, room.scene.pal);
   if (type === 'combat' || type === 'trial') {
@@ -832,11 +836,11 @@ function makeWaves(elite) {
   const run = G.run, b = run.biome, n = run.roomNo, pool = BIOME_POOL[b], waves = [];
   const nW = n <= 1 ? 2 : (n >= 4 ? 3 : randi(2, 3));
   for (let w = 0; w < nW; w++) {
-    let budget = [3.3, 4.7, 6][b] + n * 0.6 + w * 0.5 + gv('horde') * 1.3; if (elite && w === nW - 1) budget *= [0.7, 0.55, 0.45][b]; const list = [];   // 小首領那一波少帶一些隨從，讓戰鬥專注在他身上
+    let budget = [3.3, 4.7, 6, 6.4][b] + n * 0.6 + w * 0.5 + gv('horde') * 1.3; if (elite && w === nW - 1) budget *= [0.7, 0.55, 0.45, 0.42][b]; const list = [];   // 小首領那一波少帶一些隨從，讓戰鬥專注在他身上
     for (let g = 0; budget > 0.5 && list.length < 9 && g < 60; g++) {
       const k = pick(pool), c = ENEMIES[k].cost; if (c > budget + 0.4) continue;
       if (b === 0 && n < 3 && k === 'fomor') continue;
-      if (k === 'ogham' && list.filter(x => x.kind === 'ogham').length >= 2) continue;
+      if ((k === 'ogham' || k === 'egg') && list.filter(x => x.kind === k).length >= 2) continue;
       list.push({ kind: k }); budget -= c;
     }
     waves.push(list);
@@ -857,14 +861,19 @@ function spawnWave(list) {
 function clearRoom() {
   const room = G.room, P = G.P, run = G.run; room.cleared = true; Sfx.play('clear'); if (run.kills && !room.lk) G.slowT = Math.max(G.slowT, 0.4);   // 清場的最後一擊：短暫慢動作
   G.projs = G.projs.filter(p => p.from !== 'e');
+  const coc = ksv('caoranach'); if (coc && !room.cocoon) { room.cocoon = true; P.maxHp += coc; P.hp += coc; floatText(P.x, P.y - 30, '生命上限 +' + coc, '#ffb0a0'); }
   const rg = 2 * (SAVE.mirror.regen || 0) + ksv('bard'); if (rg && P.hp < P.maxHp) healPlayer(rg);
   const hg = bv('ep_gold') * goldMul() / (1 + bv('ma_wealth') / 100); if (hg) { run.gold += Math.round(hg); notice('+' + Math.round(hg) + ' 環幣', '#ffd76a'); }
   P.blood = 0;
   if (room.rangerEv === 'chat' && !room.rangerDone) { room.rangerDone = true; after(1.3, rangerChat); }
   eventClear(room);
   if (room.type === 'boss' && run.biome === 2) {
-    const w = SAVE.stats.wins, queen = bossDef().id === 'cethlenn', tr = w >= 2 && !queen && !Story.seen('trueEnd');   // 真結局只在打穿巴羅爾的邪眼時發生
-    const lines = w === 0 ? (queen ? SCRIPT.endingQueen.concat(SCRIPT.ending.slice(2)) : SCRIPT.ending) : tr ? SCRIPT.trueEnding : [['narr', 'n', queen ? '王后再一次跪下。霧散開了一瞬——人間的風吹了進來。' : '巨人再一次倒下。霧散開了一瞬——人間的風吹了進來。']];
+    const queen = bossDef().id === 'cethlenn'; run.ring = !queen && SAVE.stats.wins >= 2 && !Story.seen('trueEnd');   // 打穿巴羅爾的邪眼：金環碎了，這一輪走到底就是真結局
+    const lines = !Story.seen('towerFall') ? SCRIPT.towerFall[queen ? 'queen' : 'king'].concat(SCRIPT.towerFall.rest) : run.ring ? SCRIPT.towerRing : [['narr', 'n', queen ? '王后再一次跪下。塔底傳來一聲悶響，玻璃從腳邊裂了開來。' : '巨人再一次倒下。塔底傳來一聲悶響，玻璃從腳邊裂了開來。']];
+    after(2.4, () => Story.play(lines, () => Story.mark('towerFall')));
+  }
+  if (room.type === 'boss' && run.biome === 3 && !room.mid) {
+    const w = SAVE.stats.wins, tr = !!run.ring && !Story.seen('trueEnd'), lines = tr ? SCRIPT.trueEnding : w === 0 ? SCRIPT.ending : [['narr', 'n', '龍吼在石壁間轉了很久才沉下去。霧散開了一瞬——人間的風吹了進來。']];
     after(2.4, () => Story.play(lines, () => { if (tr) Story.mark('trueEnd'); fadeTo(() => endRun(true)); })); return;
   }
   const s = room.solids.some(q => Math.hypot(room.W / 2 - q.x, room.H / 2 - q.y) < q.r + 50) || room.pits.some(p => rectDist(p, room.W / 2, room.H / 2) < 50) ? randSpot(0) : { x: room.W / 2, y: room.H / 2 };
@@ -949,6 +958,7 @@ function endRun(win) {
   if (win) { SAVE.stats.wins++; Sfx.play('win'); if (!window.BT) { fs().c['win_' + run.weapon] = 1; fateMax('geisWin', run.heat); } }
   fateCheck();
   saveGame(); G.state = 'menu'; Music.set('hub'); resetLists();
+  if (win) run.endBoss = bossDef().id;                       // 結算頁的文字跟著這一輪最後打倒的龍走
   UI.end(win, run);
 }
 function findInteract() {
