@@ -9,7 +9,8 @@ const OWNERS = [
   'dagda', 'taranis', 'manannan', 'morrigan', 'lugh', 'brigid', 'cailleach',
   'epona', 'puca', 'bard', 'smith', 'pilgrim', 'ranger', 'seer', 'queen', 'beowulf', 'dullahan',
   'crom', 'dragon', 'cethlenn', 'balor',
-  'beithir', 'ramhorn', 'oilliph', 'ddraig', 'caoranach', 'meiche'
+  'beithir', 'ramhorn', 'oilliph', 'ddraig', 'caoranach', 'meiche',
+  'glaistig', 'scathach', 'greenknight', 'myrddin'
 ];
 const POWERS = [
   'ta_atk', 'ta_spc', 'ta_dash', 'ta_cast', 'ta_chain', 'ta_static',

@@ -507,8 +507,8 @@ const PORTRAITS = {
 const PT_ROWS = ['cael', 'dagda', 'taranis', 'manannan', 'morrigan', 'lugh', 'brigid', 'cailleach',
   'epona', 'puca', 'bard', 'smith', 'pilgrim', 'ranger', 'seer', 'queen', 'beowulf', 'dullahan',
   'crom', 'dragon', 'cethlenn', 'balor'];
-/* 第四章的龍類首領，頭像在另一張 faces2.webp */
-const PT_ROWS2 = ['beithir', 'ramhorn', 'oilliph', 'ddraig', 'caoranach', 'meiche'];
+/* 第四章的龍類首領與後來加入的四位住民，頭像在另一張 faces2.webp */
+const PT_ROWS2 = ['beithir', 'ramhorn', 'oilliph', 'ddraig', 'caoranach', 'meiche', 'glaistig', 'scathach', 'greenknight', 'myrddin'];
 const PT_FRAMES = 'nsao';
 function ptFrame(ex) { return Math.max(0, PT_FRAMES.indexOf(ex)); }
 
@@ -607,7 +607,7 @@ function showPortrait(canvas, id, ex, isCurrent) {
   setTimeout(() => { if (!img.complete) paint(); }, 220);
 }
 
-/* 頭像共用兩張小圖，不必為了開人物誌解碼二十八張大圖。 */
+/* 頭像共用兩張小圖，不必為了開人物誌解碼三十二張大圖。 */
 function portraitAvatar(id, ex, cls = 'av') {
   const two = PT_ROWS2.includes(id), key = two ? 'faces2' : 'faces', rows = two ? PT_ROWS2 : PT_ROWS;
   if (!PT[key]) {

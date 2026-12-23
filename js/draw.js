@@ -604,9 +604,10 @@ function drawHUD(t) {
   c.globalAlpha = 1;
   // 互動提示
   if (G.interact && !G.paused) {
-    const lab = (Input.touch ? '' : '［E］ ') + G.interact.label; c.font = `700 ${15 * u}px ${FONT}`; const w = c.measureText(lab).width + 30 * u, yy = vh * 0.72;
-    c.fillStyle = 'rgba(8,5,14,0.8)'; c.beginPath(); c.roundRect(vw / 2 - w / 2, yy - 17 * u, w, 34 * u, 17 * u); c.fill(); c.strokeStyle = 'rgba(255,215,106,0.7)'; c.lineWidth = 1.5; c.stroke();
-    text(c, lab, vw / 2, yy + 1, 15 * u, '#ffe9b0', 'center');
+    const lab = (Input.touch ? '' : '［E］ ') + G.interact.label; c.font = `700 ${15 * u}px ${FONT}`; const cut = lab.indexOf('（'), two = cut > 0 && c.measureText(lab).width + 30 * u > vw - 16, L = two ? [lab.slice(0, cut), lab.slice(cut + 1).replace(/）$/, '')] : [lab], yy = vh * 0.72, h = two ? 54 : 34;   // 太長就把括號裡的說明放到第二行
+    let s2 = 13; if (two) { c.font = `700 ${13 * u}px ${FONT}`; s2 = Math.min(13, 13 * (vw - 40 * u) / c.measureText(L[1]).width); } c.font = `700 ${15 * u}px ${FONT}`; const w = Math.min(vw - 8, Math.max(...L.map((q, i) => c.measureText(q).width * (i ? s2 / 15 : 1))) + 30 * u);
+    c.fillStyle = 'rgba(8,5,14,0.84)'; c.beginPath(); c.roundRect(vw / 2 - w / 2, yy - h / 2 * u, w, h * u, 17 * u); c.fill(); c.strokeStyle = 'rgba(255,215,106,0.7)'; c.lineWidth = 1.5; c.stroke();
+    if (two) { text(c, L[0], vw / 2, yy - 11 * u, 15 * u, '#ffe9b0', 'center'); text(c, L[1], vw / 2, yy + 12 * u, s2 * u, '#c8d8c8', 'center'); } else text(c, lab, vw / 2, yy + 1, 15 * u, '#ffe9b0', 'center');
   }
   // 橫幅
   if (G.banner) {

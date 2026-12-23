@@ -189,34 +189,34 @@ const SCENES = [
 /* 菁英房的小首領：每層四名，同一輪不重複。各有專屬造型（pxboss.js）、專屬招式與半血後的二階段（minis.js 的 MINI_SET）。
    kind＝3D 畫風與舊版備援沿用哪種怪物的模型；hp＝血量倍數；dmg＝每招基礎傷害；say＝登場／二階段／倒下的台詞 */
 const MINIS = [
-  [{ id: 'fachan', kind: 'fomor', name: '法漢', title: '一眼、一臂、一腿的山中巨人', color: '#7fb8ff', hp: 1.05, dmg: 10, speed: 150, r: 26,
+  [{ id: 'fachan', kind: 'fomor', name: '法漢', title: '一眼、一臂、一腿的山中巨人', color: '#7fb8ff', hp: 1.05, dmg: 10, speed: 150, r: 23,
       say: ['（獨腳一蹬，整座山谷都在晃。）', '（牠的獨眼燒得發白。）', '（巨人單膝……單腿跪了下去。）'] },
-    { id: 'glaistig', kind: 'selkie', name: '格拉斯提格', title: '羊足的綠衣女', color: '#9be86b', hp: 0.95, dmg: 9, speed: 235, r: 22, keep: 240,
-      say: ['來呀，到水邊來，讓我替你梳頭。', '你看見我的腳了？那就別想走了。', '……裙子……弄髒了……'] },
+    { id: 'feargortach', kind: 'fomor', name: '費爾戈塔', title: '長在荒年墳上的飢餓之草', color: '#c8d05a', hp: 1, dmg: 9, speed: 120, r: 26,
+      say: ['（草叢底下，有很多很多的牙齒。）', '（整片草一起彎向你。）', '（草枯了。底下是一只空空的碗。）'] },
     { id: 'afanc', kind: 'kelpie', name: '阿凡克', title: '湖底的巨獸', color: '#7fd8c8', hp: 1.1, dmg: 10, speed: 160, r: 32, keep: 300,
       say: ['（湖面鼓起一個大包，有什麼東西爬了出來。）', '（阿凡克甩尾，整片湖水跟著翻起來。）', '（巨獸沉回了湖底。）'] },
-    { id: 'aillen', kind: 'banshee', name: '艾倫', title: '吹火的豎琴手', color: '#ffb05a', hp: 0.95, dmg: 9, speed: 150, r: 22, keep: 320,
+    { id: 'aillen', kind: 'banshee', name: '艾倫', title: '吹火的豎琴手', color: '#ffb05a', hp: 0.95, dmg: 9, speed: 150, r: 18, keep: 320,
       say: ['聽一曲吧。聽完，你就睡著了。', '醒著的人，就用火燒。', '弦……斷了……'] }],
   [{ id: 'twrch', kind: 'bull', name: '特爾赫．特魯伊斯', title: '耳間藏著梳與剪的野豬王', color: '#ff8a5a', hp: 1.15, dmg: 12, speed: 165, r: 34,
       say: ['（野豬王的鬃毛豎了起來，耳間的銀梳閃著光。）', '（牠的獠牙燒得通紅，地被犁開了。）', '（巨大的野豬倒下，銀梳滾到你腳邊。）'] },
-    { id: 'carman', kind: 'druid', name: '卡爾曼', title: '讓麥田枯死的女巫', color: '#c9a8ff', hp: 1, dmg: 10, speed: 120, r: 24, keep: 340,
+    { id: 'carman', kind: 'druid', name: '卡爾曼', title: '讓麥田枯死的女巫', color: '#c9a8ff', hp: 1, dmg: 10, speed: 120, r: 19, keep: 340,
       say: ['你們的麥子，我一穗一穗都記得怎麼弄死。', '黑暗、邪惡、暴力——我的兒子們，來！', '……我的……兒子們……'] },
-    { id: 'scathach', kind: 'raider', name: '斯卡哈', title: '影之國的女武神', color: '#ff6a7a', hp: 1.05, dmg: 9.5, speed: 190, r: 24,
-      say: ['庫丘林在我這裡學了一年。你撐得過一分鐘嗎？', '鮭魚躍、雷霆擊——還有，迦耶伯格。', '……好。你可以出師了。'] },
+    { id: 'liafail', kind: 'fomor', name: '利亞．法爾', title: '等著真王踏上來的命運之石', color: '#9adcff', hp: 1.15, dmg: 10.5, speed: 125, r: 27,
+      say: ['上一個踏上來的人，我沒有出聲。', '踏上來。讓我看看你是誰。', '……這一次……我聽見了……'] },
     { id: 'roth', kind: 'wisp', name: '羅斯．拉瑪赫', title: '盲眼德魯伊的雷火飛輪', color: '#ffe066', hp: 1, dmg: 9.5, speed: 210, r: 30,
       say: ['（飛輪的輻條間劈啪作響，火花四濺。）', '（輪子燒成了一圈白光。）', '（飛輪倒在地上，慢慢停止了轉動。）'] }],
   [{ id: 'muirdris', kind: 'raider', name: '穆爾德里斯', title: '把弗格斯嚇破膽的海獸', color: '#7fe0e8', hp: 1.15, dmg: 12, speed: 130, r: 34,
       say: ['（礁石動了。那是一副殼。）', '（殼縫裡噴出了海水。）', '（海獸縮回殼裡，再也不動了。）'] },
-    { id: 'greenknight', kind: 'fomor', name: '綠騎士', title: '持冬青與巨斧的砍頭遊戲', color: '#7ad87a', hp: 1.1, dmg: 12, speed: 150, r: 30,
-      say: ['來玩個遊戲：你砍我一斧，一年後我還你一斧。', '（頭掉了。牠彎腰撿起頭，頭還在笑。）', '……明年……這一天……'] },
+    { id: 'jasconius', kind: 'kelpie', name: '賈斯科尼烏斯', title: '被水手當成島的鯨魚', color: '#7ac0e8', hp: 1.15, dmg: 11, speed: 150, r: 34, keep: 270,
+      say: ['（玻璃地板底下，一座小島慢慢浮上來。島上有人生過火。）', '（牠又想起背上那堆火有多燙。）', '（小島沉下去了。最後熄的是營火。）'] },
     { id: 'fintan', kind: 'wisp', name: '芬坦', title: '活了五千年、化成巨鷹的人', color: '#ffd76a', hp: 0.95, dmg: 11, speed: 210, r: 28, keep: 300,
       say: ['我看過洪水，也看過你這樣的人來了又走。', '五千年的眼睛，看得見你下一步。', '……又……要換一個身體了……'] },
-    { id: 'bricriu', kind: 'darkman', name: '布里克留', title: '毒舌者', color: '#e07aff', hp: 1, dmg: 11, speed: 175, r: 22, keep: 280,
+    { id: 'bricriu', kind: 'darkman', name: '布里克留', title: '毒舌者', color: '#e07aff', hp: 1, dmg: 11, speed: 175, r: 18, keep: 280,
       say: ['哎呀，這不是那個迷路的小戰士嗎？', '你知道別人背後都怎麼說你嗎？', '……說句好話……很難嗎……'] }],
-  [{ id: 'abhartach', kind: 'sluagh', name: '阿瓦爾塔赫', title: '殺了兩次都爬回來的矮王', color: '#ff5a6a', hp: 1.05, dmg: 11, speed: 185, r: 24,
+  [{ id: 'abhartach', kind: 'sluagh', name: '阿瓦爾塔赫', title: '殺了兩次都爬回來的矮王', color: '#ff5a6a', hp: 1.05, dmg: 11, speed: 185, r: 20,
       say: ['從你手腕上割一碗給我。國王要的，不是請求。', '你們埋了我兩次。兩次都忘了把我倒過來。', '……頭……朝下了……'] },
-    { id: 'myrddin', kind: 'druid', name: '米爾丁', title: '看見雙龍的瘋預言者', color: '#7ad8ff', hp: 1, dmg: 11, speed: 140, r: 23, keep: 290,
-      say: ['紅的、白的、紅的……噓，牠們要開始了。', '你還沒打我，我已經痛了三天了！', '……結局我早就說過了……你都沒在聽……'] },
+    { id: 'glatisant', kind: 'kelpie', name: '葛拉提桑', title: '肚子裡有三十隻狗在叫的尋水獸', color: '#7ad8b0', hp: 1.05, dmg: 11, speed: 215, r: 28,
+      say: ['（還沒看見牠，就先聽見狗叫——三十隻，全在同一個肚子裡。）', '（牠停不下來。從來沒有人追上過牠。）', '（狗叫聲一隻一隻停了。牠終於可以睡了。）'] },
     { id: 'orna', kind: 'wisp', name: '奧爾娜', title: '會說話的無主之劍', color: '#9fdcff', hp: 0.95, dmg: 11.5, speed: 200, r: 24, fly: true,
       say: ['拔我出鞘的人，得聽我把戰績講完。', '接下來這件，是關於你的。', '……這一段……要怎麼講……'] },
     { id: 'dobharchu', kind: 'kelpie', name: '多瓦庫', title: '黑湖的水獺之王', color: '#8fe6d6', hp: 1.05, dmg: 11, speed: 215, r: 30,
@@ -246,11 +246,30 @@ const NPCS = {
     greet: '嘿，凱爾。別緊張，我不是來打你的——今天不是。',
     hit: ['喂！我是站在你這邊的！', '再碰我一下，我就把箭頭轉過來。'], say: ['好吧，讓你見識仙丘的箭。', '你比我想的還能打嘛。', '……我認輸。這次。'],
     loot: () => ({ notice: '艾斯琳丟下一個箭袋就跑了', reward: { type: 'boon', god: pick(MAIN_GODS), elite: true } }) },
+  /* 以前是菁英，現在各自守在一層：打三下還是會翻臉，用的還是原本那套招式 */
+  glaistig: { id: 'glaistig', name: '格拉斯提格', title: '替人看牛的綠衣女', color: '#9be86b', kind: 'selkie', hp: 1, dmg: 9, speed: 215, r: 17, keep: 240,
+    greet: '擠奶的人都會留一碗給我。你呢，你留了什麼？', offer: { label: '倒一碗牛奶給格拉斯提格（30 環幣：這一層每清一間房回復 8% 生命）', cost: 30, fn: () => { G.run.milk = G.run.biome; Sfx.play('heal'); return '……碗底舔乾淨了。這一層的路，我替你看著。'; } },
+    hit: ['別碰我的裙子。……你看見我的腳了，對不對？', '看牛的人也會踢人喔。羊蹄，很痛的。'], say: ['看見我的腳的人，都別想走。', '牛群聽我的，水也聽我的！', '……牛奶……灑了……'],
+    loot: () => { healPlayer(G.P.maxHp); Sfx.play('heal'); return { notice: '生命全滿', reward: { type: 'heart' } }; } },
+  scathach: { id: 'scathach', name: '斯卡哈', title: '影之國的女武神', color: '#ff6a7a', kind: 'raider', hp: 1.1, dmg: 11, speed: 185, r: 17,
+    greet: '庫丘林在我這裡學了一年。你只有一場的時間，過來。', offer: { label: '請斯卡哈指點一招（付出 15% 生命：這一輪攻擊與特技傷害 +12%）', cost: 0, ok: () => G.P.hp > G.P.maxHp * 0.15 + 1, no: '血都快流乾了還想學？先活下來再來。', fn: () => { const P = G.P, c = Math.round(P.maxHp * 0.15); P.hp -= c; floatText(P.x, P.y, '-' + c, '#ff6a7a', true); G.run.teach = (G.run.teach || 0) + 12; shake(6); Sfx.play('swC'); return '手腕再低一點。……對。痛的地方，就是你剛才的破綻。'; } },
+    hit: ['出手前肩膀先動了。再來。', '好，你想要的不是上課，是考試。'], say: ['我的考試，只有一題：活下來。', '鮭魚躍、雷霆擊——還有，迦耶伯格。', '……好。你可以出師了。'],
+    loot: () => ({ notice: '斯卡哈把矛橫過來，讓你過去', reward: { type: 'hammer', elite: true } }) },
+  greenknight: { id: 'greenknight', name: '綠騎士', title: '等人還他一斧的巨人', color: '#7ad87a', kind: 'fomor', hp: 1.15, dmg: 12, speed: 145, r: 20,
+    greet: '來玩個遊戲：你砍我一斧，下一間房，我還你一斧。', offer: { label: '砍綠騎士一斧（立刻得到菁英祝福；下一間房換他砍你）', cost: 0, fn: () => { G.run.axe = 1; Sfx.play('cleave'); shake(8); flashScreen('#7ad87a', 0.35, 0.4); return { reward: { type: 'boon', god: pick(MAIN_GODS), elite: true }, say: '（頭滾到地上，還在笑。）「好斧法！下一間房，別躲。」' }; } },
+    hit: ['哈！這一下不算，要用斧頭。', '第三下，就輪到我了。'], say: ['規矩是你先壞的！', '（頭掉了。他彎腰撿起頭，頭還在笑。）', '……明年……這一天……'],
+    loot: () => { const n = Math.round(90 * (1 + 0.3 * G.run.biome)); G.run.gold += n; G.run.axe = 0; return { notice: '+' + n + ' 環幣', reward: { type: 'boon', god: pick(MAIN_GODS), elite: true } }; } },
+  myrddin: { id: 'myrddin', name: '米爾丁', title: '看見雙龍的瘋預言者', color: '#7ad8ff', kind: 'druid', hp: 1.05, dmg: 11, speed: 140, r: 17, keep: 290,
+    greet: '噓。底下那個在翻身。……你要不要先聽結局？', offer: { label: '聽米爾丁說結局（知道最深處是哪條龍，對牠的傷害 +15%）', cost: 0, fn: () => { const d = bossDef(); G.run.omen = d.id; Sfx.play('dark'); notice('最深處等著你的是：' + d.name, '#7ad8ff'); return pick(['我看見了，是' + d.name + '。記住牠喘氣的時候——每一條龍都要喘氣。', d.name + '！哈哈，牠也看見你了。沒關係，牠看見的是輸掉的那一次。']); } },
+    hit: ['你還沒打我，我已經痛了三天了！', '這一下我記得！下一下我也記得！'], say: ['紅的、白的、紅的……牠們要開始了！', '我看見你倒下，還看見你站起來——好吵！', '……結局我早就說過了……你都沒在聽……'],
+    loot: () => { const r = G.run; r.keys += 2; r.omen = bossDef().id; Sfx.play('dark'); return { notice: '+2 銀枝　你聽見了結局', reward: { type: 'pom', elite: true } }; } },
   puca: { id: 'pucabeast', name: '普卡．真身', title: '翻臉的妖精商人', color: '#ffd76a', kind: 'kelpie', hp: 1.15, dmg: 11, speed: 190, r: 24, keep: 260, merchant: true,
     hit: ['喂喂喂！打商人是要加價的！', '再一下……我就不做生意了，我做別的。'], say: ['嘿嘿嘿……做不成生意，就換個身體跟你算帳！', '黑馬、山羊、還是老鷹——你選一個怎麼死！', '……好啦好啦……錢袋給你……下次照價算……'],
     loot: () => { const r = G.run, n = Math.round(150 * (1 + 0.3 * r.biome)); r.gold += n; r.keys += 1; G.room.shop = null; return { notice: '普卡的錢袋：+' + n + ' 環幣　+1 銀枝', reward: { type: 'boon', god: pick(MAIN_GODS), elite: true } }; } }
 };
-const WANDERERS = ['bard', 'smith', 'pilgrim', 'seer'];
+/* 每一層的住民：妖精塚、俯伏之原、玻璃塔、龍眠之淵各兩位，只會在自己那一層遇見 */
+const LAYER_NPC = [['bard', 'glaistig'], ['smith', 'scathach'], ['seer', 'greenknight'], ['pilgrim', 'myrddin']];
+const WANDERERS = LAYER_NPC.flat();
 /* ===== 盧恩符石與信物 =====
  * 在符石刻上某人的名字、丟進達格達的釜火，石頭會自己找到那個人；收到禮的人會回一件隨身信物。
  * 每人可送三次（花 1／2／3 塊），送一次信物升一級。出發前挑一件佩戴，整輪生效。
@@ -311,7 +330,15 @@ const KEEPSAKES = [
   { who: 'ranger', g: 'npc', name: '遊俠的箭羽', v: [8, 12, 16], desc: v => `攻擊命中時有 ${v}% 機率，艾斯琳從暗處補射一箭`,
     line: ['給我的？北方的石頭……還挺漂亮的。這根箭羽拿去——打架的時候，我也許會在附近。', '你是不是……有點太常送我東西了？我可沒說不喜歡。', '好啦，我承認。你每次遇到危險，我都在附近。'] },
   { who: 'seer', g: 'npc', name: '渡鴉的頭骨', v: [15, 25, 35], desc: v => `帶回的歐甘石 +${v}%`,
-    line: ['我的渡鴉早就告訴我你會送石頭來。牠們還說，你會用剩下的歐甘石換更多東西。頭骨拿去。', '渡鴉在你的影子裡築了巢。別緊張，這是好事——大概。', '我看見你的命線還很長。長得連我的渡鴉都數不完。'] }
+    line: ['我的渡鴉早就告訴我你會送石頭來。牠們還說，你會用剩下的歐甘石換更多東西。頭骨拿去。', '渡鴉在你的影子裡築了巢。別緊張，這是好事——大概。', '我看見你的命線還很長。長得連我的渡鴉都數不完。'] },
+  { who: 'glaistig', g: 'npc', name: '缺了口的牛奶碗', v: [20, 30, 40], desc: v => `走進營火房時回復 ${v}% 生命`,
+    line: ['石頭刻得像一只杯子。……你知道我喜歡碗。這只缺了口，裝什麼都會漏一點，可是永遠裝得滿。', '以前每一戶人家門口都有一碗。後來他們忘了，牛就開始生病。你沒忘。', '我的牛都認得你了。牠們說，你走路的聲音不像死人。'] },
+  { who: 'scathach', g: 'npc', name: '影之國的繩結', v: [15, 25, 35], desc: v => `終結技傷害 +${v}%`,
+    line: ['禮物？我只收學費。……石頭不錯。這個繩結綁在手腕上，手腕會記得最後一下要往哪裡走。', '進步了。你現在知道，最後那一刀不是用手砍的。', '我教過最好的學生，殺了自己的兒子。你比他好。別讓我收回這句話。'] },
+  { who: 'greenknight', g: 'npc', name: '綠絲腰帶', v: [15, 25, 35], desc: v => `生命低於 30% 時受到的傷害 −${v}%`,
+    line: ['你也送我東西？上一個騎士偷偷留了一條腰帶，沒告訴我。你比他老實，拿去。', '腰帶不丟臉。怕死也不丟臉。說謊才丟臉。', '好斧法、好石頭、好客人。明年這一天，換我請你喝酒。'] },
+  { who: 'myrddin', g: 'npc', name: '瘋子的蘋果', v: [15, 25, 35], desc: v => `每間房開打後的前 6 秒，傷害 +${v}%`,
+    line: ['我昨天就收到這塊石頭了，謝謝。這顆蘋果是你明天要吃的，先給你。', '蘋果樹躲在林子裡，躲了五十年，跟我一樣。它說，你可以多摘一顆。', '他們說我瘋了，是因為我把後面的事說在前面。你沒有笑我。'] }
 ];
 const KS_BY = {}; for (const k of KEEPSAKES) KS_BY[k.who] = k;
 /* 古弗薩克符文（第四章的六個有幾個是盎格魯．撒克遜人後來加的），各自只屬於一個人；g＝筆畫（x 約 ±5、y 約 ±9 的線段，繪製時刻在石頭上） */
@@ -342,11 +369,15 @@ const RUNES = {
   ior: { name: '伊奧爾', mean: '河裡的巨蛇', g: [[[0, -9], [0, 9]], [[-5, -6], [5, 6]], [[5, -6], [-5, 6]]] },
   ear: { name: '埃爾', mean: '墳土', g: [[[0, 9], [0, -9]], [[-6, 1], [-6, -4], [0, -9], [6, -4], [6, 1]]] },
   mannaz: { name: '曼納茲', mean: '人', g: [[[-4, 9], [-4, -9], [4, -2]], [[4, 9], [4, -9], [-4, -2]]] },
+  calc: { name: '卡爾克', mean: '杯與碗', g: [[[0, 9], [0, -1], [-5, -9]], [[0, -1], [5, -9]], [[-3, 5], [3, 5]]] },
+  yr: { name: '伊爾', mean: '弓與武藝', g: [[[-4, 9], [-4, -9], [4, -4], [4, 9]], [[0, -1], [0, 6]]] },
+  ac: { name: '阿克', mean: '橡樹', g: [[[-3, -9], [-3, 9]], [[-3, -9], [2, -5], [5, -8]], [[-3, -3], [4, 2]]] },
+  aesc: { name: '埃斯克', mean: '梣樹與預兆', g: [[[-3, -9], [-3, 9]], [[-3, -9], [1, -5], [5, -9]], [[-3, -2], [1, 2], [5, -2]]] },
   berkanan: { name: '貝卡納', mean: '樺樹', g: [[[-3, -9], [-3, 9]], [[-3, -9], [3, -4.5], [-3, 0], [3, 4.5], [-3, 9]]] }
 };
 const KS_RUNE = { taranis: 'hagalaz', manannan: 'laguz', morrigan: 'tiwaz', lugh: 'sowilo', brigid: 'kaunan', cailleach: 'isaz', epona: 'ehwaz',
   dullahan: 'eihwaz', queen: 'wunjo', crom: 'jera', dragon: 'thurisaz', beowulf: 'uruz', balor: 'naudiz', cethlenn: 'algiz', beithir: 'gar', ramhorn: 'ingwaz', oilliph: 'ior', ddraig: 'othala', caoranach: 'ear', meiche: 'mannaz',
-  dagda: 'dagaz', puca: 'fehu', bard: 'ansuz', smith: 'gebo', pilgrim: 'raidho', seer: 'perthro', ranger: 'berkanan' };
+  dagda: 'dagaz', puca: 'fehu', bard: 'ansuz', smith: 'gebo', pilgrim: 'raidho', seer: 'perthro', ranger: 'berkanan', glaistig: 'calc', scathach: 'yr', greenknight: 'ac', myrddin: 'aesc' };
 const RUNE_OWNER = {}; for (const k of KEEPSAKES) { k.rune = KS_RUNE[k.who]; RUNE_OWNER[k.rune] = k.who; }
 function isNpc(e) { return !!(e.npc || (e.mini && e.mini.loot)); }   // 和平的或翻臉的 NPC（照一般人的大小畫）
 function runeColor(id) { const w = RUNE_OWNER[id]; return typeof CAST !== 'undefined' && CAST[w] ? CAST[w].color : '#8fe0c8'; }   // 符石的顏色跟著它的主人
@@ -361,9 +392,9 @@ const BIOME_POOL = [
   ['wyrm', 'wyrm', 'wyrm', 'gwiber', 'gwiber', 'gwiber', 'egg', 'egg', 'slayer', 'slayer', 'slayer', 'ember', 'ogham', 'shaman', 'kelpie', 'lepre', 'redcap']
 ];
 const DRAGON = { id: 'dragon', name: '艾連．特雷亨', title: '爬出克魯阿罕洞窟的三首火龍', hp: 3000, r: 52, speed: 150 };
-const QUEEN = { id: 'queen', name: '烏娜', title: '仙丘的精靈女王', hp: 1500, r: 30, speed: 165 };
-const BEOWULF = { id: 'beowulf', name: '貝武夫', title: '耶阿特的屠龍王', hp: 3100, r: 34, speed: 185 };
-const CETHLENN = { id: 'cethlenn', name: '凱思琳', title: '曲齒的預言王后', hp: 3300, r: 32, speed: 175 };
+const QUEEN = { id: 'queen', name: '烏娜', title: '仙丘的精靈女王', hp: 1500, r: 26, speed: 165 };
+const BEOWULF = { id: 'beowulf', name: '貝武夫', title: '耶阿特的屠龍王', hp: 3100, r: 29, speed: 185 };
+const CETHLENN = { id: 'cethlenn', name: '凱思琳', title: '曲齒的預言王后', hp: 3300, r: 27, speed: 175 };
 /* 第四章的龍：半路上一條（MID_ROOM）、最深處一條，各自輪替 */
 const CH4_MID = [
   { id: 'beithir', name: '貝希爾', title: '和雷電同名的蛇', hp: 4000, r: 34, speed: 175 },
@@ -372,7 +403,7 @@ const CH4_MID = [
 const CH4_END = [
   { id: 'ddraig', name: '紅白雙龍', title: '在塔底下互咬了一千年', hp: 3200, r: 36, speed: 165, dm: 0.86 },
   { id: 'caoranach', name: '奎拉納赫', title: '紅湖底下的眾魔之母', hp: 5900, r: 24, speed: 215, dm: 0.9 },
-  { id: 'meiche', name: '梅赫', title: '茉莉甘的兒子', hp: 5200, r: 26, speed: 150, dm: 0.8 }];
+  { id: 'meiche', name: '梅赫', title: '茉莉甘的兒子', hp: 5200, r: 23, speed: 150, dm: 0.8 }];
 function midBoss() { const r = G.run; return r.biome === 3 && r.roomNo <= MID_ROOM; }
 const ALT_BOSS = [[QUEEN], [BEOWULF, DRAGON], [CETHLENN], CH4_END.slice(1)];   // 各區與原首領輪替的其他首領（新加入的排前面）
 /* 這一輪該區的首領：還沒見過的輪替首領必定先出現（有好幾名時，新加入的先），都見過之後平均輪替；同一輪內不會變 */
@@ -385,9 +416,9 @@ function bossDef() {
   return all.find(d => d.id === chosen[bi]) || all[0];
 }
 const BOSSES = [
-  { id: 'dullahan', name: '杜拉漢', title: '提著自己頭顱的無頭騎士', hp: 1600, r: 34, speed: 165, dm: 0.85 },
+  { id: 'dullahan', name: '杜拉漢', title: '提著自己頭顱的無頭騎士', hp: 1600, r: 30, speed: 165, dm: 0.85 },
   { id: 'crom', name: '克羅姆．克魯赫', title: '俯伏之原的黃金血偶像', hp: 3200, r: 38, speed: 190 },
-  { id: 'balor', name: '巴羅爾', title: '佛摩爾的邪眼之王', hp: 3600, r: 40, speed: 165 },
+  { id: 'balor', name: '巴羅爾', title: '佛摩爾的邪眼之王', hp: 3600, r: 34, speed: 165 },
   CH4_END[0]
 ];
 
@@ -409,9 +440,9 @@ const REWARD_INFO = {
   key: { name: '銀枝', color: '#cfe6ff', icon: 'key' }, shop: { name: '普卡的營火', color: '#ffd76a', icon: 'shop' }, boss: { name: '首領', color: '#ff4a4a', icon: 'skull' },
   bossloot: { name: '首領的遺寶', color: '#c08bff', icon: 'dark' }, rune: { name: '盧恩符石', color: '#8fe0c8', icon: 'rune' }, trial: { name: '英雄試煉', color: '#7fe0ff', icon: 'triskele' }, gauntlet: { name: '機關長廊', color: '#ffb35a', icon: 'dash' }, vault: { name: '拉布列康的寶庫', color: '#ffd76a', icon: 'gold' }, spring: { name: '聖泉', color: '#8fe0ff', icon: 'heal' }, rift: { name: '仙丘裂隙', color: '#c9a8ff', icon: 'triskele' }, npc: { name: '邂逅', color: '#9fffd8', icon: 'hand' }
 };
-function rewardColor(r) { return r.type === 'boon' ? GODS[r.god].color : r.type === 'rune' && r.rune ? runeColor(r.rune) : REWARD_INFO[r.type].color; }
+function rewardColor(r) { return r.type === 'npc' && r.who ? NPCS[r.who].color : r.type === 'boon' ? GODS[r.god].color : r.type === 'rune' && r.rune ? runeColor(r.rune) : REWARD_INFO[r.type].color; }
 function rewardIcon(r) { return r.type === 'boon' ? r.god : r.type === 'rune' && r.rune ? 'rune:' + r.rune : REWARD_INFO[r.type].icon; }
-function rewardName(r) { return (r.type === 'boon' ? GODS[r.god].name + '的祝福' : r.type === 'rune' && r.rune ? '盧恩符石．' + RUNES[r.rune].name : REWARD_INFO[r.type].name) + (r.elite ? '（菁英）' : ''); }
+function rewardName(r) { return (r.type === 'npc' && r.who ? '拜訪' + NPCS[r.who].name : r.type === 'boon' ? GODS[r.god].name + '的祝福' : r.type === 'rune' && r.rune ? '盧恩符石．' + RUNES[r.rune].name : REWARD_INFO[r.type].name) + (r.elite ? '（菁英）' : ''); }
 
 const TIPS = [
   '衝刺期間完全無敵，穿過攻擊比逃離攻擊更安全。',
@@ -426,6 +457,8 @@ const TIPS = [
   '巴羅爾的眼瞼一旦完全睜開，就別站在他的視線上。',
   '地刺、噴口與旋焰石敵我不分，把敵人引進去最省力。',
   '每一層的第四間是岔路：三扇門，三種不同的房間。',
+  '每一層都住著兩個人。岔路上一定有一扇門通往其中一位。',
+  '綠騎士還你那一斧的時候，站著別躲。',
   '受傷太重時，岔路上一定會有一扇通往聖泉的門。',
   '帶擊退的招式可以把敵人打進深淵，再厚的血也沒用。',
   '公牛和巨漢衝過頭會自己掉進深淵，站在對面等牠。',

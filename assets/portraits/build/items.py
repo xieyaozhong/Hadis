@@ -67,4 +67,5 @@ def heart():
     for x, y, a, f, k in ((352, 196, -20, 1, 0), (128, 276, -30, -1, 1), (348, 284, -30, 1, 2)):
         c = dict(zip('adlh', (('#3fa048', '#22662e', '#74cc62', '#c8e07a'), ('#7a5ac8', '#46308a', '#a88ae8', '#d8c8ff'), ('#c8323c', '#7e1826', '#ee6a5a', '#f0b86a'))[k])); A.ox, A.oy, A.ang, A.sc, A.fx = x, y, a, .36, f; dragon_head(A, c, j=0, eye='#ffe06a', spikes=False, sz=10, snout=.9); A.ox = A.oy = A.ang = 0; A.sc = A.fx = 1
     save(A, 'meiche', (24, 56, 420))
-for f in (fang, shard, reed, scl, cocoon, heart): f()
+if __name__ == "__main__":
+    for f in (fang, shard, reed, scl, cocoon, heart): f()

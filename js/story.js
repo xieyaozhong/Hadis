@@ -19,6 +19,10 @@ const CAST = {
   pilgrim: { name: '基蘭', title: '提著燈的老朝聖者', color: '#ffe8a0', bio: '在彼世走了四十年、仍在找聖地的老人。燈裡的火從來沒熄過，沒人知道燒的是什麼。', line: '孩子，你走了很遠的路。來，讓這盞燈替你照一照。' },
   ranger: { name: '艾斯琳', title: '仙丘的遊俠', color: '#b8f0a0', bio: '在彼世與仙丘之間來去的精靈遊俠，銀白長髮、綠兜帽，箭從不落空。她說自己只是路過——每一次都是。', line: '別誤會，我只是剛好在附近。' },
   seer: { name: '莫伊拉', title: '養渡鴉的占卜女巫', color: '#c9a8ff', bio: '帶著兩隻渡鴉的女巫，靠替人看未來過活。她說的事大多會成真——只是不一定照你想的方式。', line: '我的渡鴉說你會來。要不要知道接下來的事？要錢的。' },
+  glaistig: { name: '格拉斯提格', title: '替人看牛的綠衣女', color: '#9be86b', bio: '金髮綠裙，裙底下藏著一雙羊蹄。只要每天留一碗牛奶，她就替你把牛看得好好的；忘了留，就很難說了。', line: '擠奶的人都會留一碗給我。你呢，你留了什麼？' },
+  scathach: { name: '斯卡哈', title: '影之國的女武神', color: '#ff6a7a', bio: '在影之國開道場的女戰士，庫丘林的老師。她教過的英雄很多，活著回來看她的很少。', line: '我的考試只有一題：活下來。' },
+  greenknight: { name: '綠騎士', title: '等人還他一斧的巨人', color: '#7ad87a', bio: '全身翠綠的巨人騎士，一手冬青、一手巨斧。他跟每個人玩同一個遊戲：你砍我一斧，下次換我砍你。', line: '來玩個遊戲：你砍我一斧，下一間房，我還你一斧。' },
+  myrddin: { name: '米爾丁', title: '看見雙龍的瘋預言者', color: '#7ad8ff', bio: '打完一場仗就瘋了的吟遊詩人，躲在林子裡跟蘋果樹說話。他看得見塔底下的兩條龍，也看得見你還沒走到的那一間房。', line: '噓。底下那個在翻身。' },
   queen: { name: '烏娜', title: '仙丘的精靈女王', color: '#ffc8ec', bio: '仙丘之民的女王。金髮垂到地面，銀紗上的鑽石其實都是露水。凡人吃了她宴席上的東西，就再也回不了家。', line: '留下來跳支舞吧。只要一個晚上——你們的一百年。' },
   beowulf: { name: '貝武夫', title: '耶阿特的屠龍王', color: '#9cc4ff', bio: '海另一邊來的英雄王。年輕時空手扯下怪物葛倫戴爾的手臂，年老時與火龍同歸於盡。霧把載著他的船帶到了彼世。', line: '我在等一頭龍。牠欠我一條命。' },
   dullahan: { name: '杜拉漢', title: '無頭的報死騎士', color: '#b8ff7a', bio: '把自己的頭提在手上的黑騎士。他喊出誰的名字，誰就得死。', line: '還差一個音節。讓我把它說完，你就可以休息了。' },
@@ -53,7 +57,7 @@ const RANGER = {
     [['ranger', 'n', '如果你哪天回到人間，記得在門口放一碗牛奶。我也許會去偷喝。'], ['cael', 'n', '……那不是給妖精的嗎？'], ['ranger', 's', '我就是妖精啊，笨蛋。']]
   ]
 };
-const CODEX_ORDER = ['cael', 'dagda', 'taranis', 'manannan', 'morrigan', 'lugh', 'brigid', 'cailleach', 'epona', 'puca', 'bard', 'smith', 'pilgrim', 'seer', 'ranger', 'queen', 'dullahan', 'crom', 'dragon', 'beowulf', 'cethlenn', 'balor', 'beithir', 'ramhorn', 'oilliph', 'ddraig', 'caoranach', 'meiche'];
+const CODEX_ORDER = ['cael', 'dagda', 'taranis', 'manannan', 'morrigan', 'lugh', 'brigid', 'cailleach', 'epona', 'puca', 'bard', 'smith', 'pilgrim', 'seer', 'glaistig', 'scathach', 'greenknight', 'myrddin', 'ranger', 'queen', 'dullahan', 'crom', 'dragon', 'beowulf', 'cethlenn', 'balor', 'beithir', 'ramhorn', 'oilliph', 'ddraig', 'caoranach', 'meiche'];
 
 /* 劇本：每句為 [角色, 表情, 台詞]，信物旁白另附 { reward: 贈禮者代號 } */
 const SCRIPT = {

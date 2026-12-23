@@ -181,9 +181,9 @@ function stageDoors(n) {                                    // n＝下一間是�
   if (n === ROOMS_PER_BIOME - 1) return [{ type: 'rest', reward: { type: 'shop' } }];
   if (run.biome === 3 && n === MID_ROOM) return [{ type: 'boss', reward: { type: 'boss' } }];   // 第四章的半路上還有一條龍
   if (n === (run.biome === 3 ? 5 : 4)) {                    // 岔路：三扇門通往三種不同的特殊房
-    const ks = ['trial', 'gauntlet']; if ((run.npcs || []).length < WANDERERS.length) ks.push('npc'); ks.push('spring'); if (PX.on) ks.push('vault');
-    const out = shuffle(ks).slice(0, 3); if (G.P.hp / G.P.maxHp < 0.35 && !out.includes('spring')) out[2] = 'spring';   // 傷得重的時候一定看得到聖泉
-    return out.map(k => ({ type: k, reward: { type: k } }));
+    const ks = ['trial', 'gauntlet', 'spring']; if (PX.on) ks.push('vault');
+    const out = ['npc'].concat(shuffle(ks).slice(0, 2)); if (G.P.hp / G.P.maxHp < 0.35 && !out.includes('spring')) out[2] = 'spring';   // 每一層的岔路一定有一扇門通往這一層的住民；傷得重的時候一定看得到聖泉
+    return shuffle(out).map(k => ({ type: k, reward: k === 'npc' ? { type: k, who: layerNpc(run.biome) } : { type: k } }));
   }
   const ex = new Set(), k = Math.random() < 0.35 ? 3 : 2, opts = []; for (let i = 0; i < k; i++) opts.push({ type: 'combat', reward: weightedReward(ex) });
   if (((run.biome === 0 && n === 3 && run.hammers < 1) || (run.biome === 1 && n === 2 && run.hammers < 2)) && !opts.some(o => o.reward.type === 'hammer')) opts[0].reward = { type: 'hammer' };   // 每輪前半一定有機會拿到武器強化

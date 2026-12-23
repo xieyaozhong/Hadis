@@ -29,15 +29,28 @@ function impact(e, ang, big, color, el) {                       // 打擊點：�
 function jumpK(e) { return e.jump ? Math.sin(Math.PI * clamp((e.t - e.jump.t0) / e.jump.dur, 0, 1)) : 0; }   // 躍起時離地的高度比例（0～1）
 /* ===== 流浪 NPC ===== */
 function placeNpc(id, x, y, hidden) {                     // 放一個和平的 NPC：是敵人清單裡的實體（才能被打到），但不行動、不傷人、不鎖定
-  if (id !== 'puca' && !window.BT) { Story.st().met[id] = true; saveGame(); fateCheck(); }   // 記下見過誰：人物誌與送禮名單用
+  if (id !== 'puca' && !window.BT) { Story.st().met[id] = true; if (LAYER_NPC.some(l => l.includes(id))) after(0.1, () => notice(BIOMES[G.run.biome].name + '的住民', NPCS[id].color)); saveGame(); fateCheck(); }   // 記下見過誰：人物誌與送禮名單用
   const D = NPCS[id], room = G.room, e = spawnEnemy(D.kind, x, y, {}); e.passive = true; e.npc = D; e.mini = D; e.hidden = !!hidden; e.script = null; e.mode = 'still'; e.state = 'active'; e.st = 0; e.contact = 0; e.speed = 0; e.hp = e.maxHp = 1e9; e.armor = e.maxArmor = 0; e.r = D.r; e.facing = Math.PI * 0.75; e.npcHits = 0;
   if (D.offer) room.objs.push({ kind: 'npctalk', npc: e, x, y: y + 30, r: 26, label: D.offer.label, fn: o => {
     if (!o.talked && !window.BT) { o.talked = true; const bd = Bonds.npc(id); if (bd) { Story.play(bd.lines, () => { bd.after(); o.fn(o); }); return; } }   // 每次邂逅第一次搭話：先聽他的故事
-    const P = G.P, run = G.run; if (o.used) return; if (run.gold < D.offer.cost) { say(e, '環幣不夠喔。'); Sfx.play('tele'); return; }
-    run.gold -= D.offer.cost; if (D.offer.cost) notice('-' + D.offer.cost + ' 環幣', '#ffd76a'); o.used = true; o.label = '（已經談過了）'; const r = D.offer.fn(); if (typeof r === 'string') say(e, r); else if (r && r.reward) giveReward(r.reward, () => {}); void P;
+    const P = G.P, run = G.run; if (o.used) return; if (run.gold < D.offer.cost) { say(e, '環幣不夠喔。'); Sfx.play('tele'); return; } if (D.offer.ok && !D.offer.ok()) { say(e, D.offer.no); Sfx.play('deny'); return; }
+    run.gold -= D.offer.cost; if (D.offer.cost) notice('-' + D.offer.cost + ' 環幣', '#ffd76a'); o.used = true; o.label = '（已經談過了）'; const r = D.offer.fn(); if (typeof r === 'string') say(e, r); else if (r && r.reward) { if (r.say) say(e, r.say); giveReward(r.reward, () => {}); } void P;
   } });
   if (id !== 'ranger') after(0.8, () => { if (!e.dead && e.passive && D.greet) say(e, D.greet); });   // 艾斯琳依事件自己開口
   return e;
+}
+/* 這一層會遇見誰：沒見過的先，再來是故事還沒說完的，同一輪不重複 */
+function layerNpc(b) {
+  const run = G.run, L = LAYER_NPC[b], left = L.filter(k => !(run.npcs || []).includes(k)), P0 = left.length ? left : L, st = Story.st(), fresh = P0.filter(k => !st.met[k]); if (fresh.length) return pick(fresh); const open = P0.filter(k => BONDS[k] && !Bonds.done(k)); return pick(open.length && Math.random() < 0.7 ? open : P0);
+}
+/* 砍頭遊戲的下半場：綠騎士來還你一斧。站著不躲，他只劃破一點皮，還會稱讚你 */
+function axeReturn() {
+  const run = G.run, room = G.room, P = G.P; if (!run.axe || P.dead || G.state !== 'play' || room.type !== 'combat') return; run.axe = 0; const T = 2.1, x0 = P.x, y0 = P.y, sd = P.x > room.W / 2 ? -1 : 1, gx = P.x + sd * 74, gy = P.y - 6, D = NPCS.greenknight, g = { kind: D.kind, mini: D, def: D, t: 0, facing: sd > 0 ? Math.PI : 0, phase: 0, anim: 'windup', act: 'slam', hp: 1, maxHp: 1, armor: 0, alpha: 1, x: gx, y: gy, r: 20 }; let moved = false, said = false;
+  notice('輪到綠騎士了——站著別躲！', '#7ad87a'); Sfx.play('unsheathe'); burst(gx, gy, 18, '#7ad87a', { g: 80, s1: 160 });
+  BFX.act({ x: gx, y: gy, dur: T + 1.3, upd(a, dt) { if (room !== G.room) { a.dur = a.t; return; } g.t += dt; if (a.t < T && (P.dashT > 0 || Math.hypot(P.x - x0, P.y - y0) > 46)) moved = true; if (a.t >= T && !said) { said = true; g.anim = 'strike'; Sfx.play('cleave'); shake(12); hitstop(0.1); flashScreen('#7ad87a', 0.35, 0.35);
+    if (!moved) { const c = Math.max(1, Math.min(P.hp - 1, Math.round(P.maxHp * 0.04))); if (c > 0) P.hp -= c; floatText(P.x, P.y, '-' + c, '#ff8a7a'); const n = Math.round(60 * goldMul()); run.gold += n; say(g, '你沒有躲。……好膽量。'); notice('只劃破一點皮　+' + n + ' 環幣', '#7ad87a'); fateSet('axe'); }
+    else { const c = Math.max(1, Math.min(P.hp - 1, Math.round(P.hp * 0.35))); if (c > 0) P.hp -= c; P.hurtA = angTo(P, g); G.hurtFlash = 1; floatText(P.x, P.y, '-' + c, '#ff5a5a', true); Sfx.play('hurt'); say(g, '說好不躲的！'); } } },
+    draw(c, k, a) { const X = PX.ox + Math.round(gx * PX.K), Y = PX.oy + Math.round(gy * PX.K); PB.drawAny(c, g, G.t, X, Y, sd > 0, Math.min(1, a.t * 3, (a.dur - a.t) * 2)); if (a.t < T) { const u = a.t / T, PXx = PX.ox + Math.round(P.x * PX.K), PY = PX.oy + Math.round(P.y * PX.K); c.strokeStyle = moved ? '#ff5a4a' : '#7ad87a'; c.lineWidth = 2; c.beginPath(); c.ellipse(PXx, PY, 14 + (1 - u) * 22, 9 + (1 - u) * 14, 0, 0, TAU); c.stroke(); } } });
 }
 function npcHit(e, slot, o) {                               // 被主角打：前兩下警告，第三下翻臉
   if (!(slot === 'attack' || slot === 'special' || slot === 'cast') || e.hitCD > G.t) return false;
@@ -241,17 +254,19 @@ function healPlayer(n) {
 }
 function nearestEnemy(from, range, skip) {
   let best = null, bd = range;
-  for (const e of G.enemies) { if (e.dead || e.passive || e.state === 'spawn' || e.inv > 1 || (skip && skip.has(e))) continue; let d = dist(from, e) - e.r; if (e.boss && (e.form || e.kind === 'dragon')) { const c = nearPart(from, e); d = dist(from, c) - c.r; } if (d < bd) { bd = d; best = e; } }
+  for (const e of G.enemies) { if (e.dead || e.passive || e.state === 'spawn' || e.inv > 1 || (skip && skip.has(e))) continue; let d = dist(from, e) - e.r; if (bodyOf(e)) { const c = nearPart(from, e); d = dist(from, c) - c.r; } if (d < bd) { bd = d; best = e; } }
   return best;
 }
 function autoAim(range) {
   const P = G.P; if (mouseAim()) return;
-  const e = nearestEnemy(P, range); if (e) P.aim = angTo(P, e.boss && (e.form || e.kind === 'dragon') ? nearPart(P, e) : e); else if (P.moving) P.aim = P.moveAng;
+  const e = nearestEnemy(P, range); if (e) P.aim = angTo(P, bodyOf(e) ? nearPart(P, e) : e); else if (P.moving) P.aim = P.moveAng;
 }
 /* 龍的身體很長：除了中心，胸、腹、尾根也都打得到（以面向右邊為準的橫向位置與半徑） */
-const BODY = { ddraig: [[-100, 24], [-52, 32], [54, 28]], gwen: [[-100, 24], [-52, 32], [54, 28]], beithir: [[-130, 26], [-70, 34], [62, 30]], ramhorn: [[-128, 22], [-70, 30], [66, 30], [110, 24]], oilliph: [[-48, 30]], caor0: [[-36, 18], [36, 18]], caor1: [[-62, 32], [44, 30]], caor2: [[-100, 38], [-52, 46], [66, 42]], dragon: [[-78, 26], [-40, 34], [54, 32]] };
+const BODY = { ddraig: [[-100, 24], [-52, 32], [54, 28]], gwen: [[-100, 24], [-52, 32], [54, 28]], beithir: [[-130, 26], [-70, 34], [62, 30]], ramhorn: [[-128, 22], [-70, 30], [66, 30], [110, 24]], oilliph: [[-48, 30]], caor0: [[-36, 18], [36, 18]], caor1: [[-62, 32], [44, 30]], caor2: [[-100, 38], [-52, 46], [66, 42]], dragon: [[-78, 26], [-40, 34], [54, 32]],
+  jasconius: [[-72, 34], [62, 32]], glatisant: [[-46, 24], [42, 24]], twrch: [[-70, 32], [62, 32]], afanc: [[-84, 26], [70, 28]], dobharchu: [[-66, 28], [60, 26]], muirdris: [[-48, 30], [52, 28]] };   // 四腳或貼地的大型菁英也一樣
+const bodyOf = e => e.form ? BODY[e.form] : e.mini ? BODY[e.mini.id] : e.boss ? BODY[e.kind] : null;
 function hitCircles(e) {
-  const B = e.form ? BODY[e.form] : e.boss && BODY[e.kind]; if (!B || e.alt > 60 || e.z > 20) return e.segs ? [e].concat(e.segs) : (e._one || (e._one = [e]));
+  const B = bodyOf(e); if (!B || e.alt > 60 || e.z > 20) return e.segs ? [e].concat(e.segs) : (e._one || (e._one = [e]));
   const f = Math.cos(e.facing || 0) < 0 ? -1 : 1, L = e._bd && e._bd.length === B.length + 1 ? e._bd : (e._bd = [e].concat(B.map(() => ({ x: 0, y: 0, r: 0 })))); B.forEach((q, i) => { const c = L[i + 1]; c.x = e.x + f * q[0]; c.y = e.y - 6; c.r = q[1]; }); return e.segs ? L.concat(e.segs) : L;
 }
 const nearPart = (P, e) => hitCircles(e).reduce((a, c) => dist(P, c) - c.r < dist(P, a) - a.r ? c : a, e);   // 離主角最近的那一段身體
@@ -349,7 +364,7 @@ function doAttack() {
   } else { hits = swing(P.aim, range, arc, dmg, 'attack', o); land(P.aim, hits); }
   if (st.final && hits && m.leech) healPlayer(2);
   if (st.lunge) {                                            // 往前踏的距離看目標多遠：差一步就踏大一點，貼著臉就不再往前擠
-    let L = st.lunge; const tg = nearestEnemy(P, 260); if (tg && Math.abs(angDiff(P.aim, angTo(P, tg))) < 0.7) { const tp = tg.boss && (tg.form || tg.kind === 'dragon') ? nearPart(P, tg) : tg, gap = dist(P, tp) - tp.r - P.r, want = range * 0.5; L = gap > want ? Math.min(Math.max(L * 2.4, 330), L + (gap - want) * 9) : gap < 14 ? L * 0.35 : L; if (ds) L = Math.max(L, Math.min(st.lunge, gap * 10)); }
+    let L = st.lunge; const tg = nearestEnemy(P, 260); if (tg && Math.abs(angDiff(P.aim, angTo(P, tg))) < 0.7) { const tp = bodyOf(tg) ? nearPart(P, tg) : tg, gap = dist(P, tp) - tp.r - P.r, want = range * 0.5; L = gap > want ? Math.min(Math.max(L * 2.4, 330), L + (gap - want) * 9) : gap < 14 ? L * 0.35 : L; if (ds) L = Math.max(L, Math.min(st.lunge, gap * 10)); }
     P.px = Math.cos(P.aim) * L; P.py = Math.sin(P.aim) * L;
   }
   P.atkCd = st.cd / haste; P.combo = ds ? 1 % W.combo.length : (P.combo + 1) % W.combo.length; P.comboT = P.atkCd + 0.5; P.swingT = 1; P.slowT = 0.14; P.atkAt = G.t; P.gainT = undefined; if (st.final) P.finAt = G.t;
@@ -482,7 +497,7 @@ function updatePlayer(dt) {
 function hurtPlayer(dmg, src, quiet) {
   const P = G.P; if (P.inv > 0 && !quiet && src && !P.dead && G.state === 'play' && (P.dashT > 0 || P.dsT > 0.08)) JX.dodge(src); if (P.inv > 0 || P.dead || G.state !== 'play') return false;
   if (!quiet && Math.random() < bv('ep_dodge') / 100) { floatText(P.x, P.y, '閃避', '#ffb347'); P.inv = 0.3; return false; }
-  dmg *= 1 - ksv('dragon') / 100; if (P.hp <= P.maxHp * 0.5) dmg *= 1 - ksv('ddraig') / 100; if (SAVE.aid) dmg *= 1 - aidPct() / 100;   // 達努的庇佑
+  dmg *= 1 - ksv('dragon') / 100; if (P.hp <= P.maxHp * 0.5) dmg *= 1 - ksv('ddraig') / 100; if (P.hp <= P.maxHp * 0.3) dmg *= 1 - ksv('greenknight') / 100; if (SAVE.aid) dmg *= 1 - aidPct() / 100;   // 綠絲腰帶、達努的庇佑
   if (G.run) G.run.hurtBy = hurtName(src); G.hurtWas = G.hurtSrc; G.hurtSrc = null;
   const fl = ksv('queen'); if (fl && G.room && !G.room.ksHit) { G.room.ksHit = true; dmg *= 1 - fl / 100; floatText(P.x, P.y - 34, '花冠', '#ffc8ec'); burst(P.x, P.y, 12, '#ffc8ec', { g: -120 }); }   // 每間房第一下由花冠擋掉大半
   dmg = Math.max(1, Math.round(dmg * (1 - bv('br_guard') / 100)));
@@ -537,7 +552,8 @@ function hitEnemy(e, base, slot, o = {}) {
   const P = G.P; let mult = 1 + (o.bonus || 0), flat = 0, crit = bv('lu_mark') / 100 + ksv('balor') / 100 + (o.crit || 0), kb = o.kb || 0, chill = o.chill || 0;
   if (e.boss || e.mini) mult += ksv('beowulf') / 100;
   const tws = ksv('ddraig'); if (tws && P.hp > P.maxHp * 0.5) mult += tws / 100;   // 紅白雙鱗：紅的那一面
-  if (slot === 'attack' || slot === 'special') mult += ksv('smith') / 100;
+  if (slot === 'attack' || slot === 'special') mult += (ksv('smith') + (G.run.teach || 0)) / 100;   // 斯卡哈教的那一招
+  if (o.final) mult += ksv('scathach') / 100; if (G.room && G.room.type !== 'rest' && !G.room.cleared && G.t - G.room.t0 < 6.6) mult += ksv('myrddin') / 100; if (e.boss && G.run.omen && (e.bid || e.kind) === G.run.omen) mult += 0.15;   // 影之國的繩結、瘋子的蘋果、米爾丁說過的結局
   const fl = ksv('ranger'); if (fl && slot === 'attack' && !e.passive && Math.random() < fl / 100) { const a = rand(TAU); rangerArrow(e.x + Math.cos(a) * 520, e.y + Math.sin(a) * 520, e, Math.round(16 + 6 * G.run.biome), 0.05); }   // 遊俠的箭羽：暗處補射一箭
   const sb = slot ? P.slots[slot] : null, sv = sb ? boonVal(sb) : 0, god = sb ? sb.def.god : null;
   if (god === 'manannan') { mult += sv / 100; kb += 520; }
@@ -783,7 +799,8 @@ function enterRoom(d) {
   if (PX.on && !window.BT) { const wm = (room.waves || []).flat().find(w => w.mini); if (d.type === 'rest') { const bd = bossDef(); PX.warm({ kind: bd.id, boss: true }); } else if (run.biome === 3 && run.roomNo === 2) PX.warm({ kind: bossDef().id, boss: true }); else if (wm) PX.warm({ kind: wm.kind, mini: wm.mini }); }   // 先把等一下要出場的首領畫好，出招才不會頓
   if (PX.on) { PX.heroPoses(); HFX.warm(); }
   rangerRoll(d, room); eventRoll(d, room);
-  if (d.type === 'npc') { const left = WANDERERS.filter(k => !(run.npcs || []).includes(k)), id = pick(left.length ? left : WANDERERS); (run.npcs = run.npcs || []).push(id); placeNpc(id, room.W / 2, room.H * 0.36); notice('邂逅　' + NPCS[id].name, NPCS[id].color); openDoors(); }
+  if (run.axe && d.type === 'combat') after(1.0, axeReturn); if (d.type === 'rest' && ksv('glaistig')) after(0.6, () => { healPlayer(P.maxHp * ksv('glaistig') / 100); notice('缺了口的牛奶碗', '#9be86b'); });
+  if (d.type === 'npc') { const id = d.reward && d.reward.who || layerNpc(run.biome); (run.npcs = run.npcs || []).push(id); placeNpc(id, room.W / 2, room.H * 0.36); notice('邂逅　' + NPCS[id].name, NPCS[id].color); openDoors(); }
   SAVE.stats.best = Math.max(SAVE.stats.best, run.depth);
 }
 function buildRoom(type, reward, elite) {
@@ -871,7 +888,7 @@ function clearRoom() {
   const coc = ksv('caoranach'); if (coc && !room.cocoon) { room.cocoon = true; P.maxHp += coc; P.hp += coc; floatText(P.x, P.y - 30, '生命上限 +' + coc, '#ffb0a0'); }
   const rg = 2 * (SAVE.mirror.regen || 0) + ksv('bard'); if (rg && P.hp < P.maxHp) healPlayer(rg);
   const hg = bv('ep_gold') * goldMul() / (1 + bv('ma_wealth') / 100); if (hg) { run.gold += Math.round(hg); notice('+' + Math.round(hg) + ' 環幣', '#ffd76a'); }
-  P.blood = 0;
+  P.blood = 0; if (run.milk === run.biome && P.hp < P.maxHp) { healPlayer(P.maxHp * 0.08); floatText(P.x, P.y - 40, '牛奶', '#f4f0d8'); }   // 格拉斯提格替你看著這一層
   if (room.rangerEv === 'chat' && !room.rangerDone) { room.rangerDone = true; after(1.3, rangerChat); }
   eventClear(room);
   if (room.type === 'boss' && run.biome === 2) {
