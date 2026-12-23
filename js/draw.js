@@ -217,6 +217,7 @@ function drawTorch(tc, pal, t) {
 
 /* ===== 地面層 ===== */
 function drawTele(t) {                                     // 預警：底色＋轉動的虛線外框＋由內往外長的填色（前緣發亮），最後兩成時間閃爍
+  if (t.art) return;                                         // 這一招自己畫預警
   const c = ctx, k = clamp(t.t / t.delay, 0, 1), col = t.color || (t.from === 'p' ? '#ffe066' : '#ff4a3a'), a = t.visual ? 0.7 : 1, tt = G.t, late = k > 0.78 && !t.visual, bl = late ? (Math.sin(tt * 42) > 0 ? 1 : 0.5) : 1, hot = mixHex(col, '#ffffff', 0.55);
   const dashed = (fn, w) => { c.setLineDash([14, 9]); c.lineDashOffset = -tt * 46; c.strokeStyle = rgba(col, 0.85 * a * bl); c.lineWidth = w; c.beginPath(); fn(); c.stroke(); c.setLineDash([]); };
   if (t.type === 'circle') {
@@ -619,7 +620,8 @@ function drawHUD(t) {
     if (two) { text(c, L[0], vw / 2, yy - 11 * u, 15 * u, '#ffe9b0', 'center'); text(c, L[1], vw / 2, yy + 12 * u, s2 * u, '#c8d8c8', 'center'); } else text(c, lab, vw / 2, yy + 1, 15 * u, '#ffe9b0', 'center');
   }
   // 橫幅
-  if (G.banner) {
+  if (G.banner && G.banner.pm) PMA.banner(c, G.banner, vw, vh, u);
+  else if (G.banner) {
     const bn = G.banner, k = bn.t / bn.dur, a = k < 0.12 ? k / 0.12 : k > 0.8 ? (1 - k) / 0.2 : 1, yy = vh * 0.36;
     c.globalAlpha = a * 0.75; const g = c.createLinearGradient(0, 0, vw, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, 'rgba(0,0,0,0.9)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, yy - 46 * u, vw, 96 * u);
     c.globalAlpha = a; text(c, bn.title, vw / 2, yy - 6 * u, 36 * u, bn.color, 'center', 900); if (bn.sub) text(c, bn.sub, vw / 2, yy + 28 * u, 14 * u, 'rgba(255,255,255,0.8)', 'center', 500);
