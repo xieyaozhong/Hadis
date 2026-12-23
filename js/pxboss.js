@@ -829,7 +829,12 @@ const PB = (function () {
     }
     c.globalAlpha = 1;
   }
-  const glow = (c, x, y, r, col) => { if (M && M.al !== undefined) { const h = M.y - y; x += Math.round(bend(M, h)); y = Math.round(M.y - h * M.S); } const ga = c.globalAlpha; c.globalAlpha = ga * AL; c.globalCompositeOperation = 'lighter'; c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.globalCompositeOperation = 'source-over'; c.globalAlpha = ga; };
+  /* 光暈：中間亮、往外一階一階淡掉（用棋盤格過渡），不是一塊硬邊的圓 */
+  const GLOWS = new Map(), BAY4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], glowSpr = (r, rgb) => {
+    const k = r + '|' + rgb; let s = GLOWS.get(k); if (s) return s; if (GLOWS.size > 360) GLOWS.clear(); const n = r * 2 + 1, q = rgb.split(',').map(Number); s = mk(n, n); const x = s.getContext('2d'), im = x.createImageData(n, n), d = im.data;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const u = Math.hypot(i - r, j - r) / (r + 0.5); if (u >= 1) continue; const a = Math.floor(Math.pow(1 - u, 1.25) * 6 + BAY4[(j & 3) * 4 + (i & 3)] / 16) / 6; if (a <= 0) continue; const o = (j * n + i) * 4; d[o] = q[0]; d[o + 1] = q[1]; d[o + 2] = q[2]; d[o + 3] = 255 * Math.min(1, a); } x.putImageData(im, 0, 0); GLOWS.set(k, s); return s;
+  };
+  const glow = (c, x, y, r, col) => { if (M && M.al !== undefined) { const h = M.y - y; x += Math.round(bend(M, h)); y = Math.round(M.y - h * M.S); } const m = /rgba?\(([\d.]+), ?([\d.]+), ?([\d.]+)(?:, ?([\d.]+))?\)/.exec(col), R1 = Math.max(2, Math.round(r * 1.22)), ga = c.globalAlpha, rgb = m ? m[1] + ',' + m[2] + ',' + m[3] : [1, 3, 5].map(i => parseInt(col.slice(i, i + 2), 16)).join(','); c.globalAlpha = Math.min(1, ga * AL * (m && m[4] ? +m[4] : 1) * 1.5); c.globalCompositeOperation = 'lighter'; c.drawImage(glowSpr(R1, rgb), Math.round(x) - R1, Math.round(y) - R1); c.globalCompositeOperation = 'source-over'; c.globalAlpha = ga; };
   const FX = { dullahan: '#9dffb0', beowulf: '#ffe9b0', balor: '#ff9a5a', cethlenn: '#c8a8ff', queen: '#c8ffe8' };
   const api = { kinds: { dullahan: 1, balor: 1, dragon: 1, queen: 1, beowulf: 1, cethlenn: 1 }, top: e => Math.round((BZ[e.kind] || 1) * (e.kind === 'cethlenn' ? 90 : e.kind === 'beowulf' ? 78 : e.kind === 'dragon' ? 100 : e.kind === 'balor' ? 96 : e.kind === 'queen' ? 92 : e.mounted ? 88 : 62)) };
   dullahanFoot = small(BZ.dullahan, dullahanFoot); dullahanRide = small(BZ.dullahan, dullahanRide); queen = small(BZ.queen, queen); beowulf = small(BZ.beowulf, beowulf); balor = small(BZ.balor, balor); cethlenn = small(BZ.cethlenn, cethlenn);

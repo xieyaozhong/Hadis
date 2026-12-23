@@ -108,13 +108,13 @@ const DGA = (function () {
     const x0 = Math.max(0, b[0] - 1), y0 = Math.max(0, b[1] - 1), x1 = Math.min(n, b[2] + 1), y1 = Math.min(n, b[3] + 1), W = x1 - x0, H = y1 - y0, C = new Uint32Array(W * H); for (let j = 0; j < H; j++) C.set(CB.subarray((y0 + j) * n + x0, (y0 + j) * n + x1), j * W); wipe(n, n, b); v = { x: x0 - m, y: y0 - m, W, H, C }; KEEP.set(key, v); if (KEEP.size > 80) KEEP.delete(KEEP.keys().next().value); return v;
   };
   /* 疊成一格：每一層先描邊，蓋上去的時候在底下那層壓出一道陰影。
-     part 的選項：line 輪廓色、noLine／soft 輪廓畫法、flat 不壓陰影、alpha 透明；key＋at＋box 是可以重複使用的零件（以 at 為原點來畫，box 是它伸得到多遠） */
+     part 的選項：erase 把畫到的地方擦掉、line 輪廓色、noLine／soft 輪廓畫法、flat 不壓陰影、alpha 透明；key＋at＋box 是可以重複使用的零件（以 at 為原點來畫，box 是它伸得到多遠） */
   let LATER = null;
   function sprite(W, H, build, keep) {
     const z = ds(), w = R(W * z), h = R(H * z), ox = w >> 1, oy = h - 5, O = new Uint32Array(w * h), meta = {}, out = mk(1, 1), U = [ox - 1, oy, ox + 1], o1 = w + 1, o2 = 2 * w + 1, o3 = 2 * w, o4 = 3 * w + 2;
     const part = (fn, o) => { o = o || {}; const ln = pk(o.line || '#15101c'), al = o.alpha; let b;
       if (o.key) { const v = piece(o.key + '@' + z.toFixed(3), z, o.box, fn, ln); if (!v) return; pool(w * h); const x = R(ox + o.at[0] * z) + v.x, y = R(oy + o.at[1] * z) + v.y, a = Math.max(0, -x), e = Math.min(v.W, w - x), t = Math.max(0, -y), u = Math.min(v.H, h - y); if (e <= a || u <= t) return; for (let j = t; j < u; j++) CB.set(v.C.subarray(j * v.W + a, j * v.W + e), (y + j) * w + x + a); b = [x + a, y + t, x + e, y + u]; }
-      else { pool(w * h); const g = painter(w, h, ox, oy, z, CB); fn(g); b = g.bb; if (b[2] <= b[0]) return; if (!o.noLine) edge(CB, w, h, b, ln, o.soft ? O : null, o.soft); }
+      else { pool(w * h); const g = painter(w, h, ox, oy, z, CB); fn(g); b = g.bb; if (b[2] <= b[0]) return; if (o.erase) { for (let j = b[1]; j < b[3]; j++) for (let k = j * w + b[0], e = j * w + b[2]; k < e; k++) if (CB[k]) O[k] = 0; return wipe(w, h, b); } if (!o.noLine) edge(CB, w, h, b, ln, o.soft ? O : null, o.soft); }
       U[0] = Math.min(U[0], b[0] - 1); U[1] = Math.min(U[1], b[1] - 1); U[2] = Math.max(U[2], b[2] + 1);
       const C = CB, x0 = Math.max(1, b[0] - 1), y0 = Math.max(1, b[1] - 1), x1 = Math.min(w - 1, b[2] + 1), y1 = Math.min(h - 1, b[3] + 1);
       if (!o.flat) for (let j = y0; j < Math.min(h - 3, y1 + 1); j++) for (let i = x0, k = j * w + x0; i < x1; i++, k++) { if (!C[k]) continue; let m = k + o1, v; if (!C[m] && (v = O[m]) && v !== ln) O[m] = dim(v, 180); if (!C[m = k + o2] && (v = O[m]) && v !== ln) O[m] = dim(v, 205); if (!C[m = k + o3] && (v = O[m]) && v !== ln) O[m] = dim(v, 205); if (i + 2 < w && !C[m = k + o4] && (v = O[m]) && v !== ln) O[m] = dim(v, 230); }
