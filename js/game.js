@@ -241,14 +241,20 @@ function healPlayer(n) {
 }
 function nearestEnemy(from, range, skip) {
   let best = null, bd = range;
-  for (const e of G.enemies) { if (e.dead || e.passive || e.state === 'spawn' || e.inv > 1 || (skip && skip.has(e))) continue; const d = dist(from, e) - e.r; if (d < bd) { bd = d; best = e; } }
+  for (const e of G.enemies) { if (e.dead || e.passive || e.state === 'spawn' || e.inv > 1 || (skip && skip.has(e))) continue; let d = dist(from, e) - e.r; if (e.boss && (e.form || e.kind === 'dragon')) { const c = nearPart(from, e); d = dist(from, c) - c.r; } if (d < bd) { bd = d; best = e; } }
   return best;
 }
 function autoAim(range) {
   const P = G.P; if (mouseAim()) return;
-  const e = nearestEnemy(P, range); if (e) P.aim = angTo(P, e); else if (P.moving) P.aim = P.moveAng;
+  const e = nearestEnemy(P, range); if (e) P.aim = angTo(P, e.boss && (e.form || e.kind === 'dragon') ? nearPart(P, e) : e); else if (P.moving) P.aim = P.moveAng;
 }
-function hitCircles(e) { return e.segs ? [e].concat(e.segs) : (e._one || (e._one = [e])); }
+/* 龍的身體很長：除了中心，胸、腹、尾根也都打得到（以面向右邊為準的橫向位置與半徑） */
+const BODY = { ddraig: [[-100, 24], [-52, 32], [54, 28]], gwen: [[-100, 24], [-52, 32], [54, 28]], beithir: [[-130, 26], [-70, 34], [62, 30]], ramhorn: [[-128, 22], [-70, 30], [66, 30], [110, 24]], oilliph: [[-48, 30]], caor0: [[-36, 18], [36, 18]], caor1: [[-62, 32], [44, 30]], caor2: [[-100, 38], [-52, 46], [66, 42]], dragon: [[-78, 26], [-40, 34], [54, 32]] };
+function hitCircles(e) {
+  const B = e.form ? BODY[e.form] : e.boss && BODY[e.kind]; if (!B || e.alt > 60 || e.z > 20) return e.segs ? [e].concat(e.segs) : (e._one || (e._one = [e]));
+  const f = Math.cos(e.facing || 0) < 0 ? -1 : 1, L = e._bd && e._bd.length === B.length + 1 ? e._bd : (e._bd = [e].concat(B.map(() => ({ x: 0, y: 0, r: 0 })))); B.forEach((q, i) => { const c = L[i + 1]; c.x = e.x + f * q[0]; c.y = e.y - 6; c.r = q[1]; }); return e.segs ? L.concat(e.segs) : L;
+}
+const nearPart = (P, e) => hitCircles(e).reduce((a, c) => dist(P, c) - c.r < dist(P, a) - a.r ? c : a, e);   // 離主角最近的那一段身體
 function inArc(P, e, ang, range, arc) {
   for (const c of hitCircles(e)) {
     const d = dist(P, c); if (d > range + c.r) continue;
@@ -343,7 +349,7 @@ function doAttack() {
   } else { hits = swing(P.aim, range, arc, dmg, 'attack', o); land(P.aim, hits); }
   if (st.final && hits && m.leech) healPlayer(2);
   if (st.lunge) {                                            // 往前踏的距離看目標多遠：差一步就踏大一點，貼著臉就不再往前擠
-    let L = st.lunge; const tg = nearestEnemy(P, 260); if (tg && Math.abs(angDiff(P.aim, angTo(P, tg))) < 0.7) { const gap = dist(P, tg) - tg.r - P.r, want = range * 0.5; L = gap > want ? Math.min(Math.max(L * 2.4, 330), L + (gap - want) * 9) : gap < 14 ? L * 0.35 : L; if (ds) L = Math.max(L, Math.min(st.lunge, gap * 10)); }
+    let L = st.lunge; const tg = nearestEnemy(P, 260); if (tg && Math.abs(angDiff(P.aim, angTo(P, tg))) < 0.7) { const tp = tg.boss && (tg.form || tg.kind === 'dragon') ? nearPart(P, tg) : tg, gap = dist(P, tp) - tp.r - P.r, want = range * 0.5; L = gap > want ? Math.min(Math.max(L * 2.4, 330), L + (gap - want) * 9) : gap < 14 ? L * 0.35 : L; if (ds) L = Math.max(L, Math.min(st.lunge, gap * 10)); }
     P.px = Math.cos(P.aim) * L; P.py = Math.sin(P.aim) * L;
   }
   P.atkCd = st.cd / haste; P.combo = ds ? 1 % W.combo.length : (P.combo + 1) % W.combo.length; P.comboT = P.atkCd + 0.5; P.swingT = 1; P.slowT = 0.14; P.atkAt = G.t; P.gainT = undefined; if (st.final) P.finAt = G.t;
@@ -690,6 +696,7 @@ function updateProjs(dt) {
         continue;
       }
       if (p.deflect) deflect(q => dist(q, p) < 46);
+      for (const a of G.acts) if (a.shot && a.cut && !(a.delay > 0) && a.t > (a.arm || 0) && !p.hit.has(a) && Math.hypot(a.x - p.x, a.y - p.y) < (a.cr || 20) + p.r) { p.hit.add(a); a.cut(a); if (p.pierce-- <= 0) { p.life = 0; break; } } if (p.life <= 0) continue;   // 投石與施法也打得到銀釜、背刺、發亮的那一節
       for (const e of G.enemies) {
         if (e.dead || e.state === 'spawn' || e.inv > 0 || p.hit.has(e)) continue;
         if (!hitCircles(e).some(c => dist(c, p) < p.r + c.r)) continue;
@@ -1025,5 +1032,7 @@ function update(rawDt) {
   // 鏡頭
   const P = G.P, la = mouseAim() ? 0 : 40;
   const tx = isoX(P.x + Math.cos(P.moveAng) * la, P.y + Math.sin(P.moveAng) * la), sky = G.boss && !G.boss.dead && G.boss.z > 20 ? Math.min(G.boss.z, 200) * 0.7 : 0, ty = isoY(P.x, P.y) - 40 + (G.vh > G.vw ? G.vh * 0.07 / G.Z : 0) - sky;   // 首領飛上天時，鏡頭往上帶，才看得到牠在哪
-  const k = 1 - Math.exp(-7 * rawDt); G.cam.x = lerp(G.cam.x, tx, k); G.cam.y = lerp(G.cam.y, ty, k);
+  let lx = 0, ly = 0; if (G.boss && !G.boss.dead && G.boss.state === 'active' && TOPDOWN && BODY[G.boss.form || G.boss.kind] && G.boss.anim !== 'vanish' && !P.dead) { const B = G.boss, o = B.tw && !B.tw.dead ? B.tw : B, bx = (B.x + o.x) / 2 - P.x, by = (B.y - (B.alt || 0) + o.y - (o.alt || 0)) / 2 - P.y; lx = clamp(bx * 0.32, -96, 96); ly = clamp((by + 40) * 0.3, -130, 90); }   // 打龍的時候鏡頭往龍那邊靠，整條身體才看得完整
+  G.leanX = lerp(G.leanX || 0, lx, 1 - Math.exp(-3 * rawDt)); G.leanY = lerp(G.leanY || 0, ly, 1 - Math.exp(-3 * rawDt));
+  const k = 1 - Math.exp(-7 * rawDt); G.cam.x = lerp(G.cam.x, tx + G.leanX, k); G.cam.y = lerp(G.cam.y, ty + G.leanY, k);
 }

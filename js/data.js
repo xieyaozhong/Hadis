@@ -366,13 +366,13 @@ const BEOWULF = { id: 'beowulf', name: '貝武夫', title: '耶阿特的屠龍�
 const CETHLENN = { id: 'cethlenn', name: '凱思琳', title: '曲齒的預言王后', hp: 3300, r: 32, speed: 175 };
 /* 第四章的龍：半路上一條（MID_ROOM）、最深處一條，各自輪替 */
 const CH4_MID = [
-  { id: 'beithir', name: '貝希爾', title: '和雷電同名的蛇', hp: 3300, r: 34, speed: 175 },
-  { id: 'ramhorn', name: '公羊角蛇', title: '從銀釜浮雕裡游下來的神獸', hp: 3300, r: 34, speed: 185 },
-  { id: 'oilliph', name: '奧利菲斯特', title: '犁出香農河的巨蟲', hp: 3700, r: 36, speed: 150 }];
+  { id: 'beithir', name: '貝希爾', title: '和雷電同名的蛇', hp: 4000, r: 34, speed: 175 },
+  { id: 'ramhorn', name: '公羊角蛇', title: '從銀釜浮雕裡游下來的神獸', hp: 3800, r: 34, speed: 185, dm: 0.85 },
+  { id: 'oilliph', name: '奧利菲斯特', title: '犁出香農河的巨蟲', hp: 4600, r: 36, speed: 150, dm: 0.78 }];
 const CH4_END = [
-  { id: 'ddraig', name: '紅白雙龍', title: '在塔底下互咬了一千年', hp: 2650, r: 36, speed: 165 },
-  { id: 'caoranach', name: '奎拉納赫', title: '紅湖底下的眾魔之母', hp: 5400, r: 24, speed: 215 },
-  { id: 'meiche', name: '梅赫', title: '茉莉甘的兒子', hp: 5200, r: 26, speed: 150 }];
+  { id: 'ddraig', name: '紅白雙龍', title: '在塔底下互咬了一千年', hp: 3200, r: 36, speed: 165, dm: 0.86 },
+  { id: 'caoranach', name: '奎拉納赫', title: '紅湖底下的眾魔之母', hp: 5900, r: 24, speed: 215, dm: 0.9 },
+  { id: 'meiche', name: '梅赫', title: '茉莉甘的兒子', hp: 5200, r: 26, speed: 150, dm: 0.8 }];
 function midBoss() { const r = G.run; return r.biome === 3 && r.roomNo <= MID_ROOM; }
 const ALT_BOSS = [[QUEEN], [BEOWULF, DRAGON], [CETHLENN], CH4_END.slice(1)];   // 各區與原首領輪替的其他首領（新加入的排前面）
 /* 這一輪該區的首領：還沒見過的輪替首領必定先出現（有好幾名時，新加入的先），都見過之後平均輪替；同一輪內不會變 */
