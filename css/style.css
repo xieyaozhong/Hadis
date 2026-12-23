@@ -353,3 +353,47 @@ h4 { font-size: 15px; color: #a8e8c0; text-align: left; letter-spacing: 0.14em; 
   .relic-copy ol, .relic-copy p { margin: 8px 0; }
   .s-relic .panel { gap: 10px; }
 }
+
+/* 卡面與立繪分開操作，讓玩家先看大圖再領取。 */
+.power-choice { position: relative; min-width: 0; --art: clamp(98px, 13vw, 144px); --demo: clamp(84px, 11vw, 108px); }
+.power-choice .card { width: 100%; height: 100%; padding-top: calc(var(--art) + 24px); }
+.power-choice:nth-child(2) .card { animation-delay: .07s; }
+.power-choice:nth-child(3) .card { animation-delay: .14s; }
+.power-preview { position: absolute; inset: 14px 0 auto; display: flex; align-items: center; justify-content: center; gap: 10px; pointer-events: none; }
+.power-preview .lkb { width: var(--demo); height: calc(var(--demo) * .96); border-color: color-mix(in srgb, var(--c) 40%, transparent); }
+.power-preview .power-thumb { width: var(--art); padding: 0; pointer-events: auto; }
+.item .power-thumb { width: clamp(70px, 20vw, 96px); padding: 2px; }
+.power-preview .power-thumb::after, .item .power-thumb::after { content: '+'; position: absolute; right: 0; bottom: 0; width: 20px; height: 20px; background: #061613e6; border-radius: 50%; border: 1px solid; color: var(--c); font: 16px/18px sans-serif; }
+.power-hint { text-align: center; color: #c7bca4; font-size: 13px; }
+@media (max-width: 720px) and (orientation: portrait), (max-width: 720px) and (min-height: 461px) {
+  .power-choice { --art: clamp(70px, 22vw, 90px); --demo: clamp(58px, 17vw, 74px); }
+  .power-choice .card { min-height: calc(var(--art) + 22px); padding: 12px 10px 12px calc(var(--art) + 24px); }
+  .power-choice:has(.lkb) .card { min-height: calc(var(--art) + var(--demo) + 24px); }
+  .power-preview { inset: 0 auto 0 10px; flex-direction: column; gap: 4px; }
+  .power-choice .ctx { min-width: 0; }
+  .power-choice .see { font-size: 12px; }
+}
+@media (orientation: landscape) and (max-height: 460px) {
+  .power-choice { --art: min(13vw, 84px); --demo: min(10vw, 72px); }
+  .power-choice .card { padding: calc(var(--art) + 14px) 7px 8px; }
+  .power-preview { top: 8px; gap: 5px; }
+  .power-hint { font-size: 12px; }
+}
+@media (orientation: landscape) and (max-height: 460px), (orientation: portrait) and (max-height: 760px) {
+  .s-choice:has(.power-choice) { padding-block: calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-bottom)); }
+  .s-choice:has(.power-choice) .panel { gap: 7px; }
+  .s-choice:has(.power-choice) .god { display: flex; justify-content: center; align-items: center; gap: 3px 8px; flex-wrap: wrap; }
+  .s-choice:has(.power-choice) .god :is(.av, .god-ic) { width: 42px; height: 42px; margin: 0; }
+  .s-choice:has(.power-choice) .god h3 { font-size: 20px; margin: 0; }
+  .s-choice:has(.power-choice) .god .quote { margin: 0; font-size: 12px; }
+}
+@media (orientation: portrait) and (max-height: 760px) {
+  .s-choice:has(.power-choice) .god .quote { width: 100%; }
+  .power-choice { --art: clamp(60px, 10.5vh, 78px); --demo: clamp(50px, 8.8vh, 66px); }
+  .power-choice:has(.lkb) .card { min-height: calc(var(--art) + var(--demo) + 18px); }
+}
+@media (orientation: landscape) and (max-height: 360px) {
+  .power-choice { --art: 60px; --demo: 52px; }
+  .power-choice .ctx > b { font-size: 16px; }
+  .power-choice .see, .power-choice p { line-height: 1.4; font-size: 12px; margin-top: 3px; }
+}

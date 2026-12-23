@@ -1,14 +1,31 @@
 /* 離線可玩：第一次開啟時把整個遊戲存下來，之後連網時一律向伺服器確認有沒有新版，沒有網路才用存下來的那份。
    檔案清單直接從 index.html 讀，新增腳本不用改這裡。 */
-const CACHE = 'hadis-v4', FONT = 'hadis-font';
-const EXTRA = ['./', 'index.html', 'manifest.json', 'assets/pixel/dungeon.png', 'assets/sfx/foes.bin', 'icons/icon-192.png', 'icons/favicon-32.png'];
+const CACHE = 'hadis-v5', FONT = 'hadis-font';
+const EXTRA = ['./', 'index.html', 'manifest.json', 'assets/pixel/dungeon.png', 'assets/sfx/foes.bin',
+  ...['icon-192', 'icon-512', 'icon-maskable-192', 'icon-maskable-512', 'apple-touch-icon', 'favicon-16', 'favicon-32']
+    .map(name => 'icons/' + name + '.png?v=cael')
+];
 const OWNERS = [
   'dagda', 'taranis', 'manannan', 'morrigan', 'lugh', 'brigid', 'cailleach',
   'epona', 'puca', 'bard', 'smith', 'pilgrim', 'ranger', 'seer', 'queen', 'beowulf', 'dullahan',
   'crom', 'dragon', 'cethlenn', 'balor',
   'beithir', 'ramhorn', 'oilliph', 'ddraig', 'caoranach', 'meiche'
 ];
+const POWERS = [
+  'ta_atk', 'ta_spc', 'ta_dash', 'ta_cast', 'ta_chain', 'ta_static',
+  'ma_atk', 'ma_spc', 'ma_dash', 'ma_cast', 'ma_slam', 'ma_wealth',
+  'mo_atk', 'mo_spc', 'mo_dash', 'mo_cast', 'mo_blood', 'mo_doom',
+  'lu_atk', 'lu_spc', 'lu_dash', 'lu_cast', 'lu_crit', 'lu_mark',
+  'br_atk', 'br_spc', 'br_dash', 'br_cast', 'br_guard', 'br_defy',
+  'ca_atk', 'ca_spc', 'ca_dash', 'ca_cast', 'ca_winter', 'ca_shatter',
+  'ep_speed', 'ep_haste', 'ep_dash', 'ep_dodge', 'ep_cast', 'ep_gold',
+  'sword-wide', 'sword-swift', 'sword-leech', 'sword-big',
+  'bow-triple', 'bow-pierce', 'bow-swift', 'bow-big',
+  'spear-wide', 'spear-swift', 'spear-big', 'spear-leech',
+  'fists-heavy', 'fists-swift', 'fists-big', 'fists-leech'
+];
 const ART_FILES = [
+  ...POWERS.map(id => 'assets/powers/' + id + '.webp'),
   ...['faces', 'faces2', 'cael', ...OWNERS].map(id => 'assets/portraits/' + id + '.webp'),
   ...['sword', 'bow', 'spear', 'fists', ...OWNERS].map(id => 'assets/items/' + id + '.webp')
 ];
@@ -31,7 +48,7 @@ self.addEventListener('fetch', e => {
   if (u.origin !== location.origin || !u.href.startsWith(self.registration.scope)) return;
   e.respondWith((async () => {
     const c = await caches.open(CACHE);
-    if ((u.pathname.includes('/assets/portraits/') || u.pathname.includes('/assets/items/')) && !u.search) {
+    if (/\/assets\/(portraits|items|powers)\//.test(u.pathname) && !u.search) {
       const hit = await c.match(r);
       if (hit) return hit;
     }

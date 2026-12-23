@@ -1,4 +1,4 @@
-# 在專案根目錄執行：python3 icons/make-icons.py
+# 舊版像素風圖示。執行 python3 icons/make-icons.py 時另存為 pixel-*，保留目前的凱爾立繪版。
 # HADIS 的 PWA 圖示：像素風的三石門、門內的彼世綠光、門前的主角。邏輯解析度 64（可遮罩版 80），再整數倍放大。
 from PIL import Image, ImageDraw
 import math, sys
@@ -40,5 +40,5 @@ a = scene(64); m = scene(80)
 def save(img, size, name, pad=0):
     inner = size - pad * 2; r = img.resize((inner, inner), Image.NEAREST)
     if pad: bg = Image.new('RGBA', (size, size), img.getpixel((0, 0))); bg.alpha_composite(r, (pad, pad)); r = bg
-    r.convert('RGB').save('icons/' + name, optimize=True)
+    r.convert('RGB').save('icons/pixel-' + name, optimize=True)
 save(a, 512, 'icon-512.png'); save(a, 192, 'icon-192.png'); save(m, 512, 'icon-maskable-512.png', 16); save(m, 192, 'icon-maskable-192.png', 16); save(a, 180, 'apple-touch-icon.png'); save(a, 32, 'favicon-32.png'); save(a, 16, 'favicon-16.png')

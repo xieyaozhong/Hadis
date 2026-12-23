@@ -10,6 +10,19 @@ function itemArt(id, mode = '') {
   if (mode === 'small') return `<span class="relic-small" style="--c:${color}">${art}</span>`;
   return `<button class="relic-thumb" style="--c:${color}" data-act="inspect" data-id="${id}" aria-label="放大查看${name}">${art}</button>`;
 }
+// 同名強化的圖案依使用的武器區分。選擇、升級與暫停共用這份資料。
+function powerEntry(cd) {
+  const { boon, hammer } = cd.look;
+  const id = boon || G.P.weapon + '-' + hammer;
+  const source = boon ? GODS[BOON_BY_ID[boon].god].name : '戈布紐之鎚';
+  const art = mode => {
+    const img = `<img class="relic-img" src="assets/powers/${id}.webp" data-power="${id}" data-icon="${cd.icon}" data-color="${cd.color}" alt="${cd.name}" draggable="false">`;
+    if (mode === 'large') return `<div class="relic-large" style="--c:${cd.color}"><canvas width="800" height="800" aria-hidden="true"></canvas>${img}</div>`;
+    return `<button class="relic-thumb power-thumb" style="--c:${cd.color}" data-act="inspect" data-id="${id}" aria-label="放大查看${cd.name}">${img}</button>`;
+  };
+  const details = `<div class="relic-source">${source}　·　${cd.tag}</div><p>${cd.desc}</p>`;
+  return { id, art, name: cd.name, color: cd.color, details };
+}
 function itemHalo(container, color) {
   const c = container.querySelector('.relic-large canvas').getContext('2d');
   c.scale(2, 2); c.translate(0, 4); c.globalCompositeOperation = 'destination-over';
@@ -18,7 +31,12 @@ function itemHalo(container, color) {
 // 離線素材尚未下載時顯示原武器圖示或信物所屬符石。
 document.addEventListener('error', e => {
   const img = e.target;
-  if (!img.matches?.('img.relic-img[data-item]') || img.src.startsWith('data:')) return;
+  if (!img.matches?.('img.relic-img') || img.src.startsWith('data:')) return;
+  if (img.dataset.power) {
+    img.src = iconURL(img.dataset.icon, img.dataset.color, 256);
+    return;
+  }
+  if (!img.dataset.item) return;
   const id = img.dataset.item, w = WEAPONS[id];
   img.src = iconURL(w ? w.icon : 'rune:' + KS_BY[id].rune, (w || CAST[id]).color, 256);
 }, true);
@@ -190,41 +208,13 @@ const UI = {
     const weapon = !!WEAPONS[start], top = this.el.firstChild.scrollTop;
     const order = weapon ? WEAPON_ORDER : KEEPSAKES.filter(k => Story.met(k.who)).map(k => k.who);
     if (!order.includes(start)) return;
-    let index = order.indexOf(start);
     const back = () => {
       if (weapon) this.weapons(); else this.keepsakes();
       this.el.firstChild.scrollTop = top;
       this.el.querySelector(`.relic-thumb[data-id="${start}"]`)?.focus({ preventScroll: true });
     };
-    const move = d => { index = (index + d + order.length) % order.length; render(); };
-    const disabled = order.length === 1 ? 'disabled' : '';
-    this.show('relic', `
-      <div class="cx-bar"><button data-act="back">‹ 返回</button><h3>${weapon ? '神器庫' : '盧恩信物'}</h3><span></span></div>
-      <div class="relic-view">
-        <div class="relic-stage"></div>
-        <div class="relic-info">
-          <div class="cx-step"><span></span>
-            <button class="mini" data-act="prev" aria-label="上一件" ${disabled}>‹</button>
-            <button class="mini" data-act="next" aria-label="下一件" ${disabled}>›</button>
-          </div>
-          <div class="relic-copy" aria-live="polite"></div>
-        </div>
-      </div>
-      <div class="relic-strip" role="group" aria-label="切換物品">${order.map(id => itemArt(id)).join('')}</div>`, {
-      back, resume: back, prev: () => move(-1), next: () => move(1),
-      inspect: d => { index = order.indexOf(d.id); render(); },
-      key: code => {
-        if (code !== 'ArrowLeft' && code !== 'ArrowRight') return false;
-        move(code === 'ArrowLeft' ? -1 : 1); return true;
-      }
-    });
-    const screen = this.el.firstChild;
-    const render = () => {
-      const id = order[index], w = WEAPONS[id], k = KS_BY[id], cs = w || CAST[id];
-      screen.style.setProperty('--c', cs.color);
-      screen.querySelector('.relic-stage').innerHTML = itemArt(id, 'large');
-      itemHalo(screen, cs.color);
-      screen.querySelector('.cx-step span').textContent = `${String(index + 1).padStart(2, '0')} / ${order.length}`;
+    const entries = order.map(id => {
+      const w = WEAPONS[id], k = KS_BY[id], cs = w || CAST[id];
       let info;
       if (w) {
         const state = SAVE.weapon === id ? '已裝備' : SAVE.weapons[id] ? '已喚醒' : `喚醒需 ${w.cost} 銀枝`;
@@ -235,7 +225,52 @@ const UI = {
         info = `<div class="relic-source">${portraitAvatar(id, 's')}${cs.name}的回禮</div>
           <ol>${ranks}</ol><small>${this.img('rune:' + k.rune, cs.color)}${rn.name}（${rn.mean}） · ${level ? (SAVE.keepsake === id ? '佩戴中' : '已獲得') + ' · 第 ' + level + ' 級' : '尚未獲得'}</small>`;
       }
-      screen.querySelector('.relic-copy').innerHTML = `<h2>${(w || k).name}</h2>${info}`;
+      return { id, name: (w || k).name, color: cs.color, art: mode => itemArt(id, mode), details: info };
+    });
+    this.artGallery(weapon ? '神器庫' : '盧恩信物', entries, start, back);
+  },
+  // 共用大圖檢視，返回時重建原選項與動畫，保留捲動位置。
+  inspectPowers(start, powers, restore) {
+    const top = this.el.firstChild.scrollTop;
+    this.artGallery('祝福與強化', powers, start, () => {
+      restore();
+      this.el.firstChild.scrollTop = top;
+      this.el.querySelector(`.power-thumb[data-id="${start}"]`)?.focus({ preventScroll: true });
+    });
+  },
+  artGallery(title, entries, start, back) {
+    let index = entries.findIndex(e => e.id === start);
+    if (index === -1) return;
+    const move = d => { index = (index + d + entries.length) % entries.length; render(); };
+    const disabled = entries.length === 1 ? 'disabled' : '';
+    this.show('relic', `
+      <div class="cx-bar"><button data-act="back">‹ 返回</button><h3>${title}</h3><span></span></div>
+      <div class="relic-view">
+        <div class="relic-stage"></div>
+        <div class="relic-info">
+          <div class="cx-step"><span></span>
+            <button class="mini" data-act="prev" aria-label="上一件" ${disabled}>‹</button>
+            <button class="mini" data-act="next" aria-label="下一件" ${disabled}>›</button>
+          </div>
+          <div class="relic-copy" aria-live="polite"></div>
+        </div>
+      </div>
+      <div class="relic-strip" role="group" aria-label="切換立繪">${entries.map(e => e.art()).join('')}</div>`, {
+      back, resume: back, prev: () => move(-1), next: () => move(1),
+      inspect: d => { index = entries.findIndex(e => e.id === d.id); render(); },
+      key: code => {
+        if (code !== 'ArrowLeft' && code !== 'ArrowRight') return false;
+        move(code === 'ArrowLeft' ? -1 : 1); return true;
+      }
+    });
+    const screen = this.el.firstChild;
+    const render = () => {
+      const { id, color, name, art, details } = entries[index];
+      screen.style.setProperty('--c', color);
+      screen.querySelector('.relic-stage').innerHTML = art('large');
+      itemHalo(screen, color);
+      screen.querySelector('.cx-step span').textContent = `${String(index + 1).padStart(2, '0')} / ${entries.length}`;
+      screen.querySelector('.relic-copy').innerHTML = `<h2>${name}</h2>${details}`;
       for (const b of screen.querySelectorAll('.relic-thumb')) b.setAttribute('aria-pressed', b.dataset.id === id);
       screen.scrollTop = 0;
     };
@@ -351,9 +386,19 @@ const UI = {
   /* ----- 局內選擇 ----- */
   choice(head, cards, done, extra = '') {
     G.paused = true;
-    const html = cards.map((cd, i) => `<button class="card ${cd.cls || ''}" data-act="pick" data-i="${i}" style="--c:${cd.color}">${cd.look && PX.on ? `<div class="lkb"><canvas class="lk" width="${HFX.small(cd.look) ? 40 : 56}" height="${HFX.small(cd.look) ? 40 : 54}" data-i="${i}"></canvas><i>${this.img(cd.icon, cd.color)}</i></div>` : `<div class="cic">${this.img(cd.icon, cd.color)}</div>`}<div class="ctx"><b>${cd.name}</b><span class="tagline">${cd.tag}</span><p>${cd.desc}</p>${cd.look && PX.on ? `<small class="see">${HFX.gainText({ ...cd.look, up: cd.look.lv > 1 })}</small>` : ''}</div></button>`).join('');
+    const powers = cards.map(powerEntry);
+    const html = cards.map((cd, i) => {
+      const small = HFX.small(cd.look);
+      const demo = PX.on ? `<div class="lkb"><canvas class="lk" width="${small ? 40 : 56}" height="${small ? 40 : 54}" data-i="${i}"></canvas></div>` : '';
+      const effect = PX.on ? `<small class="see">${HFX.gainText({ ...cd.look, up: cd.look.lv > 1 })}</small>` : '';
+      return `<div class="power-choice" style="--c:${cd.color}">
+        <button class="card ${cd.cls}" data-act="pick" data-i="${i}"><div class="ctx"><b>${cd.name}</b><span class="tagline">${cd.tag}</span><p>${cd.desc}</p>${effect}</div></button>
+        <div class="power-preview">${powers[i].art()}${demo}</div>
+      </div>`;
+    }).join('');
     const showLooks = () => HFX.live([...this.el.querySelectorAll('canvas.lk')].map(cv => ({ cv, lk: cards[+cv.dataset.i].look })));
-    this.show('choice', `${head}<div class="cards">${html}</div>${extra}`, {
+    this.show('choice', `${head}<div class="cards">${html}</div><p class="power-hint">點立繪放大　·　點卡片文字選取</p>${extra}`, {
+      inspect: d => this.inspectPowers(d.id, powers, () => this.choice(head, cards, done, extra)),
       pick: d => { const cd = cards[+d.i]; Sfx.play('select'); this.hide(); G.paused = false; cd.pick(); done(); }
     }); showLooks();
   },
@@ -390,15 +435,31 @@ const UI = {
   },
   pause() {
     G.paused = true; const P = G.P, run = G.run;
-    const boons = Object.values(P.boons).map(b => { const g = GODS[b.def.god]; return `<div class="item ${RARITY[b.rarity].cls}" style="--c:${g.color}"><div class="swatch">${this.img(b.def.god, g.color)}</div><div class="info"><b>${b.def.name}${b.lv > 1 ? ' <em>Lv.' + b.lv + '</em>' : ''}</b><span class="sub">${g.name}　·　${SLOT_NAME[b.def.slot]}</span><p>${b.def.desc(boonVal(b))}</p>${PX.on ? `<small class="see">${HFX.gainText({ boon: b.def.id })}</small>` : ''}</div></div>`; }).join('');
+    const powers = [];
+    const mods = HAMMERS[P.weapon].filter(h => P.mods[h.id]).map(h => {
+      const entry = powerEntry({ ...h, tag: WEAPONS[P.weapon].name, icon: 'hammer', color: '#ffb347', look: { hammer: h.id } });
+      powers.push(entry);
+      return `<div class="item r1" style="--c:${entry.color}">${entry.art()}<div class="info"><b>${h.name}</b><p>${h.desc}</p>${PX.on ? `<small class="see">${HFX.gainText({ hammer: h.id })}</small>` : ''}</div></div>`;
+    }).join('');
+    const boons = Object.values(P.boons).map(b => {
+      const g = GODS[b.def.god], slot = SLOT_NAME[b.def.slot], desc = b.def.desc(boonVal(b));
+      const entry = powerEntry({ name: b.def.name, tag: `${slot}　·　${b.def.fixed ? '特殊' : RARITY[b.rarity].name + ' Lv.' + b.lv}`, desc, icon: b.def.god, color: g.color, look: { boon: b.def.id } });
+      powers.push(entry);
+      return `<div class="item ${RARITY[b.rarity].cls}" style="--c:${g.color}">${entry.art()}<div class="info"><b>${b.def.name}${b.lv > 1 ? ' <em>Lv.' + b.lv + '</em>' : ''}</b><span class="sub">${g.name}　·　${slot}</span><p>${desc}</p>${PX.on ? `<small class="see">${HFX.gainText({ boon: b.def.id })}</small>` : ''}</div></div>`;
+    }).join('');
     const k = run.ks, kd = k && KS_BY[k.who], ksRow = kd ? `<div class="item ks" style="--c:${CAST[k.who].color}">${itemArt(k.who, 'small')}<div class="info"><b class="ksn">${kd.name}</b><span class="sub">信物．${CAST[k.who].name}的回禮．第 ${k.rank} 級</span><p>${kd.desc(k.v)}</p></div></div>` : '';
-    const mods = HAMMERS[P.weapon].filter(h => P.mods[h.id]).map(h => `<div class="item r1" style="--c:#ffb347"><div class="swatch">${this.img('hammer', '#ffb347')}</div><div class="info"><b>${h.name}</b><p>${h.desc}</p>${PX.on ? `<small class="see">${HFX.gainText({ hammer: h.id })}</small>` : ''}</div></div>`).join('');
     this.show('list', `<h3>暫停</h3><p class="para c">${BIOMES[run.biome].name}　第 ${run.roomNo} 間　·　${itemArt(P.weapon, 'small')}${WEAPONS[P.weapon].name}</p>${PX.on ? '<div class="lkb big"><canvas class="lk" width="56" height="54"></canvas></div>' : ''}
       ${run.route ? `<div class="route">${routeNodes().map(n => `<span class="${n.cur ? 'cur' : ''} ${n.done ? 'done' : ''} ${n.elite ? 'el' : ''}" style="--c:${n.col}">${n.icon ? this.img(n.icon, n.col) : ''}</span>`).join('')}</div>` : ''}
       <button class="btn primary" data-act="resume">繼續</button>
       ${window.BT ? '' : '<button class="btn" data-act="leave">離開，下次再繼續<small>會從這間房的門口重新開始</small></button>'}
       <div class="row"><button class="btn ghost" data-act="settings">設定</button><button class="btn ghost danger" data-act="quit">放棄</button></div>
-      <h4>持有的祝福</h4><div class="items">${ksRow}${boons || mods ? mods + boons : '<p class="para c">尚未獲得任何祝福。</p>'}</div>`, {
+      <h4>祝福與武器強化</h4><div class="items">${ksRow}${boons || mods ? mods + boons : '<p class="para c">尚未獲得祝福或強化。</p>'}</div>`, {
+      inspect: d => this.inspectPowers(d.id, powers, () => this.pause()),
+      key: code => {
+        const el = document.activeElement;
+        if ((code !== 'Enter' && code !== 'Space') || !el?.matches('.power-thumb')) return false;
+        el.click(); return true;
+      },
       resume: () => { this.hide(); G.paused = false; },
       leave: () => leaveRun(), settings: () => this.settings(() => this.pause()),
       quit: d => { if (d.sure) { this.hide(); G.paused = false; endRun(false); } else { const b = this.el.querySelector('[data-act=quit]'); b.dataset.sure = '1'; b.textContent = '確定放棄？'; } }

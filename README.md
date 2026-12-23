@@ -288,7 +288,8 @@ js/herofx.js   主角的武器外觀、刀光、命中、彈體、配件與升�
 js/mech.js     特殊機制：會移動、會彈、會留在場上的危險物，推拉、分身、可以打破的東西
 js/foesfx.js   敵人的音效：每一種敵人、每一種攻擊的聲音
 js/draw.js     場景、特效與 HUD
-icons/         PWA 圖示（像素風的三石門與主角凱爾；由 icons/make-icons.py 產生）
+assets/powers/ 七位神明的 42 個祝福與四把神器的 16 個強化立繪。點圖放大，點卡片文字選取
+icons/         凱爾戰紋 PWA 圖示、可遮罩版本、Apple 觸控圖示與分頁圖示
 js/pixel.js    像素風圖層：圖塊房間、角色精靈圖、程式繪製的像素動物
 js/pxboss.js   像素首領：分層繪製、受光與描邊、姿勢快取
 js/pxtiles.js  像素圖的圖塊座標表
