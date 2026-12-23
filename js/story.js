@@ -203,17 +203,7 @@ const Story = {
     this.el.classList.toggle('narr', narr); this.el.classList.toggle('right', who === 'cael'); this.el.style.setProperty('--c', cs.color);
     this.nameEl.innerHTML = narr ? '' : `<b>${cs.name}</b>${cs.title ? `<span>${cs.title}</span>` : ''}`;
     if (!narr) {
-      const ex = ln[1] || 'n', img = portraitSheet(who);
-      const paint = () => {
-        // 連點跳過或換人時，晚到的圖片不可蓋過目前台詞。
-        if (this.active && this.lines[this.i] === ln) portraitCanvas(who, ex, img, this.cv);
-      };
-      if (!img || img.complete) paint();
-      else {
-        this.cv.getContext('2d').clearRect(0, 0, this.cv.width, this.cv.height);
-        img.decode().then(paint, paint);
-        setTimeout(() => { if (!img.complete) paint(); }, 220);
-      }
+      showPortrait(this.cv, who, ln[1] || 'n', () => this.active && this.lines[this.i] === ln);
       this.ptEl.classList.remove('in'); void this.ptEl.offsetWidth; this.ptEl.classList.add('in');
     }
     this.full = ln[2]; this.shown = 0; this.typing = true; this.textEl.textContent = ''; this.who = who;

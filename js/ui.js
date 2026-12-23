@@ -52,17 +52,98 @@ const UI = {
       <p class="tip">像素素材：0x72「DungeonTileset II」（CC0）</p>
       <button class="btn primary" data-act="ok">${thenStart ? '出發' : '返回'}</button>`, { ok: () => thenStart ? startRun() : this.menu() });
   },
-  /* 人物誌：已遇見的角色立繪與介紹，點選可重聽台詞 */
-  codex() {
-    const rows = CODEX_ORDER.map(id => {
-      const cs = CAST[id], met = Story.met(id);
-      return met ? `<button class="item cx" data-act="see" data-id="${id}" style="--c:${cs.color}">${portraitAvatar(id, 'n', 'av big')}<div class="info"><b>${cs.name}</b><span class="sub">${cs.title}${(bp => bp ? `　·　故事 ${bp[0]} / ${bp[1]}${bp[0] >= bp[1] ? ' 完' : ''}` : '')(Bonds.progress(id))}</span><p>${cs.bio}</p></div></button>`
-        : `<div class="item cx unk"><i class="av big"></i><div class="info"><b>？？？</b><span class="sub">尚未相遇</span></div></div>`;
-    }).join('');
-    this.show('list', `<h3>人物誌</h3><p class="para c">在歸途上遇見的神祇、妖精與敵人。點選可以看立繪與他們的台詞。</p><div class="items">${rows}</div><button class="btn" data-act="back">返回</button>`, {
-      back: () => this.menu(),
-      see: d => { Sfx.init(); const sc = this.el.firstChild.scrollTop; this.hide(); Story.play([[d.id, d.id === 'balor' ? 'o' : 'n', CAST[d.id].line]], () => { this.codex(); this.el.firstChild.scrollTop = sc; }); }
+  /* 人物誌：圖鑑與文字列表共用相遇條件，瀏覽不推進羈絆劇情。 */
+  codex(start = 'cael', expression = 'n', listTop = null) {
+    const known = CODEX_ORDER.filter(id => Story.met(id));
+    const labels = { n: '平常', s: '微笑', a: '嚴厲', o: '張口' };
+    let id = known.includes(start) ? start : known[0], ex = expression;
+    const roster = CODEX_ORDER.map(who => known.includes(who)
+      ? `<button data-act="see" data-id="${who}" aria-label="${CAST[who].name}" title="${CAST[who].name}">${portraitAvatar(who, 'n')}</button>`
+      : '<span class="cx-lock" role="img" aria-label="尚未相遇" title="尚未相遇"></span>').join('');
+    const faces = [...PT_FRAMES].map(key => `<button data-act="face" data-ex="${key}"><span></span>${labels[key]}</button>`).join('');
+    const toList = () => this.codexList(id, ex, listTop || 0);
+    const back = listTop === null ? () => this.menu() : toList;
+    const step = amount => select(known[(known.indexOf(id) + amount + known.length) % known.length]);
+    const single = known.length === 1 ? 'disabled' : '';
+    this.show('codex', `
+      <div class="cx-bar">
+        <button data-act="back">‹ ${listTop === null ? '主選單' : '人物列表'}</button>
+        <h3>人物誌</h3>
+        <button data-act="switch">${listTop === null ? '人物列表' : '主選單'}</button>
+      </div>
+      <div class="cx-stage">
+        <canvas width="800" height="1040" role="img"></canvas>
+        <div class="cx-details">
+          <div class="cx-step">
+            <span>已相遇　${known.length} / ${CODEX_ORDER.length}</span>
+            <button data-act="prev" aria-label="上一位角色" ${single}>‹</button>
+            <button data-act="next" aria-label="下一位角色" ${single}>›</button>
+          </div>
+          <div class="cx-text" aria-live="polite"></div>
+          <button class="cx-quote" data-act="replay"><span></span><b>▶　重播台詞</b></button>
+          <div class="cx-faces" role="group" aria-label="切換表情">${faces}</div>
+        </div>
+      </div>
+      <div class="cx-roster" role="group" aria-label="切換角色">${roster}</div>`, {
+      back, resume: back, switch: listTop === null ? toList : () => this.menu(),
+      see: d => select(d.id), prev: () => step(-1), next: () => step(1),
+      face: d => changeFace(d.ex),
+      replay: () => {
+        Sfx.init();
+        this.el.classList.remove('on');
+        Story.play([[id, ex, CAST[id].line]], () => {
+          this.el.classList.add('on');
+          quote.focus({ preventScroll: true });
+        });
+      },
+      key: code => {
+        if (code === 'ArrowLeft' || code === 'ArrowRight') step(code === 'ArrowLeft' ? -1 : 1);
+        else if (code === 'ArrowUp' || code === 'ArrowDown') changeFace(PT_FRAMES[(ptFrame(ex) + (code === 'ArrowUp' ? 3 : 1)) % 4]);
+        else if (/^Digit[1-4]$/.test(code)) changeFace(PT_FRAMES[Number(code.slice(-1)) - 1]);
+        else return false;
+        return true;
+      }
     });
+    const screen = this.el.firstChild, stage = screen.querySelector('.cx-stage');
+    const canvas = stage.querySelector('canvas'), quote = stage.querySelector('.cx-quote');
+    const buttons = stage.querySelectorAll('[data-act="face"]');
+    function changeFace(key) {
+      ex = key;
+      screen.scrollTop = 0;
+      for (const b of buttons) b.setAttribute('aria-pressed', b.dataset.ex === key);
+      canvas.setAttribute('aria-label', `${CAST[id].name}，${labels[key]}`);
+      const who = id;
+      showPortrait(canvas, who, key, () => canvas.isConnected && id === who && ex === key);
+    }
+    function select(who) {
+      if (!known.includes(who)) return;
+      id = who;
+      const cs = CAST[id], bp = Bonds.progress(id);
+      const progress = bp ? `<span>故事 ${bp[0]} / ${bp[1]}${bp[0] >= bp[1] ? ' 完' : ''}</span>` : '';
+      screen.style.setProperty('--c', cs.color);
+      stage.querySelector('.cx-text').innerHTML = `<h2>${cs.name}</h2><div>${cs.title}${progress}</div><p>${cs.bio}</p>`;
+      quote.firstChild.textContent = '「' + cs.line + '」';
+      for (const b of buttons) b.firstChild.innerHTML = portraitAvatar(id, b.dataset.ex);
+      for (const b of screen.querySelectorAll('[data-act="see"]')) b.setAttribute('aria-pressed', b.dataset.id === id);
+      changeFace(ex);
+    }
+    select(id);
+  },
+  codexList(id, ex, scrollTop) {
+    const rows = CODEX_ORDER.map(who => {
+      if (!Story.met(who)) return '<div class="item cx unk"><i class="av big"></i><div class="info"><b>？？？</b><span class="sub">尚未相遇</span></div></div>';
+      const cs = CAST[who], bp = Bonds.progress(who);
+      const progress = bp ? `　·　故事 ${bp[0]} / ${bp[1]}${bp[0] >= bp[1] ? ' 完' : ''}` : '';
+      return `<button class="item cx" data-act="see" data-id="${who}" style="--c:${cs.color}">${portraitAvatar(who, 'n', 'av big')}<div class="info"><b>${cs.name}</b><span class="sub">${cs.title}${progress}</span><p>${cs.bio}</p></div></button>`;
+    }).join('');
+    const back = () => this.codex(id, ex);
+    this.show('list', `<div class="cx-bar"><button data-act="back">‹ 立繪圖鑑</button><h3>人物誌</h3><button data-act="menu">主選單</button></div>
+      <p class="para c">點選已相遇的角色，查看立繪、切換表情或重播台詞。</p>
+      <div class="items">${rows}</div><button class="btn" data-act="back">返回立繪圖鑑</button>`, {
+      back, resume: back, menu: () => this.menu(),
+      see: d => this.codex(d.id, ex, this.el.firstChild.scrollTop)
+    });
+    this.el.firstChild.scrollTop = scrollTop;
   },
   /* 奧格姆石碑之謎：三選一 */
   riddle(q, done) {

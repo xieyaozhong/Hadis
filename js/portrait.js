@@ -585,6 +585,18 @@ function portraitCanvas(id, ex = 'n', sheet = PT.sheets.get(id), cv = document.c
   return cv;
 }
 
+/* 對話與圖鑑共用。網路慢時先顯示向量圖，晚到的圖不可蓋過現在的角色或表情。 */
+function showPortrait(canvas, id, ex, isCurrent) {
+  const img = portraitSheet(id);
+  const paint = () => {
+    if (isCurrent()) portraitCanvas(id, ex, img, canvas);
+  };
+  if (!img || img.complete) return paint();
+  canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+  img.decode().then(paint, paint);
+  setTimeout(() => { if (!img.complete) paint(); }, 220);
+}
+
 /* 頭像共用一張小圖，不必為了開人物誌解碼二十二張大圖。 */
 function portraitAvatar(id, ex, cls = 'av') {
   if (!PT.faces) {

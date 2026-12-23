@@ -65,6 +65,7 @@
   window.addEventListener('keydown', e => {
     if (Story.active) { if (e.repeat) return; if (e.code === 'Escape') Story.skip(); else if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE' || e.code === 'KeyJ') { e.preventDefault(); Story.tap(); } return; }
     if (UI.open) {
+      if (UI.on.key && !e.altKey && !e.ctrlKey && !e.metaKey && UI.on.key(e.code)) { e.preventDefault(); return; }
       if (e.code.startsWith('Digit')) { const c = UI.el.querySelectorAll('.card')[+e.code.slice(5) - 1]; if (c) c.click(); }
       else if (e.code === 'Escape' && UI.on.resume) UI.on.resume();
       else if ((e.code === 'Enter' || e.code === 'Space') && UI.screen !== 'choice') { const p = UI.el.querySelector('.btn.primary'); if (p) { e.preventDefault(); p.click(); } }
