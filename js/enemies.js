@@ -39,7 +39,7 @@ function spawnBoss() {
   return b;
 }
 function stagger(e, t, force) {
-  if (e.boss) return; if (!force && e.poiseT > 0) return;
+  if (e.boss || !e.mini && !AI[e.def.ai]) return; if (!force && e.poiseT > 0) return;   // 分身、機關這類沒有自己動作的東西打不出硬直
   const br = PX.on && e.anim === 'windup' ? G.teles.filter(q => q.owner === e && !q.done && !q.cancel) : []; if (br.length) CL.broken(e, br);   // 起手被打斷：預警圈碎掉
   e.turnT = 0; e.stun = Math.max(e.stun, t); e.poiseT = t + 1.2; cancelTeles(e);
   e.script = e.mini ? AI.mini(e) : AI[e.def.ai](e); e.wait = 0; e.contact = 0; e.mode = 'still'; e.anim = 'hurt'; if (e.inv > 5) e.inv = 0;
