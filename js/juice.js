@@ -37,8 +37,8 @@ const JX = (function () {
   /* ================= 擊中反應 ================= */
   function react(e, mv, ang) { if (e.boss) return; const k = mv === 'upper' ? 'up' : mv === 'smash' ? 'flat' : /^(palm|sweep|rush|spc)$/.test(mv) ? 'push' : 'jab'; if (e.re && G.t - e.re.t < 0.2 && e.re.k !== 'jab' && k === 'jab') return; e.re = { k, t: G.t, a: ang, s: ((e.reN = (e.reN || 0) + 1) & 1) ? 1 : -1, w: e.def.heavy || e.elite || e.armor > 0 ? 0.4 : 1 }; }
   function pose(e, t) {                                      // 回傳：離地幾格、壓扁比例、傾斜
-    const r = e.re; if (!r) return null; const u = (t - r.t) / ({ up: 0.44, flat: 0.36, push: 0.34, jab: 0.18 })[r.k]; if (u >= 1 || u < 0) return null; const d = Math.cos(r.a) >= 0 ? 1 : -1, w = r.w;
-    if (r.k === 'up') return { z: Math.sin(u * Math.PI) * 14 * w, sq: 1 + 0.16 * Math.sin(u * Math.PI) * w, ln: d * 0.5 * Math.sin(u * Math.PI) * w };
+    const r = e.re; if (!r) return null; const u = (t - r.t) / ({ up: 0.44, flat: 0.36, push: 0.34, jab: 0.18, cheer: 0.6 })[r.k]; if (u >= 1 || u < 0) return null; const d = Math.cos(r.a) >= 0 ? 1 : -1, w = r.w;
+    if (r.k === 'cheer') return { z: Math.abs(Math.sin(u * TAU)) * 5, sq: 1, ln: 0 }; if (r.k === 'up') return { z: Math.sin(u * Math.PI) * 14 * w, sq: 1 + 0.16 * Math.sin(u * Math.PI) * w, ln: d * 0.5 * Math.sin(u * Math.PI) * w };
     if (r.k === 'flat') return { z: u > 0.45 ? Math.sin((u - 0.45) / 0.55 * Math.PI) * 5 * w : 0, sq: u < 0.45 ? 1 - 0.42 * Math.sin(Math.min(1, u / 0.3) * Math.PI / 2) * w : 1 + 0.1 * Math.sin((u - 0.45) / 0.55 * Math.PI), ln: 0 };
     if (r.k === 'push') return { z: Math.sin(u * Math.PI) * 3 * w, sq: 1, ln: d * 0.55 * (1 - u) * w }; return { z: 0, sq: 1 - 0.08 * (1 - u) * w, ln: d * 0.24 * (1 - u) * w * (r.s > 0 ? 1 : 0.55) };
   }

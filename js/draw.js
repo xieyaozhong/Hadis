@@ -260,6 +260,7 @@ function drawGround(t) {
   if (!PX.on) for (const p of G.projs) if (p.kind === 'rift') { c.save(); c.translate(p.x, p.y); c.rotate(t * 11); c.strokeStyle = rgba(p.color, 0.85); c.lineWidth = 5; for (let i = 0; i < 3; i++) { c.rotate(TAU / 3); c.beginPath(); c.arc(0, 0, p.r * 0.7, 0, 1.3); c.stroke(); } c.fillStyle = rgba(p.color, 0.16); circ(c, 0, 0, p.r); c.restore(); }
   // 召喚陣
   for (const e of G.enemies) if (e.state === 'spawn') {
+    if (PX.on && !e.boss && !e.mini) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); const ok = CL.spawnGround(c, e, t); c.restore(); if (ok) continue; }
     const k = 1 - e.st / (e.boss ? 1.5 : 0.75), col = e.boss ? '#ff4a3a' : e.elite ? '#ffd76a' : '#58e0b0', r = e.r * 1.8;
     c.save(); c.translate(e.x, e.y); c.rotate(t * 2); c.strokeStyle = rgba(col, 0.9); c.lineWidth = 3; c.beginPath(); c.arc(0, 0, r, 0, TAU * clamp(k * 1.3, 0, 1)); c.stroke(); c.lineWidth = 1.5; c.beginPath(); triskele(c, 0, 0, r * 0.92, 0); c.stroke(); c.fillStyle = rgba(col, 0.2 * k); circ(c, 0, 0, r); c.restore();
   }
@@ -573,7 +574,7 @@ function drawHUD(t) {
   const mini = G.mini && !G.mini.dead && G.enemies.includes(G.mini) ? G.mini : null, boss = mini || G.boss;   // 小首領沿用首領血條，窄一點、金色
   if (boss && !boss.dead && G.enemies.includes(boss) && boss.state !== 'spawn') {
     const bw = Math.min(vw * 0.7, 520) * (mini ? 0.72 : 1), by = top + 86 * u + (vw > 700 ? -70 * u : 0);
-    bar(c, vw / 2 - bw / 2, by, bw, (mini ? 8 : 11) * u, boss.hp / boss.maxHp, mini ? '#ffb03a' : boss.phase ? '#ff7a1a' : '#ff5a3a', undefined, (boss.hpG || 0) / boss.maxHp);
+    bar(c, vw / 2 - bw / 2, by, bw, (mini ? 8 : 11) * u, boss.hp / boss.maxHp, mini ? '#ffb03a' : boss.phase ? '#ff7a1a' : '#ff5a3a', undefined, (boss.hpG || 0) / boss.maxHp); CL.bar2(c, vw / 2 - bw * 0.3, by + (mini ? 13 : 16) * u, bw * 0.6, 3 * u, boss);
     text(c, boss.def.name, vw / 2, by - 13 * u, 15 * u, '#ffe9d0', 'center', 900);
     BFX.drawName(c, vw / 2, by + 30 * u, u);             // 正在出的招式
   }

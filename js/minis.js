@@ -210,7 +210,7 @@ function* miniLoop(e) {
   const S = MINI_SET[e.mini.id]; e.alt = e.z = 0; e.form = null; e.noWep = 0; e._nh = 0; e.exT = 0; e.thru = false; e.breath = 0; e.jump = null; e.act = null; if (e.inv > 5) e.inv = 0;   // 被打斷後重新開始：先把飛到一半的狀態收乾淨
   yield e.began ? 0.7 : S.first; e.began = 1;
   for (;;) {
-    yield* miniPhase(e); const ph = e.phase ? 1 : 0; e.mode = S.mode; e.anim = null; e.act = null; yield rand(S.gap[0], S.gap[1]) * (ph ? S.fast : 1);
+    if (e.brk) { e.anim = null; e.mode = S.mode; yield* CL.down(e); } yield* miniPhase(e); const ph = e.phase ? 1 : 0; e.mode = S.mode; e.anim = null; e.act = null; yield rand(S.gap[0], S.gap[1]) * (ph ? S.fast : 1);
     const d = dist(e, G.P), L = S.moves.filter(m => (!m.ph || ph) && (!m.near || d < m.near) && (!m.ok || m.ok(e))), wt = m => m.w * (m.id === e.lastMv ? 0.25 : 1); let r = Math.random() * L.reduce((s, m) => s + wt(m), 0), mv = L[L.length - 1]; for (const m of L) { r -= wt(m); if (r <= 0) { mv = m; break; } }
     e.lastMv = mv.id; BFX.name(e, mv.n); yield* mv.fn(e, ph); e.anim = null; e.contact = 0; e.breath = 0;
   }

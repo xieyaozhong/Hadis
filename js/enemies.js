@@ -38,6 +38,7 @@ function spawnBoss() {
 }
 function stagger(e, t, force) {
   if (e.boss) return; if (!force && e.poiseT > 0) return;
+  const br = PX.on && e.anim === 'windup' ? G.teles.filter(q => q.owner === e && !q.done && !q.cancel) : []; if (br.length) CL.broken(e, br);   // 起手被打斷：預警圈碎掉
   e.turnT = 0; e.stun = Math.max(e.stun, t); e.poiseT = t + 1.2; cancelTeles(e);
   e.script = e.mini ? AI.mini(e) : AI[e.def.ai](e); e.wait = 0; e.contact = 0; e.mode = 'still'; e.anim = 'hurt'; if (e.inv > 5) e.inv = 0;
 }
@@ -387,6 +388,7 @@ const MOVE_NAME = { head: '斷首飛擲', whip: '脊骨長鞭', names: '喚名�
 function* withExtras(b, base) {                             // 原本的招式照常進行；每隔幾秒、在兩招之間的空檔插進一招額外招式
   let next = b.t + rand(3, 4.5);
   for (;;) {
+    if (b.brk && CL.safe(b)) yield* CL.down(b);              // 架勢被打垮：這一招做完就跪倒
     const X = BOSS_EXTRA[b.kind];
     if (X && b.t >= next && !b.anim && !b.lasers && !b.jump && !b.breath && (b.mode === 'chase' || b.mode === 'keep' || b.mode === 'serpent') && b.state === 'active' && !b.dead) {
       const ph = b.phase || b.hp < b.maxHp * 0.5 ? 1 : 0, list = X.filter(x => (!x.ph || ph) && (!x.ok || x.ok(b)) && x.id !== b.lastX);
@@ -426,7 +428,7 @@ function updateEnemies(dt) {
     if (e.dead) continue;
     e.t += dt; e.flash -= dt; e.hpShow -= dt; e.poiseT -= dt; e.slamT -= dt; if (e.hitT > 0) e.hitT -= dt; if (e.hpG > e.hp) { if (e.hpShow < 2.75) e.hpG = Math.max(e.hp, e.hpG - e.maxHp * dt * 0.9); } else e.hpG = e.hp;
     if (e.passive) { e.facing = angTo(e, e.lookAt && !e.lookAt.dead ? e.lookAt : P); e.alpha = 1; continue; }   // 和平的 NPC：不行動，只看著主角
-    if (e.state === 'spawn') { e.st -= dt; if (e.st <= 0) { e.state = 'active'; burst(e.x, e.y, 10, e.boss ? '#ff5a4a' : '#9fffd8'); } continue; }
+    if (e.state === 'spawn') { e.st -= dt; if (e.st <= 0) { e.state = 'active'; if (!(PX.on && CL.arrive(e))) burst(e.x, e.y, 10, e.boss ? '#ff5a4a' : '#9fffd8'); } continue; }
     if (e.inv > 0 && e.inv < 5) e.inv -= dt;
     e.alpha = lerp(e.alpha, e.anim === 'vanish' ? 0 : 1, Math.min(1, dt * 9));
     if (e.chillT > 0) { e.chillT -= dt; if (e.chillT <= 0) e.chill = 0; }
@@ -443,7 +445,7 @@ function updateEnemies(dt) {
       if (e.dead) continue;
       const sp = e.speed * slow * (e.def.fly || e.boss ? 1 : hazSlow(e));
       if (e.mode === 'chase') { const a = navAng(e); e.facing = angTo(e, P); if (dist(e, P) > e.r + P.r + 4) { vx = Math.cos(a) * sp; vy = Math.sin(a) * sp; } }
-      else if (e.mode === 'keep') {
+      else if (e.mode === 'keep') { if (!e.boss && !e.mini) CL.flank(e);
         if (!e.def.fly && !e.boss && dist(e, P) > 120 && !seesPlayer(e, true)) { const a = navAng(e); e.facing = angTo(e, P); vx = Math.cos(a) * sp * 0.8; vy = Math.sin(a) * sp * 0.8; }   // 被柱子擋住視線就先繞出來
         else {
         const dd = dist(e, P), a = angTo(e, P), f = dd < e.keep - 60 ? -1 : dd > e.keep + 60 ? 1 : 0, sa = a + Math.PI / 2 * e.strafe;
@@ -485,7 +487,7 @@ function updateEnemies(dt) {
     for (let j = i + 1; j < es.length; j++) {
       const b = es[j]; if (b.dead || b.state === 'spawn') continue;
       const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01, m = a.r + b.r;
-      if (d < m) { const push = (m - d) / 2, ux = dx / d, uy = dy / d, wa = a.boss ? 0 : 1, wb = b.boss ? 0 : 1; a.x -= ux * push * wa; a.y -= uy * push * wa; b.x += ux * push * wb; b.y += uy * push * wb; }
+      if (d < m) { CL.bump(a, b); if (!b.dead && !a.dead) CL.bump(b, a); if (a.dead) break; if (b.dead) continue; const push = (m - d) / 2, ux = dx / d, uy = dy / d, wa = a.boss ? 0 : 1, wb = b.boss ? 0 : 1; a.x -= ux * push * wa; a.y -= uy * push * wa; b.x += ux * push * wb; b.y += uy * push * wb; }
     }
     // 與玩家
     if (P.dashT <= 0 && !P.dead && a.inv <= 0 && !a.thru) {   // thru：衝刺時直接從身上輾過，不把人推著走

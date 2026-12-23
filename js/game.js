@@ -477,12 +477,13 @@ function hurtPlayer(dmg, src, quiet) {
   const P = G.P; if (P.inv > 0 && !quiet && src && !P.dead && G.state === 'play' && (P.dashT > 0 || P.dsT > 0.08)) JX.dodge(src); if (P.inv > 0 || P.dead || G.state !== 'play') return false;
   if (!quiet && Math.random() < bv('ep_dodge') / 100) { floatText(P.x, P.y, '閃避', '#ffb347'); P.inv = 0.3; return false; }
   dmg *= 1 - ksv('dragon') / 100; if (SAVE.aid) dmg *= 1 - aidPct() / 100;   // 達努的庇佑
-  if (G.run) G.run.hurtBy = hurtName(src); G.hurtSrc = null;
+  if (G.run) G.run.hurtBy = hurtName(src); G.hurtWas = G.hurtSrc; G.hurtSrc = null;
   const fl = ksv('queen'); if (fl && G.room && !G.room.ksHit) { G.room.ksHit = true; dmg *= 1 - fl / 100; floatText(P.x, P.y - 34, '花冠', '#ffc8ec'); burst(P.x, P.y, 12, '#ffc8ec', { g: -120 }); }   // 每間房第一下由花冠擋掉大半
   dmg = Math.max(1, Math.round(dmg * (1 - bv('br_guard') / 100)));
   P.hp -= dmg; if (G.room) G.room.gHit = true; if (G.room && G.room.trial && G.room.trial.state === 'run') trialHurt(); P.inv = 0.5; G.hurtFlash = 1; shake(11); hitstop(0.09); Sfx.play('hurt'); buzz(45);
   floatText(P.x, P.y, '-' + dmg, '#ff5a5a', true); burst(P.x, P.y, 10, '#ff4a4a');
   P.hurtA = src ? angTo(P, src) : null; if (src) { const a = angTo(src, P); P.px += Math.cos(a) * 240; P.py += Math.sin(a) * 240; kick(a, 12); sparks(P.x, P.y, a, 8, '#ff7a6a', 520); }
+  CL.heroHit(src, dmg, quiet); if (!quiet) CL.cheer();
   const st = bv('ta_static');
   if (st) { let n = 0; for (const e of G.enemies) if (n < 4 && !e.dead && e.state !== 'spawn' && dist(e, P) < 280) { lightning(e, st); n++; } }
   const veil = ksv('cethlenn');
@@ -557,12 +558,13 @@ function foeGuard(e, dmg) {
 }
 function damageEnemy(e, dmg, o = {}) {
   if (e.dead || e.state === 'spawn' || e.inv > 0) return;
-  if (e.guardT > G.t || e.parryT > G.t || e.exT > G.t) dmg = foeGuard(e, dmg);
+  if (e.guardT > G.t || e.parryT > G.t || e.exT > G.t) dmg = foeGuard(e, dmg); else if (o.hit && CL.open(e)) dmg = CL.openHit(e, dmg);
   dmg = Math.max(1, Math.round(dmg));
   if (e.armor > 0) {
     e.armor -= dmg;
     if (e.armor <= 0) { e.hp += e.armor; e.armor = 0; floatText(e.x, e.y, '破甲', '#ffd76a', true); burst(e.x, e.y, 16, '#ffd76a'); stagger(e, 0.9, true); Sfx.play('explode'); if (PX.on) JX.armorBreak(e); }
   } else e.hp -= dmg;
+  if (o.hit && (e.boss || e.mini)) CL.poise(e, dmg, o);
   const el = HFX.elOfCol(o.color); e.kEl = el; e.kMv = o.mv || ''; e.kCut = o.cutA; JX.mark(e, el); e.hpG = Math.max(e.hpG || 0, e.hp + (e.armor > 0 ? 0 : dmg));   // 最後一擊是什麼，決定怎麼倒下
   if (G.t - (e.flT || -9) > (e.boss ? 0.2 : 0.13)) { e.flT = G.t; e.flash = e.boss ? 0.045 : o.crit || o.final ? 0.1 : 0.065; }   // 連打時不要整隻一直白著，才看得到牠在做什麼
   e.hpShow = 3; if (o.color) e.hitCol = o.color; if (o.ang !== undefined) e.hitAng = o.ang;
@@ -573,7 +575,7 @@ function damageEnemy(e, dmg, o = {}) {
   const heavy = e.boss || e.def.heavy || e.elite || e.armor > 0;
   if (o.kb && !e.boss && !(e.armor > 0)) { const k = o.kb * (heavy ? 0.35 : 1); e.kx += Math.cos(o.ang) * k; e.ky += Math.sin(o.ang) * k; if (o.slam) e.slamT = 0.6; }
   if (o.stagger && !heavy) stagger(e, 0.22);
-  if (e.hp <= 0) { if (e.onZero && e.onZero(e)) return; killEnemy(e); }
+  if (e.hp <= 0) { if (e.onZero && e.onZero(e)) { e.dn = e.po = 0; e.brk = false; return; } killEnemy(e); }
 }
 function killEnemy(e) {
   if (e.dead) return; e.dead = true; cancelTeles(e);
@@ -665,7 +667,7 @@ function updateZones(dt) {
 function shoot(e, a, speed, dmg, o = {}) {
   const R = e.r + (o.gap || 0);                               // gap：離身體多遠的地方生出來
   G.projs.push(Object.assign({ from: 'e', x: e.x + Math.cos(a) * R, y: e.y + Math.sin(a) * R, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: 9, dmg, life: 6, kind: 'orb', color: '#ff5a4a', z: 24, t: 0, by: e }, o));
-  const p = G.projs[G.projs.length - 1]; if (p.hold) p.hold0 = p.hold;
+  const p = G.projs[G.projs.length - 1]; if (p.hold) p.hold0 = p.hold; else CL.muzzle(e, a, p.color, R);
 }
 function updateProjs(dt) {
   const room = G.room, P = G.P;
@@ -695,9 +697,9 @@ function updateProjs(dt) {
       }
       if (p.life <= 0 && p.nova) frostNova(p.x, p.y, p.dmg);
     } else if (!P.dead && dist(p, P) < p.r + P.r * 0.7) {
-      if (hurtPlayer(p.dmg, p)) p.life = 0;
-    }
-    if (p.life <= 0 && (p.wall || p.from === 'e' || p.kind !== 'arrow')) burst(p.x, p.y, 4, p.color, { s1: 120, z: p.z, l1: 0.35 });
+      if (hurtPlayer(p.dmg, p)) { p.life = 0; p.struck = true; }
+    } else if (!p.nm) { const d = dist(p, P); if (p.nd !== undefined && d > p.nd) { if (p.nd < 52) CL.graze(p); p.nm = p.nd < 200; } p.nd = d; }
+    if (p.life <= 0 && p.from === 'e' && PX.on) CL.projEnd(p, p.struck); else if (p.life <= 0 && (p.wall || p.from === 'e' || p.kind !== 'arrow')) burst(p.x, p.y, 4, p.color, { s1: 120, z: p.z, l1: 0.35 });
   }
   G.projs = G.projs.filter(p => p.life > 0);
   if (G.projs.length > 260) G.projs.splice(0, G.projs.length - 260);
@@ -1001,7 +1003,7 @@ function update(rawDt) {
   for (const t of G.texts) { t.t += dt; t.z += 70 * dt; t.x += t.vx * dt; } G.texts = G.texts.filter(t => t.t < 0.8);
   for (const s of G.slashes) s.t += dt; G.slashes = G.slashes.filter(s => s.t < s.dur);
   for (const s of G.cuts) s.t += dt; G.cuts = G.cuts.filter(s => s.t < s.dur);
-  updateArrows(dt); updateRanger(dt); motionFx(dt); BFX.update(dt); HFX.update(dt); updateEvents(dt); updateTrials(dt);
+  updateArrows(dt); updateRanger(dt); motionFx(dt); BFX.update(dt); HFX.update(dt); CL.update(dt); updateEvents(dt); updateTrials(dt);
   for (const k of G.cracks || []) k.t += dt; if (G.cracks) G.cracks = G.cracks.filter(k => k.t < k.dur);
   for (const h of G.hits) h.t += dt; G.hits = G.hits.filter(h => h.t < h.dur);
   if (G.booms) { for (const b of G.booms) b.t += dt; G.booms = G.booms.filter(b => b.t < 1.4); }
