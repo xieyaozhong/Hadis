@@ -10,7 +10,8 @@ const OWNERS = [
   'epona', 'puca', 'bard', 'smith', 'pilgrim', 'ranger', 'seer', 'queen', 'beowulf', 'dullahan',
   'crom', 'dragon', 'cethlenn', 'balor',
   'beithir', 'ramhorn', 'oilliph', 'ddraig', 'caoranach', 'meiche',
-  'glaistig', 'scathach', 'greenknight', 'myrddin'
+  'glaistig', 'scathach', 'greenknight', 'myrddin',
+  'cerridwen', 'cernunnos', 'ogma', 'arianrhod', 'nuada', 'aengus'
 ];
 const POWERS = [
   'ta_atk', 'ta_spc', 'ta_dash', 'ta_cast', 'ta_chain', 'ta_static',
@@ -20,6 +21,14 @@ const POWERS = [
   'br_atk', 'br_spc', 'br_dash', 'br_cast', 'br_guard', 'br_defy',
   'ca_atk', 'ca_spc', 'ca_dash', 'ca_cast', 'ca_winter', 'ca_shatter',
   'ep_speed', 'ep_haste', 'ep_dash', 'ep_dodge', 'ep_cast', 'ep_gold',
+  'cw_atk', 'cw_spc', 'cw_dash', 'cw_cast', 'cw_burst', 'cw_brew',
+  'cn_atk', 'cn_spc', 'cn_dash', 'cn_cast', 'cn_pack', 'cn_thorn',
+  'og_atk', 'og_spc', 'og_dash', 'og_cast', 'og_share', 'og_weak',
+  'ar_atk', 'ar_spc', 'ar_dash', 'ar_cast', 'ar_moon', 'ar_tide',
+  'nu_atk', 'nu_spc', 'nu_dash', 'nu_cast', 'nu_ret', 'nu_king',
+  'ao_atk', 'ao_spc', 'ao_dash', 'ao_cast', 'ao_break', 'ao_swan',
+  'du_storm', 'du_skyspear', 'du_floe', 'du_ferry', 'du_kiss', 'du_sunmoon',
+  'du_aegis', 'du_boil', 'du_whitewolf', 'du_hunt', 'du_heartlock', 'du_kingmoon',
   'sword-wide', 'sword-swift', 'sword-leech', 'sword-big',
   'bow-triple', 'bow-pierce', 'bow-swift', 'bow-big',
   'spear-wide', 'spear-swift', 'spear-big', 'spear-leech',

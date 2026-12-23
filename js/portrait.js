@@ -508,7 +508,7 @@ const PT_ROWS = ['cael', 'dagda', 'taranis', 'manannan', 'morrigan', 'lugh', 'br
   'epona', 'puca', 'bard', 'smith', 'pilgrim', 'ranger', 'seer', 'queen', 'beowulf', 'dullahan',
   'crom', 'dragon', 'cethlenn', 'balor'];
 /* 第四章的龍類首領與後來加入的四位住民，頭像在另一張 faces2.webp */
-const PT_ROWS2 = ['beithir', 'ramhorn', 'oilliph', 'ddraig', 'caoranach', 'meiche', 'glaistig', 'scathach', 'greenknight', 'myrddin'];
+const PT_ROWS2 = ['beithir', 'ramhorn', 'oilliph', 'ddraig', 'caoranach', 'meiche', 'glaistig', 'scathach', 'greenknight', 'myrddin', 'cerridwen', 'cernunnos', 'ogma', 'arianrhod', 'nuada', 'aengus'];
 const PT_FRAMES = 'nsao';
 function ptFrame(ex) { return Math.max(0, PT_FRAMES.indexOf(ex)); }
 
@@ -562,7 +562,7 @@ function ptPixel(c, id) {
   try {
     const kit = PB.kit, f = (kit.FORMS[id] || [id])[0], A = kit.MA[f], s = A.frame(0, '_', 0, Object.assign({}, kit.PS['m_' + f]._)), k = Math.min(330 / s.width, 360 / s.height);
     c.save(); c.imageSmoothingEnabled = false; c.drawImage(s, 200 - s.width * k / 2, 420 - s.height * k, s.width * k, s.height * k); c.restore();
-  } catch (e) { }
+  } catch (e) { if (GODS[id]) drawIcon(c, id, 200, 220, 210, CAST[id].color); }   // 後來現身的神沒有場上的造型：先放祂的徽記
 }
 function portraitCanvas(id, ex = 'n', sheet = PT.sheets.get(id), cv = document.createElement('canvas')) {
   cv.width = PT.W * 2; cv.height = PT.H * 2;

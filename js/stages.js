@@ -221,10 +221,10 @@ function buildStage(room) {
   else if (room.type === 'hoard') {
     const h = room.hoard = { n: 0, sn: 0, st: 'sleep', t: 0, gold: 0, gems: [] }; h.dr = { x: W * 0.5, y: H * 0.36 }; for (const [x, y, r] of [[0, -8, 74], [-104, 4, 52], [108, 0, 48], [-180, 8, 34]]) room.pillars.push({ x: h.dr.x + x, y: h.dr.y + y, r, hide: true });
     const put = (n, near) => { for (let i = 0, g = 0; i < n && g < 300; g++) { const x = rand(90, W - 90), y = rand(110, H - 90), d = Math.hypot(x - h.dr.x, (y - h.dr.y) * 1.2); if (near ? d < 210 || d > 300 : d < 320) continue; if (Math.hypot(x - W + 120, y - H + 120) < 170 || room.pillars.some(p => Math.hypot(p.x - x, p.y - y) < p.r + 40) || h.gems.some(q => Math.hypot(q.x - x, q.y - y) < 74) || [[W * .3, 46], [46, H * .3], [W * .72, 46]].some(d => Math.hypot(d[0] - x, d[1] - y) < 100)) continue; h.gems.push({ x, y, k: 'pile', g: Math.round((near ? 11 : 6) * (1 + 0.3 * run.biome) * goldMul()), z: near ? 8 : 5, s: Math.random() }); i++; } };
-    put(5, true); put(7, false); const up = Object.keys(G.P.boons).length > 0; h.gems.push({ x: h.dr.x + 168, y: h.dr.y + 96, k: 'crown', z: 26, s: 0, reward: { type: 'boon', god: pick(MAIN_GODS), elite: true } }, { x: h.dr.x - 60, y: h.dr.y + 128, k: 'relic', z: 18, s: 0, reward: Math.random() < 0.5 && up ? { type: 'pom' } : { type: 'heart' } });
+    put(5, true); put(7, false); const up = Object.keys(G.P.boons).length > 0; h.gems.push({ x: h.dr.x + 168, y: h.dr.y + 96, k: 'crown', z: 26, s: 0, reward: { type: 'boon', god: runGod(), elite: true } }, { x: h.dr.x - 60, y: h.dr.y + 128, k: 'relic', z: 18, s: 0, reward: Math.random() < 0.5 && up ? { type: 'pom' } : { type: 'heart' } });
   }
 }
-function stageTrio(run) { const g1 = pick(MAIN_GODS), g2 = pick(MAIN_GODS.filter(g => g !== g1)), up = Object.keys(G.P.boons).length > 0; return [{ type: 'boon', god: g1, elite: true }].concat(trio([{ type: 'boon', god: g2 }, { type: 'heart' }, { type: 'gold', elite: true }, { type: 'dark', elite: true }].concat(up ? [{ type: 'pom' }] : [], run.hammers < 2 ? [{ type: 'hammer' }] : [])).slice(0, 2)); }
+function stageTrio(run) { const g1 = runGod(), g2 = runGod(g1), up = Object.keys(G.P.boons).length > 0; return [{ type: 'boon', god: g1, elite: true }].concat(trio([{ type: 'boon', god: g2 }, { type: 'heart' }, { type: 'gold', elite: true }, { type: 'dark', elite: true }].concat(up ? [{ type: 'pom' }] : [], run.hammers < 2 ? [{ type: 'hammer' }] : [])).slice(0, 2)); }
 function stagePrize(room, r, x, y) { room.gDone = true; room.pickup = { x, y, reward: r, t: 0 }; ringFx(x, y, 100, rewardColor(r), 0.6); }
 
 /* ---------- 妖精圓舞 ---------- */
@@ -246,7 +246,7 @@ function danceDone(room, ok, why) {
 }
 function danceNext(room) {
   const s = room.dance; if (s.round < 3) { danceRound(room); return; } s.st = 'done'; const n = s.score, x = room.W / 2, y = room.H * 0.47 + 60; banner(n === 3 ? '一步都沒錯' : n ? '舞散了' : '踩了一地的腳', `完成 ${n} / 3 輪`, '#f0b8ff', 2.2); if (n === 3) { gainRune(wantedRune(), 1, 1); fateSet('dance'); }
-  stagePrize(room, n >= 2 ? { type: 'boon', god: pick(MAIN_GODS), elite: true } : n === 1 ? { type: 'boon', god: pick(MAIN_GODS) } : { type: 'gold' }, x, y);
+  stagePrize(room, n >= 2 ? { type: 'boon', god: runGod(), elite: true } : n === 1 ? { type: 'boon', god: runGod() } : { type: 'gold' }, x, y);
 }
 
 /* ---------- 奪牛之路 ---------- */

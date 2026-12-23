@@ -229,7 +229,7 @@ const NPCS = {
   bard: { id: 'bard', name: '菲莉', title: '四處流浪的吟遊詩人', color: '#7fd8e8', kind: 'elf', hp: 0.9, dmg: 9, speed: 170, r: 17, keep: 300,
     greet: '旅人，要聽一首歌嗎？不收錢——今天心情好。', offer: { label: '聽菲莉彈一曲（回復 30% 生命）', cost: 0, fn: () => { healPlayer(G.P.maxHp * 0.3); Sfx.play('heal'); return '願歌聲替你縫好傷口。'; } },
     hit: ['哎！弦差點斷了！', '再碰我的琴一下，我就讓你聽聽什麼叫輓歌。'], say: ['好啊——那就聽我唱完這首戰歌！', '副歌來了！', '……這首……就唱到這裡……'],
-    loot: () => ({ notice: '菲莉留下了她的歌', reward: { type: 'boon', god: pick(MAIN_GODS), elite: true } }) },
+    loot: () => ({ notice: '菲莉留下了她的歌', reward: { type: 'boon', god: runGod(), elite: true } }) },
   smith: { id: 'smith', name: '格倫', title: '戈布紐的學徒鐵匠', color: '#ffb347', kind: 'raider', hp: 1.2, dmg: 12, speed: 125, r: 19,
     greet: '這把鎚子是我師父的。給點環幣，我替你的武器加點東西。', offer: { label: '請格倫鍛打武器（90 環幣：戈布紐之鎚）', cost: 90, fn: () => ({ reward: { type: 'hammer' } }) },
     hit: ['喂！看清楚，這裡是鍛爐，不是靶場！', '你再敲一下，我就拿你當鐵打。'], say: ['好，正好缺塊料。', '爐火，再熱一點！', '……鎚子……替我還給師父……'],
@@ -245,7 +245,7 @@ const NPCS = {
   ranger: { id: 'ranger', name: '艾斯琳', title: '仙丘的遊俠', color: '#b8f0a0', kind: 'elf', hp: 1, dmg: 10, speed: 210, r: 17, keep: 340,   // 不走邂逅門：在戰鬥房裡隨機出現（幫忙打、擋路、聊天）
     greet: '嘿，凱爾。別緊張，我不是來打你的——今天不是。',
     hit: ['喂！我是站在你這邊的！', '再碰我一下，我就把箭頭轉過來。'], say: ['好吧，讓你見識仙丘的箭。', '你比我想的還能打嘛。', '……我認輸。這次。'],
-    loot: () => ({ notice: '艾斯琳丟下一個箭袋就跑了', reward: { type: 'boon', god: pick(MAIN_GODS), elite: true } }) },
+    loot: () => ({ notice: '艾斯琳丟下一個箭袋就跑了', reward: { type: 'boon', god: runGod(), elite: true } }) },
   /* 以前是菁英，現在各自守在一層：打三下還是會翻臉，用的還是原本那套招式 */
   glaistig: { id: 'glaistig', name: '格拉斯提格', title: '替人看牛的綠衣女', color: '#9be86b', kind: 'selkie', hp: 1, dmg: 9, speed: 215, r: 17, keep: 240,
     greet: '擠奶的人都會留一碗給我。你呢，你留了什麼？', offer: { label: '倒一碗牛奶給格拉斯提格（20 環幣：這一層每清一間房回復 8% 生命）', cost: 20, fn: () => { G.run.milk = G.run.biome; Sfx.play('heal'); return '……碗底舔乾淨了。這一層的路，我替你看著。'; } },
@@ -256,16 +256,16 @@ const NPCS = {
     hit: ['出手前肩膀先動了。再來。', '好，你想要的不是上課，是考試。'], say: ['我的考試，只有一題：活下來。', '鮭魚躍、雷霆擊——還有，迦耶伯格。', '……好。你可以出師了。'],
     loot: () => ({ notice: '斯卡哈把矛橫過來，讓你過去', reward: { type: 'hammer', elite: true } }) },
   greenknight: { id: 'greenknight', name: '綠騎士', title: '等人還他一斧的巨人', color: '#7ad87a', kind: 'fomor', hp: 1.15, dmg: 12, speed: 145, r: 20,
-    greet: '來玩個遊戲：你砍我一斧，下一間房，我還你一斧。', offer: { label: '砍綠騎士一斧（立刻得到菁英祝福；下一間房換他砍你）', cost: 0, fn: () => { G.run.axe = 1; Sfx.play('cleave'); shake(8); flashScreen('#7ad87a', 0.35, 0.4); return { reward: { type: 'boon', god: pick(MAIN_GODS), elite: true }, say: '（頭滾到地上，還在笑。）「好斧法！下一間房，別躲。」' }; } },
+    greet: '來玩個遊戲：你砍我一斧，下一間房，我還你一斧。', offer: { label: '砍綠騎士一斧（立刻得到菁英祝福；下一間房換他砍你）', cost: 0, fn: () => { G.run.axe = 1; Sfx.play('cleave'); shake(8); flashScreen('#7ad87a', 0.35, 0.4); return { reward: { type: 'boon', god: runGod(), elite: true }, say: '（頭滾到地上，還在笑。）「好斧法！下一間房，別躲。」' }; } },
     hit: ['哈！這一下不算，要用斧頭。', '第三下，就輪到我了。'], say: ['規矩是你先壞的！', '（頭掉了。他彎腰撿起頭，頭還在笑。）', '……明年……這一天……'],
-    loot: () => { const n = Math.round(45 * (1 + 0.3 * G.run.biome)); G.run.gold += n; G.run.axe = 0; return { notice: '+' + n + ' 環幣', reward: { type: 'boon', god: pick(MAIN_GODS), elite: true } }; } },
+    loot: () => { const n = Math.round(45 * (1 + 0.3 * G.run.biome)); G.run.gold += n; G.run.axe = 0; return { notice: '+' + n + ' 環幣', reward: { type: 'boon', god: runGod(), elite: true } }; } },
   myrddin: { id: 'myrddin', name: '米爾丁', title: '看見雙龍的瘋預言者', color: '#7ad8ff', kind: 'druid', hp: 1.05, dmg: 11, speed: 140, r: 17, keep: 290,
     greet: '噓。底下那個在翻身。……你要不要先聽結局？', offer: { label: '聽米爾丁說結局（知道最深處是哪條龍，對牠的傷害 +15%）', cost: 0, fn: () => { const d = bossDef(); G.run.omen = d.id; Sfx.play('dark'); notice('最深處等著你的是：' + d.name, '#7ad8ff'); return pick(['我看見了，是' + d.name + '。記住牠喘氣的時候——每一條龍都要喘氣。', d.name + '！哈哈，牠也看見你了。沒關係，牠看見的是輸掉的那一次。']); } },
     hit: ['你還沒打我，我已經痛了三天了！', '這一下我記得！下一下我也記得！'], say: ['紅的、白的、紅的……牠們要開始了！', '我看見你倒下，還看見你站起來——好吵！', '……結局我早就說過了……你都沒在聽……'],
     loot: () => { const r = G.run; r.keys += 2; r.omen = bossDef().id; Sfx.play('dark'); return { notice: '+2 銀枝　你聽見了結局', reward: { type: 'pom', elite: true } }; } },
   puca: { id: 'pucabeast', name: '普卡．真身', title: '翻臉的妖精商人', color: '#ffd76a', kind: 'kelpie', hp: 1.15, dmg: 11, speed: 190, r: 24, keep: 260, merchant: true,
     hit: ['喂喂喂！打商人是要加價的！', '再一下……我就不做生意了，我做別的。'], say: ['嘿嘿嘿……做不成生意，就換個身體跟你算帳！', '黑馬、山羊、還是老鷹——你選一個怎麼死！', '……好啦好啦……錢袋給你……下次照價算……'],
-    loot: () => { const r = G.run, n = Math.round(80 * (1 + 0.3 * r.biome)); r.gold += n; r.keys += 1; G.room.shop = null; return { notice: '普卡的錢袋：+' + n + ' 環幣　+1 銀枝', reward: { type: 'boon', god: pick(MAIN_GODS), elite: true } }; } }
+    loot: () => { const r = G.run, n = Math.round(80 * (1 + 0.3 * r.biome)); r.gold += n; r.keys += 1; G.room.shop = null; return { notice: '普卡的錢袋：+' + n + ' 環幣　+1 銀枝', reward: { type: 'boon', god: runGod(), elite: true } }; } }
 };
 /* 每一層的住民：妖精塚、俯伏之原、玻璃塔、龍眠之淵各兩位，只會在自己那一層遇見 */
 const LAYER_NPC = [['bard', 'glaistig'], ['smith', 'scathach'], ['seer', 'greenknight'], ['pilgrim', 'myrddin']];

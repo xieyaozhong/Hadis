@@ -25,7 +25,7 @@ function powerArt(id, name, icon, color, mode) {
 function powerEntry(cd) {
   const { boon, hammer } = cd.look;
   const id = boon || G.P.weapon + '-' + hammer;
-  const source = boon ? GODS[BOON_BY_ID[boon].god].name : '戈布紐之鎚';
+  const bd = boon && BOON_BY_ID[boon], source = bd ? (bd.duo ? duoNames(bd) : `${GODS[bd.god].name}　·　${WAYS[bd.god]}`) : '戈布紐之鎚';
   const art = mode => powerArt(id, cd.name, cd.icon, cd.color, mode);
   const details = `<div class="relic-source">${source}　·　${cd.tag}</div><p>${cd.desc}</p>`;
   return { id, art, name: cd.name, color: cd.color, details };
@@ -111,7 +111,7 @@ const UI = {
       this.el.querySelector('[data-act=library]')?.focus({ preventScroll: true });
     };
     const books = {
-      boons: BOONS.map(def => ({ def, group: def.god, id: def.id })),
+      boons: BOONS.map(def => ({ def, group: def.duo ? 'duo' : def.god, id: def.id })).sort((a, b) => (a.group === 'duo') - (b.group === 'duo')),
       hammers: WEAPON_ORDER.flatMap(group => HAMMERS[group].map(def => ({ def, group, id: group + '-' + def.id })))
     };
     const defaults = { boons: god, hammers: player?.weapon || SAVE.weapon };
@@ -128,7 +128,7 @@ const UI = {
       screen.querySelector('.pc-total').textContent = list.length + (boons ? ' 項祝福' : ' 項強化');
       for (const b of screen.querySelectorAll('[data-act=shelf]')) b.setAttribute('aria-pressed', b.dataset.section === section);
       screen.querySelector('.pc-groups').innerHTML = groups.map(id => {
-        const src = boons ? GODS[id] : WEAPONS[id];
+        const src = boons ? godInfo(id) : WEAPONS[id];
         return `<button data-act="group" data-id="${id}" style="--c:${src.color}">${boons ? this.img(id, src.color) : itemArt(id, 'small')}${src.name}</button>`;
       }).join('');
       active = null;
@@ -183,8 +183,8 @@ const UI = {
       for (const b of screen.querySelectorAll('[data-act=rarity]')) b.setAttribute('aria-pressed', +b.dataset.i === rarity);
     }
     function select(item) {
-      const { def, id, group } = item, src = def.god ? GODS[group] : WEAPONS[group];
-      const art = (entry, mode) => powerArt(entry.id, entry.def.name, def.god || 'hammer', src.color, mode);
+      const { def, id, group } = item, src = def.god ? godInfo(group) : WEAPONS[group];
+      const art = (entry, mode) => powerArt(entry.id, entry.def.name, def.god ? group : 'hammer', src.color, mode);
       if (active?.group !== group) {
         screen.style.setProperty('--c', src.color);
         for (const b of screen.querySelectorAll('[data-act=group]')) b.setAttribute('aria-pressed', b.dataset.id === group);
@@ -199,9 +199,9 @@ const UI = {
       itemHalo(screen, src.color);
       screen.querySelector('.cx-step span').textContent = `${String(list.indexOf(item) + 1).padStart(2, '0')} / ${list.length}`;
       screen.querySelector('.pc-copy h2').textContent = def.name;
-      const tag = def.god ? SLOT_NAME[def.slot] + (def.fixed ? '　·　固定效果' : '') : '武器強化';
+      const tag = def.duo ? '兩位神的祝福都有時才會出現' : def.god ? WAYS[group] + '　·　' + SLOT_NAME[def.slot] + (def.fixed ? '　·　固定效果' : '') : '武器強化';
       const held = owned ? '本輪持有' + (def.god && !def.fixed ? `　${RARITY[rarity].name} Lv.${lv}` : '') : '';
-      screen.querySelector('.pc-meta').innerHTML = `${src.name}　·　${tag}${held ? `<span>${held}</span>` : ''}`;
+      screen.querySelector('.pc-meta').innerHTML = `${def.duo ? duoNames(def) : src.name}　·　${tag}${held ? `<span>${held}</span>` : ''}`;
       for (const b of screen.querySelectorAll('.pc-tiles button')) b.setAttribute('aria-pressed', b.dataset.id === id);
       effect();
       screen.scrollTop = 0;
@@ -538,11 +538,13 @@ const UI = {
     const g = GODS[god], first = this._metNow === god, line = first ? g.quote : pick(SCRIPT.godLines[god]); this._metNow = null;
     const cards = opts.map(o => {
       if (o.kind === 'up') { const b = o.boon, nv = boonVal({ def: b.def, rarity: b.rarity, lv: b.lv + 1 }); return { icon: god, color: g.color, cls: RARITY[b.rarity].cls, name: b.def.name, tag: `升級　Lv.${b.lv} → Lv.${b.lv + 1}`, desc: b.def.desc(nv), look: { boon: b.def.id, rarity: b.rarity, lv: b.lv + 1 }, pick: () => { b.lv++; HFX.gain({ boon: b.def.id, up: 1 }); } }; }
-      const d = o.def, v = boonVal({ def: d, rarity: o.rarity, lv: 1 });
+      const d = o.def, v = boonVal({ def: d, rarity: o.rarity, lv: o.lv || 1 });
+      if (d.duo) return { icon: 'duo', color: DUO.color, cls: 'r3', name: d.name, tag: `雙神祝福　·　${duoNames(d)}`, desc: d.desc(v), look: { boon: d.id, rarity: 0, lv: 1 }, pick: () => { addBoon(d.id, 0); fateSet('duo_' + d.id); HFX.gain({ boon: d.id }); } };
+      if (o.kind === 'swap') return { icon: god, color: g.color, cls: RARITY[o.rarity].cls, name: d.name, tag: `替換　·　${RARITY[o.rarity].name}　·　${SLOT_NAME[d.slot]}`, desc: d.desc(v) + `<br><i class="swap">換掉${GODS[o.old.def.god].name}的「${o.old.def.name}」${o.lv > 1 ? '，等級保留 Lv.' + o.lv : ''}</i>`, look: { boon: d.id, rarity: o.rarity, lv: 1 }, pick: () => { addBoon(d.id, o.rarity); G.P.boons[d.id].lv = o.lv; HFX.gain({ boon: d.id }); } };
       return { icon: god, color: g.color, cls: RARITY[o.rarity].cls, name: d.name, tag: `${d.fixed ? '特殊' : RARITY[o.rarity].name}　·　${SLOT_NAME[d.slot]}`, desc: d.desc(v), look: { boon: d.id, rarity: d.fixed ? 0 : o.rarity, lv: 1 }, pick: () => { addBoon(d.id, o.rarity); HFX.gain({ boon: d.id }); } };
     });
     Sfx.play('boon');
-    this.choice(`<div class="god" style="--c:${g.color}">${portraitAvatar(god, 's', 'av god-av')}<h3>${g.name}的祝福</h3><span class="sub">${g.title}</span><p class="quote">「${line}」</p></div>`, cards, done);
+    this.choice(`<div class="god" style="--c:${g.color}">${portraitAvatar(god, 's', 'av god-av')}<h3>${g.name}的祝福</h3><span class="sub">${g.title}　·　<b class="way">${WAYS[god]}</b></span><p class="quote">「${line}」</p></div>`, cards, done);
   },
   pomChoice(opts, done) {
     const cards = opts.map(b => { const g = GODS[b.def.god], nv = boonVal({ def: b.def, rarity: b.rarity, lv: b.lv + 1 }); return { icon: b.def.god, color: g.color, cls: RARITY[b.rarity].cls, name: b.def.name, tag: `Lv.${b.lv} → Lv.${b.lv + 1}`, desc: b.def.desc(nv), look: { boon: b.def.id, rarity: b.rarity, lv: b.lv + 1 }, pick: () => { b.lv++; HFX.gain({ boon: b.def.id, up: 1 }); } }; });
@@ -570,18 +572,19 @@ const UI = {
       return `<div class="item r1" style="--c:${entry.color}">${entry.art()}<div class="info"><b>${h.name}</b><p>${h.desc}</p>${PX.on ? `<small class="see">${HFX.gainText({ hammer: h.id })}</small>` : ''}</div></div>`;
     }).join('');
     const boons = Object.values(P.boons).map(b => {
-      const g = GODS[b.def.god], slot = SLOT_NAME[b.def.slot], desc = b.def.desc(boonVal(b));
-      const entry = powerEntry({ name: b.def.name, tag: `${slot}　·　${b.def.fixed ? '特殊' : RARITY[b.rarity].name + ' Lv.' + b.lv}`, desc, icon: b.def.god, color: g.color, look: { boon: b.def.id } });
+      const duo = b.def.duo, g = duo ? { name: duoNames(b.def), color: DUO.color } : GODS[b.def.god], slot = duo ? '雙神祝福' : SLOT_NAME[b.def.slot], desc = b.def.desc(boonVal(b));
+      const entry = powerEntry({ name: b.def.name, tag: `${slot}　·　${b.def.fixed ? '特殊' : RARITY[b.rarity].name + ' Lv.' + b.lv}`, desc, icon: duo ? 'duo' : b.def.god, color: g.color, look: { boon: b.def.id } });
       powers.push(entry);
       return `<div class="item ${RARITY[b.rarity].cls}" style="--c:${g.color}">${entry.art()}<div class="info"><b>${b.def.name}${b.lv > 1 ? ' <em>Lv.' + b.lv + '</em>' : ''}</b><span class="sub">${g.name}　·　${slot}</span><p>${desc}</p>${PX.on ? `<small class="see">${HFX.gainText({ boon: b.def.id })}</small>` : ''}</div></div>`;
     }).join('');
+    const ways = Object.fromEntries(runWays()), seen = run.gods || [], gods = seen.concat(Object.keys(ways).filter(w => !seen.includes(w))).map(id => `<span class="wg ${ways[id] ? 'on' : ''}" style="--c:${GODS[id].color}">${this.img(id, GODS[id].color)}${WAYS[id]}${ways[id] ? '<b>' + ways[id] + '</b>' : ''}</span>`).join('');   // 這一輪眷顧你的神，與你拿了幾個
     const k = run.ks, kd = k && KS_BY[k.who], ksRow = kd ? `<div class="item ks" style="--c:${CAST[k.who].color}">${itemArt(k.who, 'small')}<div class="info"><b class="ksn">${kd.name}</b><span class="sub">信物．${CAST[k.who].name}的回禮．第 ${k.rank} 級</span><p>${kd.desc(k.v)}</p></div></div>` : '';
     this.show('list', `<h3>暫停</h3><p class="para c">${BIOMES[run.biome].name}　第 ${run.roomNo} 間　·　${itemArt(P.weapon, 'small')}${WEAPONS[P.weapon].name}</p>${PX.on ? '<div class="lkb big"><canvas class="lk" width="56" height="54"></canvas></div>' : ''}
       ${run.route ? `<div class="route">${routeNodes().map(n => `<span class="${n.cur ? 'cur' : ''} ${n.done ? 'done' : ''} ${n.elite ? 'el' : ''}" style="--c:${n.col}">${n.icon ? this.img(n.icon, n.col) : ''}</span>`).join('')}</div>` : ''}
       <button class="btn primary" data-act="resume">繼續</button>
       ${window.BT ? '' : '<button class="btn" data-act="leave">離開，下次再繼續<small>會從這間房的門口重新開始</small></button>'}
       <div class="row"><button class="btn ghost" data-act="settings">設定</button><button class="btn ghost danger" data-act="quit">放棄</button></div>
-      <h4 class="pc-owned">祝福與武器強化<button class="pc-link" data-act="library">完整圖鑑 ›</button></h4><div class="items">${ksRow}${boons || mods ? mods + boons : '<p class="para c">尚未獲得祝福或強化。</p>'}</div>`, {
+      <h4 class="pc-owned">祝福與武器強化<button class="pc-link" data-act="library">完整圖鑑 ›</button></h4>${gods ? `<p class="para c wl">這一輪眷顧你的神</p><div class="ways">${gods}</div>` : ''}<div class="items">${ksRow}${boons || mods ? mods + boons : '<p class="para c">尚未獲得祝福或強化。</p>'}</div>`, {
       library: () => this.powerCodex('boons', {
         origin: '返回暫停', startId: Object.keys(P.boons)[0], restore: () => this.pause()
       }),

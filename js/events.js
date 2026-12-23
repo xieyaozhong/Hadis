@@ -70,7 +70,7 @@ const EV_POST = {
   ring(room) {
     const p = eventSpot(room); room.objs.push({ kind: 'ring', x: p.x, y: p.y, r: 46, label: '踏進仙女環', fn: o => {
       o.used = true; ringFx(o.x, o.y, 130, '#f0b8ff', 0.6); burst(o.x, o.y, 24, '#f0b8ff', { s1: 160, vz1: 240 }); Sfx.play('boon');
-      if (Math.random() < 0.5) { room.pickup = { x: o.x, y: o.y, reward: { type: 'boon', god: pick(MAIN_GODS), elite: true }, t: 0 }; notice('仙子們祝福了你', '#f0b8ff'); }
+      if (Math.random() < 0.5) { room.pickup = { x: o.x, y: o.y, reward: { type: 'boon', god: runGod(), elite: true }, t: 0 }; notice('仙子們祝福了你', '#f0b8ff'); }
       else {
         notice('仙子們在惡作劇！', '#f0b8ff'); const n = 4 + G.run.biome;
         for (let i = 0; i < n; i++) { const a = i / n * TAU, e = spawnEnemy('wisp', o.x + Math.cos(a) * 160, o.y + Math.sin(a) * 160, {}); e.state = 'active'; }
@@ -90,7 +90,7 @@ const EV_POST = {
   },
   riddle(room) {
     const p = eventSpot(room), q = pick(RIDDLES); room.objs.push({ kind: 'riddle', x: p.x, y: p.y, r: 22, label: '閱讀奧格姆石碑', fn: o => { o.used = true; UI.riddle(q, ok => {
-      if (ok) { fateAdd('riddle'); room.pickup = { x: o.x, y: o.y + 70, reward: Math.random() < 0.5 ? { type: 'boon', god: pick(MAIN_GODS), elite: true } : { type: 'pom' }, t: 0 }; gainRune(wantedRune(), 1); ringFx(o.x, o.y, 110, '#8ad0ff', 0.5); notice('石碑的刻痕亮了起來', '#8ad0ff'); }
+      if (ok) { fateAdd('riddle'); room.pickup = { x: o.x, y: o.y + 70, reward: Math.random() < 0.5 ? { type: 'boon', god: runGod(), elite: true } : { type: 'pom' }, t: 0 }; gainRune(wantedRune(), 1); ringFx(o.x, o.y, 110, '#8ad0ff', 0.5); notice('石碑的刻痕亮了起來', '#8ad0ff'); }
       else { o.cracked = true; hurtPlayer(Math.round(G.P.maxHp * 0.1), null, true); shake(6); notice('石碑裂開了，碎石打在你身上', '#ff9a8a'); }
     }); } });
   },

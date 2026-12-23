@@ -193,6 +193,7 @@ function slotGod(s) { const b = G.P.slots[s]; return b ? b.def.god : null; }
 function slotVal(s) { const b = G.P.slots[s]; return b ? boonVal(b) : 0; }
 function addBoon(id, rarity) {
   const P = G.P, def = BOON_BY_ID[id]; const b = { def, rarity: def.fixed ? 0 : rarity, lv: 1 };
+  if (def.slot !== 'passive' && P.slots[def.slot]) delete P.boons[P.slots[def.slot].def.id];   // 換祝福：同一欄位原本那個就沒了
   P.boons[id] = b; if (def.slot !== 'passive') P.slots[def.slot] = b;
   if (id === 'br_defy') P.defy++;
   if (id === 'ep_dash') { P.dashMax++; P.dashes++; }
@@ -220,7 +221,7 @@ function rollRarity(elite, god) {
 }
 function rollBoons(god, elite) {
   const P = G.P, out = [];
-  const fresh = shuffle(BOONS.filter(b => b.god === god && !P.boons[b.id] && (b.slot === 'passive' || !P.slots[b.slot])));
+  const fresh = shuffle(BOONS.filter(b => b.god === god && !b.duo && !P.boons[b.id] && boonFits(b) && (b.slot === 'passive' || !P.slots[b.slot])));
   fresh.sort((a, b) => (a.slot === 'passive') - (b.slot === 'passive'));
   // 至少保留一個核心祝福在前，其餘打亂
   const first = fresh.length && fresh[0].slot !== 'passive' ? [fresh.shift()] : [];
@@ -231,6 +232,11 @@ function rollBoons(god, elite) {
     const owned = shuffle(Object.values(P.boons).filter(b => b.def.god === god && !b.def.fixed));
     for (const b of owned) { if (out.length >= 3) break; out.push({ kind: 'up', boon: b }); }
   }
+  /* 欄位都被別的神佔滿了：可以換成這位神的，稀有度不會比原本低，等級也留著 */
+  const swaps = shuffle(BOONS.filter(b => b.god === god && !b.duo && b.slot !== 'passive' && P.slots[b.slot] && P.slots[b.slot].def.god !== god)).map(d => ({ kind: 'swap', def: d, old: P.slots[d.slot], rarity: Math.max(P.slots[d.slot].rarity, rollRarity(elite, god)), lv: P.slots[d.slot].lv }));
+  while (out.length < 3 && swaps.length) out.push(swaps.shift());
+  if (swaps.length && out.length === 3 && !out.some(o => o.kind === 'swap' || o.kind === 'new' && o.def.slot !== 'passive') && Math.random() < 0.6) out[2] = swaps.shift();
+  const duo = duoFor(god); if (duo && Math.random() < (elite ? 0.9 : 0.6)) out[Math.min(2, out.length)] = { kind: 'new', def: duo, rarity: 0 };   // 雙神祝福
   return shuffle(out);
 }
 function rollPoms() { return shuffle(Object.values(G.P.boons).filter(b => !b.def.fixed)).slice(0, 3); }
@@ -286,9 +292,9 @@ function deflect(test) {
   let n = 0;
   for (const p of G.projs) {
     if (p.from !== 'e' || !test(p)) continue;
-    p.from = 'p'; p.vx *= -1.3; p.vy *= -1.3; p.dmg = p.dmg * 4 + 10; p.slot = null; p.color = '#f3dca0'; p.hit = new Set(); p.life = 2; p.pierce = 0; n++;
+    p.from = 'p'; p.vx *= -1.3; p.vy *= -1.3; p.dmg = (p.dmg * 4 + 10) * (bv('du_aegis') ? 1.5 : 1); p.slot = null; p.color = '#f3dca0'; p.hit = new Set(); p.life = 2; p.pierce = 0; n++;
   }
-  if (n) { Sfx.play('crit'); burst(G.P.x, G.P.y, 6, '#f3dca0'); }
+  if (n) { Sfx.play('crit'); burst(G.P.x, G.P.y, 6, '#f3dca0'); if (bv('du_aegis')) DV.shield(2 * n); }
 }
 /* 每一招連段的手感：fx＝刀光樣式、dir＝揮的方向、sfx＝揮空的聲音、cut＝敵人身上的斬痕方向（tan 沿刀路、ray 沿出手方向）
  * stop／shake／kick＝命中時的頓幀、震動、鏡頭頓挫；delay＝先蓄一下才判定（下劈、雙掌）；twin＝第二段的間隔 */
@@ -386,7 +392,7 @@ function doSpecial() {
     const a = P.aim; P.px = Math.cos(a) * sp.lunge; P.py = Math.sin(a) * sp.lunge; P.inv = Math.max(P.inv, 0.22);
     after(0.12, () => { if (!G.P.dead) { swing(a, sp.range * (big ? 1.5 : 1), sp.arc, sp.dmg * (big ? 1.5 : 1), 'special', { mv: 'spc', ang: a, kb: 380, final: true, fx: 'palm', cut: 'ray', shake: 10, kick: 12, sfx: 'swC' }); if (PX.on) { HFX.land(P.x + Math.cos(a) * 70, P.y + Math.sin(a) * 70, a, 'special', true); if (big) HFX.nova(P.x + Math.cos(a) * 60, P.y + Math.sin(a) * 60, 130, true); } else boomFx(P.x + Math.cos(a) * 70, P.y + Math.sin(a) * 70, 110, col); } });
   }
-  P.spcCd = sp.cd; P.swingT = 1; P.slowT = 0.16; P.atkAt = G.t; P.gainT = undefined; P.finAt = P.weapon === 'fists' || P.weapon === 'bow' ? undefined : G.t;
+  DV.special(P.aim); P.spcCd = sp.cd; P.swingT = 1; P.slowT = 0.16; P.atkAt = G.t; P.gainT = undefined; P.finAt = P.weapon === 'fists' || P.weapon === 'bow' ? undefined : G.t;
 }
 function startDash(dx, dy) {
   const P = G.P; P.dashes--; P.dashN = (P.dashN || 0) + 1; P.atkCd = Math.min(P.atkCd, DASH_TIME * 0.9); /* 衝刺會取消收招 */ P.dashT = DASH_TIME; P.dashDx = dx; P.dashDy = dy; P.inv = Math.max(P.inv, DASH_TIME + 0.09); P.dashHit = new Set();
@@ -395,10 +401,10 @@ function startDash(dx, dy) {
   if (g === 'taranis') { let n = 0; for (const e of G.enemies) { if (n < 4 && !e.dead && e.state !== 'spawn' && dist(e, P) < 190 + e.r) { lightning(e, v); n++; } } ringFx(P.x, P.y, 190, GODS.taranis.color, 0.25); }
   if (g === 'morrigan') G.zones.push({ from: 'p', kind: 'rift', x: P.x, y: P.y, r: 72, dur: 2.2, t: 0, tick: 0.25, acc: 0, dmg: v });
   if (g === 'lugh') P.huntT = 1.5 + DASH_TIME;
-  burst(P.x, P.y, 8, g ? GODS[g].color : '#ff9a7a', { s1: 120, vz1: 100 });
+  DV.dash(g, v); burst(P.x, P.y, 8, g ? GODS[g].color : '#ff9a7a', { s1: 120, vz1: 100 });
 }
 function dashContact() {
-  const P = G.P, g = slotGod('dash'), v = slotVal('dash');
+  const P = G.P, g = slotGod('dash'), v = slotVal('dash'); if (DV.dashMove(g, v)) return;
   if (g !== 'manannan' && g !== 'brigid') return;
   const a = Math.atan2(P.dashDy, P.dashDx);
   for (const e of G.enemies) {
@@ -408,7 +414,7 @@ function dashContact() {
   if (g === 'brigid') deflect(p => dist(p, P) < 64);
 }
 function endDash() {
-  const P = G.P; P.dashRegen = 0; P.dsT = 0.16;
+  const P = G.P; P.dashRegen = 0; P.dsT = 0.16; DV.dashEnd(slotGod('dash'), slotVal('dash'));
   if (slotGod('dash') === 'cailleach') {
     const v = slotVal('dash');
     for (const e of G.enemies) if (!e.dead && dist(e, P) < 135 + e.r) hitEnemy(e, v, null, { chill: 3, color: GODS.cailleach.color });
@@ -418,6 +424,7 @@ function endDash() {
 function doCast() {
   const P = G.P; P.cast--; P.castAt = G.t; const g = slotGod('cast'), v = slotVal('cast');
   autoAim(680); const a = P.aim; Sfx.play('cast'); if (PX.on) HFX.cast(P, a);
+  if (DV.cast(g, v, a)) return;
   if (g === 'taranis') {
     const e = nearestEnemy(P, 620); const tx = e ? e.x : P.x + Math.cos(a) * 280, ty = e ? e.y : P.y + Math.sin(a) * 280;
     addTele({ from: 'p', type: 'circle', x: tx, y: ty, r: 135, delay: 0.3, color: GODS.taranis.color, onDone() {
@@ -500,12 +507,12 @@ function hurtPlayer(dmg, src, quiet) {
   dmg *= 1 - ksv('dragon') / 100; if (P.hp <= P.maxHp * 0.5) dmg *= 1 - ksv('ddraig') / 100; if (P.hp <= P.maxHp * 0.3) dmg *= 1 - ksv('greenknight') / 100; if (SAVE.aid) dmg *= 1 - aidPct() / 100;   // 綠絲腰帶、達努的庇佑
   if (G.run) G.run.hurtBy = hurtName(src); G.hurtWas = G.hurtSrc; G.hurtSrc = null;
   const fl = ksv('queen'); if (fl && G.room && !G.room.ksHit) { G.room.ksHit = true; dmg *= 1 - fl / 100; floatText(P.x, P.y - 34, '花冠', '#ffc8ec'); burst(P.x, P.y, 12, '#ffc8ec', { g: -120 }); }   // 每間房第一下由花冠擋掉大半
-  dmg = Math.max(1, Math.round(dmg * (1 - bv('br_guard') / 100)));
+  dmg = Math.max(1, Math.round(DV.weaken(dmg, src) * (1 - bv('br_guard') / 100))); if (!quiet || dmg > 1) { dmg = DV.block(dmg, src, quiet); if (!dmg) return true; }   // 心軟、鎖鍊讓牠變弱；銀盾先擋
   P.hp -= dmg; if (G.room) G.room.gHit = true; if (G.room && G.room.trial && G.room.trial.state === 'run') trialHurt(); P.inv = 0.5; G.hurtFlash = 1; shake(11); hitstop(0.09); Sfx.play('hurt'); buzz(45);
   floatText(P.x, P.y, '-' + dmg, '#ff5a5a', true); burst(P.x, P.y, 10, '#ff4a4a');
   P.hurtA = src ? angTo(P, src) : null; if (src) { const a = angTo(src, P); P.px += Math.cos(a) * 240; P.py += Math.sin(a) * 240; kick(a, 12); sparks(P.x, P.y, a, 8, '#ff7a6a', 520); }
   CL.heroHit(src, dmg, quiet); if (!quiet) CL.cheer();
-  const st = bv('ta_static');
+  DV.hurt(src); const st = bv('ta_static');
   if (st) { let n = 0; for (const e of G.enemies) if (n < 4 && !e.dead && e.state !== 'spawn' && dist(e, P) < 280) { lightning(e, st); n++; } }
   const veil = ksv('cethlenn');
   if (veil && P.hp > 0 && P.hp / P.maxHp < 0.3 && G.run.ksVeil !== G.run.biome) {   // 預言之紗：每層一次
@@ -560,6 +567,7 @@ function hitEnemy(e, base, slot, o = {}) {
   else if (god === 'brigid') mult += sv / 100;
   else if (god === 'lugh') { crit += sv / 100; if (slot === 'special') mult += 0.2; }
   else if (god === 'cailleach') { flat += sv; chill += slot === 'special' ? 2 : 1; }
+  { const q = DV.pre(e, slot, god, sv, o); mult += q[0]; crit += q[1]; kb += q[2]; }
   mult += Math.min(10, P.blood) * bv('mo_blood') / 100;
   if (e.chill > 0) mult += bv('ca_winter') / 100;
   const back = SAVE.mirror.back || 0;
@@ -567,7 +575,7 @@ function hitEnemy(e, base, slot, o = {}) {
   let dmg = (base + flat) * mult, isCrit = false;
   if (crit > 0 && Math.random() < crit) { dmg *= 2.5 + bv('lu_crit') / 100; isCrit = true; }
   damageEnemy(e, dmg, { crit: isCrit, ang: o.ang !== undefined ? o.ang : angTo(P, e), kb, color: o.color || (god ? GODS[god].color : null), stagger: true, slam: kb > 300, final: o.final, hit: !o.soft, mv: o.mv, ctr: o.ctr, cutA: o.cut === 'tan' ? (o.ang || 0) + Math.PI / 2 - 0.5 * (P.swingDir || 1) : o.mv === 'smash' || o.cut === 'up' ? -Math.PI / 2 + 0.12 : (o.ang || 0) + 0.1 });
-  if (e.dead) return true;
+  DV.post(e, slot, god, sv, isCrit, o); if (e.dead) return true;
   const bz = ksv('beithir'); if (bz && slot === 'attack' && !e.passive && Math.random() < bz / 100) after(0.05, () => { if (!e.dead) lightning(e, 18); });   // 雷蛇的毒牙
   const nm = ksv('dullahan');
   if (nm && !e.boss && !e.mini && e.hp / e.maxHp < nm / 100) { floatText(e.x, e.y - 26, '喚名', '#b8ff7a', true); burst(e.x, e.y, 14, '#b8ff7a'); damageEnemy(e, e.hp + (e.armor || 0) + 1, { color: '#b8ff7a' }); if (e.dead) return true; }   // 報死者的韁繩：殘血直接倒下
@@ -584,7 +592,7 @@ function foeGuard(e, dmg) {
 function damageEnemy(e, dmg, o = {}) {
   if (e.dead || e.state === 'spawn' || e.inv > 0) return;
   if (e.guardT > G.t || e.parryT > G.t || e.exT > G.t) dmg = foeGuard(e, dmg); else if (o.hit && CL.open(e)) dmg = CL.openHit(e, dmg);
-  dmg = Math.max(1, Math.round(dmg));
+  dmg = Math.max(1, Math.round(DV.damage(e, dmg, o)));
   if (e.armor > 0) {
     e.armor -= dmg;
     if (e.armor <= 0) { e.hp += e.armor; e.armor = 0; floatText(e.x, e.y, '破甲', '#ffd76a', true); burst(e.x, e.y, 16, '#ffd76a'); stagger(e, 0.9, true); Sfx.play('explode'); if (PX.on) JX.armorBreak(e); }
@@ -592,11 +600,11 @@ function damageEnemy(e, dmg, o = {}) {
   if (o.hit && (e.boss || e.mini)) CL.poise(e, dmg, o);
   const el = HFX.elOfCol(o.color); e.kEl = el; e.kMv = o.mv || ''; e.kCut = o.cutA; JX.mark(e, el); e.hpG = Math.max(e.hpG || 0, e.hp + (e.armor > 0 ? 0 : dmg));   // 最後一擊是什麼，決定怎麼倒下
   if (G.t - (e.flT || -9) > (e.boss ? 0.2 : 0.13)) { e.flT = G.t; e.flash = e.boss ? 0.045 : o.crit || o.final ? 0.1 : 0.065; }   // 連打時不要整隻一直白著，才看得到牠在做什麼
-  e.hpShow = 3; if (o.color) e.hitCol = o.color; if (o.ang !== undefined) e.hitAng = o.ang;
+  e.hpShow = 3; if (o.dot) e.flash = Math.min(e.flash, 0); if (o.color) e.hitCol = o.color; if (o.ang !== undefined) e.hitAng = o.ang;
   if (o.hit && PX.on) { JX.mat(e, o.ang, o.crit || o.final, el); JX.react(e, o.mv, o.ang); if (o.ctr) JX.counterHit(e, el); }
   if (o.hit) { impact(e, o.ang, o.crit || o.final, o.crit ? '#ffe066' : (o.color || '#fff4d6'), HFX.elOfCol(o.color)); if (o.crit) { hitstop(0.09); shake(7); kick(o.ang, 8); } }
   if (SAVE.nums !== false) JX.num(e, dmg, o);
-  Sfx.play(o.crit ? 'crit' : o.final ? 'hitHeavy' : 'hit'); burst(e.x, e.y, o.crit ? 7 : 3, o.color || '#ffd9a0', { s1: 180 });
+  if (!o.dot) Sfx.play(o.crit ? 'crit' : o.final ? 'hitHeavy' : 'hit'); if (!o.dot || Math.random() < 0.3) burst(e.x, e.y, o.crit ? 7 : 3, o.color || '#ffd9a0', { s1: 180 });
   const heavy = e.boss || e.def.heavy || e.elite || e.armor > 0;
   if (o.kb && !e.boss && !(e.armor > 0)) { const k = o.kb * (heavy ? 0.35 : 1); e.kx += Math.cos(o.ang) * k; e.ky += Math.sin(o.ang) * k; if (o.slam) e.slamT = 0.6; }
   if (o.stagger && !heavy) stagger(e, 0.22);
@@ -608,7 +616,7 @@ function killEnemy(e) {
   const col = e.boss ? '#ffd76a' : '#9fffd8';
   burst(e.x, e.y, e.boss ? 70 : 16, col, { s1: e.boss ? 480 : 240, l1: e.boss ? 1.4 : 0.7, g: e.boss ? 200 : 300 });
   burst(e.x, e.y, 6, '#1a1a22', { glow: false, z1: 8 }); ringFx(e.x, e.y, e.r * 3, col, 0.3);
-  Sfx.play('kill'); foeDie(e);
+  Sfx.play('kill'); foeDie(e); DV.kill(e);
   if (e.tw && !e.tw.dead) { DR.twinDown(e); return; }         // 紅白雙龍：還有一條站著，戰鬥繼續
   if (e.mini && e.mini.loot) { after(1.2, () => npcLoot(e)); fateAdd('provoke'); } else if (e.mini && !e.fled) { if (e.mini.id === 'mimic') fateSet('mimic'); else fateMini(e.mini.id); }
   if (e.mini) { say(e, e.mini.say[2]); flashScreen(e.mini.color, 0.3, 0.45); G.slowT = Math.max(G.slowT, 0.8); shake(14); buzz([30, 40, 90]); notice(e.mini.name + ' 倒下了', '#ffd76a'); burst(e.x, e.y, 36, e.mini.color, { s1: 420, l1: 1 }); if (G.mini === e) G.mini = null; }
@@ -631,7 +639,7 @@ function lightning(e, dmg) {
   const chain = bv('ta_chain'), seen = new Set(); let cur = e, prev = null, d = dmg;
   for (let i = 0; i <= chain && cur; i++) {
     seen.add(cur); G.bolts.push({ x: cur.x, y: cur.y, t: 0, fx: prev ? prev.x : null, fy: prev ? prev.y : null });
-    damageEnemy(cur, d, { color: GODS.taranis.color }); prev = cur; d *= 0.75; cur = nearestEnemy(prev, 300, seen);
+    damageEnemy(cur, d, { color: GODS.taranis.color }); if (bv('du_storm')) DV.storm(cur, d); prev = cur; d *= 0.75; cur = nearestEnemy(prev, 300, seen);
   }
   Sfx.play('thunder');
 }
@@ -686,7 +694,7 @@ function updateTeles(dt) {
 function updateZones(dt) {
   for (const z of G.zones) {
     z.t += dt; z.acc += dt;
-    if (z.from === 'p' && z.acc >= z.tick) { z.acc = 0; for (const e of G.enemies) if (!e.dead && Math.hypot(e.x - z.x, e.y - z.y) < z.r + e.r) hitEnemy(e, z.dmg, null, { color: GODS.morrigan.color, ang: rand(TAU) }); }
+    if (z.from === 'p' && z.acc >= z.tick) { z.acc = 0; for (const e of G.enemies) if (!e.dead && Math.hypot(e.x - z.x, e.y - z.y) < z.r + e.r) { if (z.hit) z.hit(e, z); else hitEnemy(e, z.dmg, null, { color: GODS.morrigan.color, ang: rand(TAU) }); } }
   }
   G.zones = G.zones.filter(z => z.t < z.dur);
 }
@@ -702,9 +710,9 @@ function updateProjs(dt) {
     p.t += dt; p.life -= dt;
     if (p.homing) { const e = nearestEnemy(p, 520, p.hit); if (e) { const sp = Math.hypot(p.vx, p.vy), a = Math.atan2(p.vy, p.vx), na = a + clamp(angDiff(a, angTo(p, e)), -p.homing * dt, p.homing * dt); p.vx = Math.cos(na) * sp; p.vy = Math.sin(na) * sp; } }
     if (p.from === 'e' && (p.seek || p.curve)) { const sp = Math.hypot(p.vx, p.vy), a = Math.atan2(p.vy, p.vx), na = p.seek && p.t < (p.seekT || 9) ? a + clamp(angDiff(a, angTo(p, P)), -p.seek * dt, p.seek * dt) : a + (p.curve || 0) * dt; p.vx = Math.cos(na) * sp; p.vy = Math.sin(na) * sp; if (p.curve && p.curl) p.curve *= Math.exp(-p.curl * dt); }   // 會追人的鬼火、走弧線的箭與音符
-    p.x += p.vx * dt; p.y += p.vy * dt;
-    let wall = p.x < 0 || p.y < 0 || p.x > room.W || p.y > room.H;
-    if (!wall && p.kind !== 'rift') for (const s of room.pillars) if (Math.hypot(p.x - s.x, p.y - s.y) < s.r + p.r * 0.5) { wall = true; break; }
+    if (p.upd) p.upd(p, dt); p.x += p.vx * dt; p.y += p.vy * dt;
+    let wall = p.x < 0 || p.y < 0 || p.x > room.W || p.y > room.H; if (p.thru) wall = false;
+    if (!wall && p.kind !== 'rift' && !p.thru) for (const s of room.pillars) if (Math.hypot(p.x - s.x, p.y - s.y) < s.r + p.r * 0.5) { wall = true; break; }
     if (wall) { p.life = Math.min(p.life, 0); p.wall = true; }
     if (p.from === 'p') {
       if (p.kind === 'rift') {
@@ -717,12 +725,12 @@ function updateProjs(dt) {
         if (e.dead || e.state === 'spawn' || e.inv > 0 || p.hit.has(e)) continue;
         if (!hitCircles(e).some(c => dist(c, p) < p.r + c.r)) continue;
         p.hit.add(e);
-        if (p.nova) { p.life = 0; break; }
-        if (p.slot || p.kind !== 'orb') { if (hitEnemy(e, p.dmg, p.slot, { ang: Math.atan2(p.vy, p.vx), mv: p.mv || (p.slot ? 'shot' : ''), ctr: p.ctr, crit: p.crit, kb: 90, bonus: p.bonus, color: p.color })) { hitstop(0.03); kick(Math.atan2(p.vy, p.vx), 3); buzz(8); } }
+        if (p.nova || p.pop) { p.life = 0; break; }
+        if (p.slot || p.kind !== 'orb') { if (hitEnemy(e, p.dmg, p.slot, { ang: Math.atan2(p.vy, p.vx), mv: p.mv || (p.slot ? 'shot' : ''), ctr: p.ctr, crit: p.crit, kb: 90, bonus: p.bonus, color: p.color, soft: p.soft })) { if (p.onHit) p.onHit(e, p); if (!p.soft) hitstop(0.03); kick(Math.atan2(p.vy, p.vx), 3); buzz(8); } }
         else damageEnemy(e, p.dmg, { color: p.color, ang: Math.atan2(p.vy, p.vx), kb: 80 });
         if (p.pierce-- <= 0) { p.life = 0; break; }
       }
-      if (p.life <= 0 && p.nova) frostNova(p.x, p.y, p.dmg);
+      if (p.life <= 0 && p.nova) frostNova(p.x, p.y, p.dmg); if (p.life <= 0 && p.pop) p.pop(p);
     } else if (!P.dead && dist(p, P) < p.r + P.r * 0.7) {
       if (hurtPlayer(p.dmg, p)) { p.life = 0; p.struck = true; }
     } else if (!p.nm) { const d = dist(p, P); if (p.nd !== undefined && d > p.nd) { if (p.nd < 52) CL.graze(p); p.nm = p.nd < 200; } p.nd = d; }
@@ -767,9 +775,10 @@ function startRun() {
   G.P = newPlayer(SAVE.weapon); SAVE.stats.runs++; saveGame();
   const fr = gv('frail'); if (fr) { G.P.maxHp = Math.round(G.P.maxHp * (1 - 0.1 * fr)); G.P.hp = G.P.maxHp; }   // 薄命之誓
   const lad = ksv('dagda'); if (lad) { G.P.maxHp += lad; G.P.hp += lad; }
+  G.run.gods = rollGods(kd && kd.g === 'god' ? kw : null);   // 這一輪眷顧你的六位神
   G.state = 'play'; G.paused = false; UI.hide(); Input.clear();
   G.fade.a = 1; G.fade.dir = -1;
-  enterRoom({ type: 'combat', reward: { type: 'boon', god: kd && kd.g === 'god' ? kw : pick(MAIN_GODS) } });
+  enterRoom({ type: 'combat', reward: { type: 'boon', god: kd && kd.g === 'god' ? kw : runGod() } });
   if (kd) after(1.2, () => notice('佩戴信物：' + kd.name, '#8fe0c8'));
 }
 function resetLists() { BFX.reset(); G.enemies = []; G.projs = []; G.teles = []; G.zones = []; G.parts = []; G.texts = []; G.slashes = []; G.hits = []; G.cuts = []; G.arrows = []; G.cracks = []; G.prints = []; G.coins = []; G.hounds = []; G.meteors = []; G.ranger = null; G.says = []; G.booms = []; G.bolts = []; G.lobs = []; G.rings = []; G.timers = []; G.interact = null; G.boss = G.mini = null; }
@@ -910,7 +919,7 @@ function weightedReward(exclude) {
   for (let g = 0; g < 30; g++) {
     let tot = 0; for (const t of tbl) tot += t[1]; let r = rand(tot), type = 'boon';
     for (const t of tbl) { r -= t[1]; if (r < 0) { type = t[0]; break; } }
-    const rw = { type }; if (type === 'boon') rw.god = Math.random() < 0.13 ? 'epona' : pick(MAIN_GODS); if (type === 'rune') rw.rune = wantedRune();
+    const rw = { type }; if (type === 'boon') rw.god = Math.random() < 0.1 ? 'epona' : runGod(); if (type === 'rune') rw.rune = wantedRune();
     const key = type + (rw.god || ''); if (exclude.has(key)) continue; exclude.add(key); return rw;
   }
   return { type: 'gold' };
@@ -964,7 +973,7 @@ function buyItem(it, done) {
     case 'heart': P.maxHp += 25; healPlayer(25); break;
     case 'defy': P.defy++; notice('大釜重生 +1', '#ff8a5a'); break;
     case 'rune': gainRune(it.rune || wantedRune(), 1); break;
-    case 'boon': giveReward({ type: 'boon', god: pick(MAIN_GODS.concat('epona')) }, done); return true;
+    case 'boon': giveReward({ type: 'boon', god: Math.random() < 0.14 ? 'epona' : runGod() }, done); return true;
     case 'pom': giveReward({ type: 'pom' }, done); return true;
     case 'hammer': giveReward({ type: 'hammer' }, done); return true;
   }
@@ -1038,7 +1047,7 @@ function update(rawDt) {
   for (const t of G.texts) { t.t += dt; t.z += 70 * dt; t.x += t.vx * dt; } G.texts = G.texts.filter(t => t.t < 0.8);
   for (const s of G.slashes) s.t += dt; G.slashes = G.slashes.filter(s => s.t < s.dur);
   for (const s of G.cuts) s.t += dt; G.cuts = G.cuts.filter(s => s.t < s.dur);
-  updateArrows(dt); updateRanger(dt); motionFx(dt); BFX.update(dt); HFX.update(dt); CL.update(dt); updateEvents(dt); updateTrials(dt);
+  updateArrows(dt); updateRanger(dt); DV.update(dt); motionFx(dt); BFX.update(dt); HFX.update(dt); CL.update(dt); updateEvents(dt); updateTrials(dt);
   for (const k of G.cracks || []) k.t += dt; if (G.cracks) G.cracks = G.cracks.filter(k => k.t < k.dur);
   for (const h of G.hits) h.t += dt; G.hits = G.hits.filter(h => h.t < h.dur);
   if (G.booms) { for (const b of G.booms) b.t += dt; G.booms = G.booms.filter(b => b.t < 1.4); }

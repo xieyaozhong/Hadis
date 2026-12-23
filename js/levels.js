@@ -145,7 +145,7 @@ function buildSpecial(room) {
     room.objs.push({ kind: 'fountain', x: W / 2, y: H * 0.42, r: 44, label: '飲用聖泉（回復 40% 生命' + (run.curse > 0 ? '、洗去血誓' : '') + '）', fn: o => { o.used = true; healPlayer(G.P.maxHp * 0.4); if (run.curse > 0) { run.curse = 0; notice('血誓被泉水洗去了', '#8fe0ff'); } Sfx.play('heal'); } });
     room.pillars.push({ x: W * .2, y: H * .22, r: 28 }, { x: W * .8, y: H * .22, r: 28 }, { x: W * .2, y: H * .72, r: 28 }); return;
   }
-  const g1 = pick(MAIN_GODS), g2 = pick(MAIN_GODS.filter(g => g !== g1)), up = Object.keys(G.P.boons).length > 0;
+  const g1 = runGod(), g2 = runGod(g1), up = Object.keys(G.P.boons).length > 0;
   if (room.type === 'rift') {
     room.pillars.push({ x: W * .12, y: H * .5, r: 30 }, { x: W * .88, y: H * .5, r: 30 }, { x: W * .2, y: H * .84, r: 26 });
     pedestals(room, [{ type: 'boon', god: g1, elite: true }].concat(trio([{ type: 'boon', god: g2, elite: true }, { type: 'heart' }, { type: 'rune', rune: wantedRune(), elite: true }].concat(up ? [{ type: 'pom' }] : [], run.hammers < 2 ? [{ type: 'hammer' }] : [])).slice(0, 2)), H * 0.36); return;
@@ -177,7 +177,7 @@ const SPECIAL_SAY = {
 /* ---------- 流程：每層的門怎麼開 ---------- */
 function stageDoors(n) {                                    // n＝下一間是本層第幾間
   const run = G.run, room = G.room;
-  if (room.type === 'boss' && !room.mid) return [{ type: 'combat', reward: { type: 'boon', god: pick(MAIN_GODS) }, nextBiome: true }];
+  if (room.type === 'boss' && !room.mid) return [{ type: 'combat', reward: { type: 'boon', god: runGod() }, nextBiome: true }];
   if (n === ROOMS_PER_BIOME) return [{ type: 'boss', reward: { type: 'boss' } }];
   if (n === ROOMS_PER_BIOME - 1) return [{ type: 'rest', reward: { type: 'shop' } }];
   if (run.biome === 3 && n === MID_ROOM) return [{ type: 'boss', reward: { type: 'boss' } }];   // 第四章的半路上還有一條龍
@@ -222,7 +222,7 @@ const INTERLUDE = {
 function interlude(b) { if (window.BT || !INTERLUDE[b]) return; const s = Story.st(), k = s['inter' + b] || 0, L = INTERLUDE[b][k]; if (!L) return; after(0.45, () => Story.play(L, () => { s['inter' + b] = k + 1; saveGame(); })); }
 
 /* ---------- 中途存檔：每進一間房記一次，關掉遊戲也能從那間房的門口繼續 ---------- */
-const CP_KEYS = ['hp', 'maxHp', 'dashMax', 'castMax', 'defy', 'mods', 'weapon'];
+const CP_KEYS = ['hp', 'sh', 'maxHp', 'dashMax', 'castMax', 'defy', 'mods', 'weapon'];
 function cpSave(d) {
   if (window.BT) return; const P = G.P, p = {}; for (const k of CP_KEYS) p[k] = P[k];
   p.boons = Object.values(P.boons).map(b => [b.def.id, b.rarity, b.lv]);

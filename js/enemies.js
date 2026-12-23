@@ -434,10 +434,12 @@ function updateEnemies(dt) {
     if (e.inv > 0 && e.inv < 5) e.inv -= dt;
     e.alpha = lerp(e.alpha, e.anim === 'vanish' ? 0 : 1, Math.min(1, dt * 9));
     if (e.chillT > 0) { e.chillT -= dt; if (e.chillT <= 0) e.chill = 0; }
-    if (e.doom) { e.doom.t -= dt; if (e.doom.t <= 0) { const d = e.doom.dmg; e.doom = null; if (PX.on) JX.doomPop(e); else G.slashes.push({ x: e.x, y: e.y, ang: rand(TAU), range: 60, arc: TAU, t: 0, dur: 0.25, color: GODS.morrigan.color, dir: 1 }); damageEnemy(e, d, { color: GODS.morrigan.color }); if (e.dead) continue; } }
-    const slow = 1 - e.chill * 0.05 * (e.boss ? 0.5 : 1);
+    if (e.doom) { e.doom.t -= dt; if (e.doom.t <= 0) { const d = e.doom.dmg * DV.kiss(e); e.doom = null; if (bv('du_ferry')) DV.poison(e, 4); if (PX.on) JX.doomPop(e); else G.slashes.push({ x: e.x, y: e.y, ang: rand(TAU), range: 60, arc: TAU, t: 0, dur: 0.25, color: GODS.morrigan.color, dir: 1 }); damageEnemy(e, d, { color: GODS.morrigan.color }); if (e.dead) continue; } }
+    if (DV.status(e, dt)) continue;                         // 毒、心軟、迷戀、金鍊
+    const slow = (1 - e.chill * 0.05 * (e.boss ? 0.5 : 1)) * DV.slow(e);
     let vx = 0, vy = 0;
     if (e.stun > 0) { e.stun -= dt; if (e.stun <= 0 && e.anim === 'hurt') e.anim = null; }
+    else if (e.chmT > G.t) [vx, vy] = DV.charmed(e, slow);   // 被迷住：去打自己的同伴
     else {
       e.wait -= dt * (e.boss ? 1 : slow);
       for (let g = 0; e.wait <= 0 && e.script && g < 12; g++) {
@@ -463,7 +465,7 @@ function updateEnemies(dt) {
     e.x += (vx + e.kx) * dt; e.y += (vy + e.ky) * dt; const fr = Math.exp(-7 * dt); e.kx *= fr; e.ky *= fr;
     const wall = (e.z || 0) > 20 ? false : collideRoom(e, e.def.fly || e.boss && e.segs);   /* 飛在天上不受牆與立石影響 */ if (e.dead) continue;   // 掉進深淵
     if (wall) {
-      if (e.slamT > 0 && Math.hypot(e.kx, e.ky) > 150) { e.slamT = 0; if (PX.on) JX.wallHit(e, e.kx, e.ky); e.kx = e.ky = 0; damageEnemy(e, 10 + bv('ma_slam'), { color: GODS.manannan.color }); burst(e.x, e.y, 8, '#9fe4ff'); shake(4); if (e.dead) continue; stagger(e, 0.35, true); }
+      if (e.slamT > 0 && Math.hypot(e.kx, e.ky) > 150) { e.slamT = 0; if (PX.on) JX.wallHit(e, e.kx, e.ky); e.kx = e.ky = 0; { const fl = bv('du_floe') && e.chill > 0; damageEnemy(e, (10 + bv('ma_slam')) * (fl ? 3 : 1), { color: GODS.manannan.color }); if (fl && !e.dead) { stagger(e, 1.1, true); burst(e.x, e.y, 14, '#dff6ff'); Sfx.play('frost'); } } burst(e.x, e.y, 8, '#9fe4ff'); shake(4); if (e.dead) continue; stagger(e, 0.35, true); }
       if (e.mode === 'dir' && e.wallStop) { e.mode = 'still'; e.contact = 0; if ((e.boss || e.mini) && e.dspeed > 500) BFX.crash(e); else { shake(3); burst(e.x, e.y, 8, '#cfcfcf', { glow: false }); } }
       else if (e.mode === 'keep') e.strafe *= -1;
     }

@@ -59,7 +59,7 @@ function trialEnd(room, ok) {
   if (ok) {
     banner('試煉完成', T.name + '替你作證', T.color, 2.2); Sfx.play('clear'); G.slowT = Math.max(G.slowT, 0.6); flashScreen(T.color, 0.3, 0.5); ringFx(room.W / 2, room.H / 2, 260, T.color, 0.7, true);
     const g = Math.round(35 * (1 + 0.3 * run.biome) * goldMul()); run.gold += g; after(0.6, () => notice('+' + g + ' 環幣', '#ffd76a')); gainRune(wantedRune(), 1, 1.2);
-    room.pickup = { x, y, reward: { type: 'boon', god: pick(MAIN_GODS), elite: true }, t: 0 };
+    room.pickup = { x, y, reward: { type: 'boon', god: runGod(), elite: true }, t: 0 };
     if (!window.BT) { const s = Story.st(); s.trials = (s.trials || 0) + 1; fateSet('trial_' + tr.kind); }
   } else {
     banner('試煉失敗', '石頭沉默了。不過它還是留了點東西', '#9aa0a8', 2.2); Sfx.play('door');

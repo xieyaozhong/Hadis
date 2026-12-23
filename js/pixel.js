@@ -114,6 +114,7 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
   function build() {
     const defs = {
       hound: { L: 13, H: 5, leg: 6, neck: 3, hw: 5, hh: 4, col: '#f1eee6', dark: '#c4beb0', light: '#ffffff', ear: '#d42a24', eye: '#d01810', snout: '#3a2a2a', tailLen: 3 },
+      wolf: { L: 14, H: 6, leg: 6, neck: 3, hw: 6, hh: 5, col: '#a8a094', dark: '#6e675e', light: '#e8e2d4', ear: '#8a8278', eye: '#ffd76a', snout: '#2a2420', tailLen: 5, tail: '#8a8278' },   // 科爾努諾斯的狼靈
       stag: { L: 15, H: 6, leg: 9, neck: 6, hw: 5, hh: 4, up: 7, col: '#efeadf', dark: '#c2baa6', light: '#ffffff', eye: '#20242a', snout: '#6a5a4a', horn: 'antler', hornC: '#d8c89a', tailLen: 2 },
       bull: { L: 18, H: 9, leg: 6, neck: 2, hw: 6, hh: 6, up: 3, col: '#6a4428', dark: '#472b18', light: '#8a5e3a', eye: '#ff3a1a', snout: '#c9a58a', horn: 'bull', hornC: '#ece2bc', tailLen: 6, tail: '#3a2414' },
       kelpie: { L: 17, H: 7, leg: 9, neck: 6, hw: 6, hh: 5, col: '#2f5a5e', dark: '#1c383c', light: '#4f8a8a', eye: '#bff7ff', snout: '#1c383c', mane: '#7fe0c8', tail: '#7fe0c8', tailLen: 8, hoof: '#16282c' },   // 凱爾派：深青色的水馬，鬃毛像水草
@@ -265,7 +266,7 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     player: { q: 'cael' }, sluagh: { q: 'sluagh', w: 'weapon_rusty_sword', alpha: 0.95 }, hunter: { q: 'hunter', w: 'weapon_bow', aim: true }, bogman: { q: 'bogman' }, fomor: { q: 'fomor', w: 'weapon_mace' },
     banshee: { q: 'banshee', alpha: 0.82, float: 4 }, darkman: { q: 'darkman', w: 'weapon_knife' }, elf: { q: 'elf', w: 'weapon_bow', aim: true }, lepre: { q: 'lepre', coin: true }, raider: { q: 'raider', w: 'weapon_axe' },
     druid: { q: 'druid', w: 'weapon_green_magic_staff' }, balor: { q: 'balor', s: 2, w: 'weapon_big_hammer' }, dullahan: { q: 'dullahan', s: 2, w: 'weapon_knight_sword' }, puca: { q: 'puca' },
-    hound: { q: 'hound' }, stag: { q: 'stag' }, bull: { q: 'bull' },
+    hound: { q: 'hound' }, wolf: { q: 'wolf' }, stag: { q: 'stag' }, bull: { q: 'bull' },
     redcap: { q: 'redcap', w: 'weapon_spear' }, catsith: { q: 'catsith' }, kelpie: { q: 'kelpie' }, ember: { q: 'ember' }, selkie: { q: 'selkie' }, shaman: { q: 'shaman', w: 'weapon_red_magic_staff' }, wisp: { q: 'catsith' }
   };
   const fr = (name, i) => T[name + '_f' + i] || T[name + '_f0'] || T[name];
@@ -381,7 +382,7 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     PX.ox = o[0]; PX.oy = o[1];
     const im = x.getImageData(0, 0, w, h), p = im.data, px = []; let y0 = h; for (let i = 3; i < p.length; i += 4) if (p[i] > 40) { px.push(i - 3); y0 = Math.min(y0, i / 4 / w | 0); }
     for (let i = 0; i < px.length; i++) px[i] = [px[i], ((px[i] / 4 / w | 0) - y0) / Math.max(1, h - 8 - y0) + Math.random() * 0.9]; px.sort((a, b) => a[1] - b[1]);
-    const quad = ['hound', 'stag', 'bull', 'kelpie', 'catsith'].includes(e.kind), ang = e.hitAng === undefined ? rand(TAU) : e.hitAng, dir = Math.cos(ang) >= 0 ? 1 : -1;
+    const quad = ['hound', 'wolf', 'stag', 'bull', 'kelpie', 'catsith'].includes(e.kind), ang = e.hitAng === undefined ? rand(TAU) : e.hitAng, dir = Math.cos(ang) >= 0 ? 1 : -1;
     const q = { cv, x2: x, im, px, n: 0, t: 0, T: e.boss ? 2.6 : big ? 1.7 : 0.95, fall: big ? 0 : quad ? 0.5 : 1, hold: e.boss ? 0.7 : big ? 0.4 : 0.3, w, h, x: e.x * K, y: e.y * K, ang, dir, col: e.hitCol || ['#9fffd8', '#ffb35a', '#a8d8ff', '#ffd08a'][G.run ? G.run.biome : 0], motes: [], sp: e.fell ? 0 : big ? 0 : 26, fell: e.fell, r: e.r };
     if (cfg.w && !big && !e.fell && T[cfg.w]) q.drop = { n: cfg.w, x: 0, y: 0, z: 10, vx: Math.cos(ang) * 40 + rand(-14, 14), vy: Math.sin(ang) * 22, vz: 70, rot: 0, vr: dir * rand(9, 15) };
     if (!e.fled && !e.fell) JX.deathInit(q, e, big);
@@ -770,7 +771,7 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     for (const l of G.lobs) list.push({ y: l.y1, f: () => { const k = l.t / l.dur, [x, y] = P2(lerp(l.x0, l.x1, k), lerp(l.y0, l.y1, k), Math.sin(k * Math.PI) * (l.h || 190) + lerp(l.z0 || 20, 20, k)); if (l.draw) { const g = P2(lerp(l.x0, l.x1, k), lerp(l.y0, l.y1, k)); shadow(c, g[0], g[1], 9); l.draw(c, x, y, k); return; } glowPx(c, x, y, 7, l.color); c.fillStyle = OUT; c.fillRect(x - 3, y - 4, 7, 8); c.fillRect(x - 4, y - 3, 9, 6); c.fillStyle = l.color; c.fillRect(x - 3, y - 3, 7, 6); c.fillRect(x - 2, y - 4, 5, 8); c.fillStyle = '#ffffff'; c.fillRect(x - 1, y - 2, 2, 2); const tx = lerp(l.x0, l.x1, Math.max(0, k - 0.08)), ty = lerp(l.y0, l.y1, Math.max(0, k - 0.08)), [x2, y2] = P2(tx, ty, Math.sin(Math.max(0, k - 0.08) * Math.PI) * 190 + 20); c.globalAlpha = 0.45; c.fillStyle = l.color; c.fillRect(x2 - 2, y2 - 2, 4, 4); c.globalAlpha = 1; } });   // 拋射物：發光的彈體與一點殘影
     list.push({ y: P.y, f: () => { const hp = CL.heroPose(P, t); if (hp) { const [, Y] = P2(P.x, P.y); c.save(); c.transform(1, 0, -hp.ln, 1, hp.ln * Y, -hp.z); } drawPlayer(c, P, t); if (hp) c.restore(); CL.heroOver(c, P, t); } });   // 被打中時整個人往後仰、重擊會離地
     if (warmQ.length) { const t0 = performance.now(); while (warmQ.length && performance.now() - t0 < 3) warmQ.shift()(); }
-    list.sort((p, q) => p.y - q.y); for (const it of list) { it.f(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
+    DV.list(list, c, t); list.sort((p, q) => p.y - q.y); for (const it of list) { it.f(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
     HFX.draw(c, t); PXS.over(c, t); JX.warn(c, t); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
   };
   PX.sheet = function (k) {                                  // 測試用：所有程式繪製的角色（站立與跑步各一格）
