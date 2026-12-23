@@ -85,28 +85,33 @@ const BOON_BY_ID = {}; BOONS.forEach(b => BOON_BY_ID[b.id] = b);
 /* ===== 武器（取材自達努神族的寶物與英雄武具） ===== */
 const WEAPONS = {
   sword: { name: '光之劍', tag: '努阿達的寶劍．均衡的三連斬', cost: 0, color: '#ffe9a8', icon: 'attack',
-    info: '攻擊：三連斬，終結技擊退敵人。特技：環形新星斬。',
+    info: '攻擊：三連斬，終結技擊退敵人。特技：環形新星斬。蓄力：日輪斬，一道光往前掃出去。',
     combo: [{ mv: 'diag', dmg: 20, arc: 2.0, range: 108, cd: 0.30, lunge: 150 }, { mv: 'back', dmg: 21, arc: 2.3, range: 112, cd: 0.30, lunge: 130 }, { mv: 'smash', dmg: 36, arc: 2.6, range: 124, cd: 0.52, lunge: 270, kb: 320, final: true }],   // 斜斬 → 反手橫掃 → 躍起下劈
     special: { dmg: 46, radius: 165, cd: 1.1 } },
   bow: { name: '塔斯蘭投石索', tag: '擊穿邪眼的投石．遠距連射', cost: 1, color: '#9be86b', icon: 'sling',
-    info: '攻擊：甩出高速飛石。特技：扇形齊射七石。',
+    info: '攻擊：甩出高速飛石。特技：扇形齊射七石。蓄力：碎眼巨石，打中會炸開。',
     combo: [{ dmg: 19, cd: 0.38, speed: 1000 }],
     special: { dmg: 10, count: 7, spread: 0.9, cd: 1.2 } },
   spear: { name: '蓋伯格', tag: '庫胡林的倒鉤魔槍．長距突刺', cost: 3, color: '#9fd8ff', icon: 'lugh',
-    info: '攻擊：直線長突刺，終結技大範圍橫掃。特技：投出貫穿敵人的魔槍。',
+    info: '攻擊：直線長突刺，終結技大範圍橫掃。特技：投出貫穿敵人的魔槍。蓄力：倒鉤綻放，刺中之後倒鉤在體內張開。',
     combo: [{ mv: 'jab', dmg: 24, line: true, range: 185, width: 52, cd: 0.36, lunge: 120 }, { mv: 'twin', dmg: 14, line: true, range: 190, width: 48, cd: 0.40, lunge: 90 }, { mv: 'sweep', dmg: 36, arc: 2.6, range: 150, cd: 0.52, lunge: 160, kb: 260, final: true }],   // 直刺 → 二連刺（兩段各 14）→ 掄槍橫掃
     special: { dmg: 38, cd: 1.4, speed: 880 } },
   fists: { name: '銀臂', tag: '努阿達的白銀義手．極速連打', cost: 5, color: '#dfe8f5', icon: 'fist',
-    info: '攻擊：五連速拳。特技：向前突進的升拳。',
+    info: '攻擊：五連速拳。特技：向前突進的升拳。蓄力：銀臂貫星，衝穿敵人再炸一拳。',
     combo: [{ mv: 'jabL', dmg: 11, arc: 1.5, range: 84, cd: 0.15, lunge: 110 }, { mv: 'jabR', dmg: 11, arc: 1.5, range: 84, cd: 0.15, lunge: 110 }, { mv: 'hook', dmg: 12, arc: 2.1, range: 80, cd: 0.16, lunge: 90 }, { mv: 'upper', dmg: 13, arc: 1.6, range: 82, cd: 0.18, lunge: 100, kb: 60 }, { mv: 'palm', dmg: 24, arc: 2.0, range: 96, cd: 0.34, lunge: 200, kb: 260, final: true }],   // 左直拳 → 右直拳 → 勾拳 → 上勾拳 → 雙掌重擊
-    special: { dmg: 44, arc: 2.4, range: 108, cd: 1.0, lunge: 560 } }
+    special: { dmg: 44, arc: 2.4, range: 108, cd: 1.0, lunge: 560 } },
+  shield: { name: '歐恆', tag: '康納爾王的盾．有難時會尖叫', cost: 4, color: '#ffcf6a', icon: 'shield',
+    info: '攻擊：盾擊、短劍反斬、盾緣重砸。特技：點一下擲盾，盾會自己彈回來。按住：舉盾格檔正面攻擊，剛舉起那一瞬間擋到會把攻擊彈開；放開時把擋下的力道喊出去。',
+    combo: [{ mv: 'bash', dmg: 19, arc: 1.7, range: 96, cd: 0.30, lunge: 210, kb: 200 }, { mv: 'back', dmg: 20, arc: 2.2, range: 104, cd: 0.28, lunge: 120 }, { mv: 'edge', dmg: 37, arc: 2.4, range: 118, cd: 0.52, lunge: 250, kb: 330, final: true }],   // 盾面直擊 → 短劍反斬 → 盾緣重砸
+    special: { dmg: 27, cd: 1.3, bounce: 3 } }
 };
 /* 衝刺途中或剛衝完時出手：每把武器一招突進攻擊（shots＝投石索一次甩出的石頭數） */
 const DASH_ATK = {
   sword: { mv: 'rush', dmg: 25, line: true, range: 168, width: 74, cd: 0.34, lunge: 430, kb: 220 }, bow: { mv: 'slide', dmg: 14, cd: 0.36, speed: 1080, shots: 2 },
-  spear: { mv: 'rush', dmg: 29, line: true, range: 214, width: 58, cd: 0.38, lunge: 330, kb: 200 }, fists: { mv: 'knee', dmg: 21, arc: 1.7, range: 96, cd: 0.24, lunge: 470, kb: 260 }
+  spear: { mv: 'rush', dmg: 29, line: true, range: 214, width: 58, cd: 0.38, lunge: 330, kb: 200 }, fists: { mv: 'knee', dmg: 21, arc: 1.7, range: 96, cd: 0.24, lunge: 470, kb: 260 },
+  shield: { mv: 'ram', dmg: 25, line: true, range: 138, width: 92, cd: 0.34, lunge: 480, kb: 340 }
 };
-const WEAPON_ORDER = ['sword', 'bow', 'spear', 'fists'];
+const WEAPON_ORDER = ['sword', 'bow', 'spear', 'fists', 'shield'];
 
 const HAMMERS = {
   sword: [
@@ -128,7 +133,12 @@ const HAMMERS = {
     { id: 'heavy', name: '重拳', desc: '攻擊傷害 +35%。' },
     { id: 'swift', name: '殘影連打', desc: '攻擊速度 +25%。' },
     { id: 'big', name: '震地', desc: '特技範圍 +50%，傷害 +50%。' },
-    { id: 'leech', name: '吸魂拳', desc: '連段終結技命中時回復 2 點生命。' }]
+    { id: 'leech', name: '吸魂拳', desc: '連段終結技命中時回復 2 點生命。' }],
+  shield: [
+    { id: 'wide', name: '四道金邊', desc: '攻擊範圍 +30%，傷害 +15%，舉盾時擋得到的角度也變大。' },
+    { id: 'swift', name: '輕盾', desc: '攻擊速度 +25%，舉盾時走得更快。' },
+    { id: 'big', name: '三浪齊應', desc: '盾吼連響三圈，範圍 +40%；擲盾多彈兩次，傷害 +60%。' },
+    { id: 'leech', name: '飲血盾緣', desc: '連段終結技命中時回復 2 點生命。' }]
 };
 
 /* ===== 敵人 ===== */

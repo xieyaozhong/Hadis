@@ -202,7 +202,7 @@ function quad(o, ps) {
 /* ===== 主角：凱爾特戰士（番紅花色長衫、茜紅格紋斗篷、金頸環、石灰刺髮、靛藍紋身） ===== */
 const HERO = { H: 74, sw: 11.5, tr: 9, head: 9.4, leg: 4.3, arm: 3.6, skin: '#e7c19a', top: '#dfa233', skirt: '#8a2f26', legCol: '#3d5446', shin: '#33473b', boot: '#4a3222', belt: '#2a1c16', shoulder: '#e8b84a', eye: '#3fb8ff', eyeR: 0.2, hipR: 1.02 };
 function mdlPlayer(P, t) {
-  const W = P.weapon, sg = P.slots.attack, wc = sg ? GODS[sg.def.god].color : WEAPONS[W].color, dash = P.dashT > 0, k = P.swingT > 0 ? 1 - P.swingT : -1;
+  const W = P.weapon === 'shield' ? 'sword' : P.weapon, sg = P.slots.attack, wc = sg ? GODS[sg.def.god].color : WEAPONS[P.weapon].color, dash = P.dashT > 0, k = P.swingT > 0 ? 1 - P.swingT : -1;
   const o = W === 'fists' ? Object.assign({}, HERO, { fore: '#c4cedd', hand: '#eef3fa', handR: 1.55 }) : HERO;
   const ps = { t, walk: P.animT * 13, wa: P.moving ? 1 : 0, bob: P.moving ? Math.abs(Math.sin(P.animT * 13)) * 1.6 : Math.sin(t * 2.3) * 0.7, lean: dash ? 0.55 : P.moving ? 0.16 : 0.04, twist: 0 };
   const tl = HERO.H * 0.31, sw = HERO.sw; let wd = null, wd2 = null;

@@ -52,6 +52,7 @@ function drawIcon(c, type, x, y, s, col) {
     case 'aengus': c.beginPath(); c.moveTo(0, 11); c.bezierCurveTo(-13, 2, -8.5, -8, 0, -2.4); c.bezierCurveTo(8.5, -8, 13, 2, 0, 11); c.fill(); c.lineWidth = 1.9; c.beginPath(); for (const s of [-1, 1]) { c.moveTo(s * 1.2, -7.4); c.quadraticCurveTo(s * 5, -13.2, s * 8.6, -8.4); } c.stroke(); break;
     case 'duo': c.lineWidth = 2.4; c.beginPath(); c.arc(-4.4, 0, 6.8, 0, TAU); c.stroke(); c.beginPath(); c.arc(4.4, 0, 6.8, 0, TAU); c.stroke(); poly(c, [[0, -4.6], [1.4, -1.4], [4, 0], [1.4, 1.4], [0, 4.6], [-1.4, 1.4], [-4, 0], [-1.4, -1.4]]); break;
     case 'attack': c.rotate(0.7); poly(c, [[0, -13], [3.6, -6], [2.6, 3], [-2.6, 3], [-3.6, -6]]); c.fillRect(-6.5, 3, 13, 2.4); c.fillRect(-1.5, 5, 3, 6); circ(c, 0, 11.5, 2.2); break;
+    case 'shield': c.lineWidth = 2.6; c.beginPath(); c.arc(0, 0, 10.6, 0, TAU); c.stroke(); circ(c, 0, 0, 3.6); for (let k = 0; k < 4; k++) { c.rotate(Math.PI / 2); c.fillRect(-2.6, -12.6, 5.2, 4.4); c.fillRect(-0.9, -8.4, 1.8, 4.6); } break;
     case 'sling': c.lineWidth = 2; c.beginPath(); c.moveTo(-10, -9); c.quadraticCurveTo(-3, 10, 5, 5); c.moveTo(-6, -11); c.quadraticCurveTo(8, -6, 6, 3); c.stroke(); circ(c, 5.5, 5, 4.6); break;
     case 'fist': c.beginPath(); c.roundRect(-7.5, -3.5, 15, 11.5, 3.5); c.fill(); for (const q of [-5.4, -1.8, 1.8, 5.4]) circ(c, q, -4.6, 2.5); c.beginPath(); c.ellipse(-8, 2.5, 2.6, 4, 0.2, 0, TAU); c.fill(); c.strokeStyle = dk; c.lineWidth = 1; c.beginPath(); for (const q of [-3.6, 0, 3.6]) { c.moveTo(q, -3); c.lineTo(q, 1); } c.stroke(); break;
     case 'pom': c.beginPath(); c.moveTo(0, 12); c.bezierCurveTo(-12, 6, -10, -6, 0, -6); c.bezierCurveTo(10, -6, 12, 6, 0, 12); c.fill(); c.fillStyle = dk; c.beginPath(); c.moveTo(-9.5, -2); c.quadraticCurveTo(0, -14, 9.5, -2); c.quadraticCurveTo(0, -6.5, -9.5, -2); c.fill(); c.fillStyle = col; c.fillRect(-1.1, -12.5, 2.2, 3.6); c.fillStyle = 'rgba(255,255,255,0.35)'; circ(c, -3.6, 2, 2); break;
@@ -646,10 +647,12 @@ function drawControls(t, u) {
     else if (b.n === 'special') k = clamp(1 - P.spcCd / WEAPONS[P.weapon].special.cd, 0, 1);
     else if (b.n === 'dash') k = P.dashes > 0 ? 1 : P.dashRegen / 0.5;
     else if (b.n === 'cast') k = P.cast > 0 ? 1 : P.castRegen / 3.2;
+    const cg = b.n === 'special' ? P.chg || P.gd : null, ck = cg ? Math.min(1, cg.k) : 0; if (b.n === 'special' && P.weapon === 'shield') icon = 'shield';
     const down = Input.btn[b.n];
     c.fillStyle = down ? 'rgba(255,220,160,0.28)' : 'rgba(10,6,16,0.42)'; circ(c, b.x, b.y, b.r);
     c.strokeStyle = rgba('#ffe9b0', k >= 1 ? 0.65 : 0.25); c.lineWidth = 2; c.beginPath(); c.arc(b.x, b.y, b.r, 0, TAU); c.stroke();
     if (k < 1) { c.strokeStyle = rgba('#ffe9b0', 0.8); c.lineWidth = 3; c.beginPath(); c.arc(b.x, b.y, b.r, -Math.PI / 2, -Math.PI / 2 + TAU * k); c.stroke(); }
+    if (ck > 0) { c.strokeStyle = ck >= 1 ? (Math.floor(t * 12) & 1 ? '#ffffff' : '#ffd76a') : '#ffd76a'; c.lineWidth = 5; c.beginPath(); c.arc(b.x, b.y, b.r + 6, -Math.PI / 2, -Math.PI / 2 + TAU * ck); c.stroke(); }
     const sg = b.n !== 'pause' && icon !== 'hand' && P.slots[b.n]; if (sg) col = GODS[sg.def.god].color;
     c.globalAlpha = k >= 1 ? 0.95 : 0.4; drawIcon(c, icon, b.x, b.y, b.r * (b.n === 'pause' ? 0.9 : 1.0), col); c.globalAlpha = 1;
     if (b.n === 'cast') text(c, String(P.cast), b.x + b.r * 0.72, b.y - b.r * 0.72, 13 * u, '#ff9ab0', 'center');

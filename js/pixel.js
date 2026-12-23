@@ -539,7 +539,7 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
   const angLerp = (a0, a1, q) => a0 + Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)) * q;
   function swordRot(mv, a, k, e, flip, dir) {               // 劍的角度（0＝劍尖朝上；a + π/2＝劍尖朝出手方向）
     const f = a + Math.PI / 2;
-    if (mv === 'smash') return k < 0.36 ? angLerp(flip ? -0.6 : 0.6, flip ? 0.5 : -0.5, out(k / 0.36)) : angLerp(flip ? 0.5 : -0.5, f + (flip ? -0.5 : 0.5), ease(Math.min(1, (k - 0.36) / 0.22)));   // 先舉過頭，再一口氣劈下來
+    if (mv === 'smash' || mv === 'edge') return k < 0.36 ? angLerp(flip ? -0.6 : 0.6, flip ? 0.5 : -0.5, out(k / 0.36)) : angLerp(flip ? 0.5 : -0.5, f + (flip ? -0.5 : 0.5), ease(Math.min(1, (k - 0.36) / 0.22)));   // 先舉過頭，再一口氣劈下來
     if (mv === 'spc') return f + out(k) * TAU * 2 * (dir || 1);                                                         // 特技：連轉兩圈
     if (mv === 'rush') return f + (k < 0.12 ? -2.3 : lerp(-2.3, 0.35, out(Math.min(1, (k - 0.12) / 0.3)))) * (dir || 1);   // 突進斬：刀先收在身後，衝過去的瞬間抽出來
     if (mv === 'back') return f + lerp(1.8, -1.9, out(k));                                                     // 反手：從另一邊掃回來
@@ -550,11 +550,12 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     const st = stepPhase(P, 13.5), hp = P.hp / P.maxHp, fresh = v => v !== undefined && G.t - v;
     if (P.moving || k >= 0 || P.dashT > 0 || G.enemies.some(e => !e.dead && !e.passive)) P._idle = t;
     if (P.fallT > 0) return ANIM.hurt; if (P.dashT > 0) return ANIM.dash; if (G.hurtFlash > 0.62) return ANIM.hurt;
-    if (fresh(P.castAt) !== false && G.t - P.castAt < 0.26) return G.t - P.castAt < 0.07 ? ANIM.cast[1] : have('cael', 23); if (P.holdAt !== undefined && G.t - P.holdAt < 0.7) return ANIM.cast[0];
+    if (fresh(P.castAt) !== false && G.t - P.castAt < 0.26) return G.t - P.castAt < 0.07 ? ANIM.cast[1] : have('cael', 23); if (P.holdAt !== undefined && G.t - P.holdAt < 0.7) return ANIM.cast[0]; if (k < 0 && (P.chg || P.gd) && !P.moving) return have('cael', P.gd ? 30 : ({ sword: 24, spear: 30, fists: 28, bow: 26 })[P.weapon] || 24);
     if (k >= 0 && k < 0.92) {                                // 每一招各有自己的姿勢：蓄、出、收
       const H = i => have('cael', i), W = P.weapon, S = ANIM.strike;
       if (W === 'bow') return k < 0.1 ? H(26) : k < 0.6 ? H(23) : S[1];
-      if (mv === 'smash') return k < 0.2 ? H(29) : k < 0.36 ? H(27) : k < 0.8 ? H(22) : S[1];
+      if (mv === 'bash' || mv === 'ram') return k < 0.1 ? H(30) : k < 0.72 ? H(31) : S[1];
+      if (mv === 'smash' || mv === 'edge') return k < 0.2 ? H(29) : k < 0.36 ? H(27) : k < 0.8 ? H(22) : S[1];
       if (mv === 'back' || mv === 'sweep') return k < 0.12 ? H(24) : k < 0.6 ? H(25) : S[1];
       if (mv === 'rush') return W === 'sword' ? (k < 0.08 ? H(24) : k < 0.75 ? S[0] : S[1]) : k < 0.8 ? H(31) : S[1]; if (mv === 'knee') return k < 0.6 ? H(27) : k < 0.85 ? H(31) : S[1];
       if (mv === 'jab') return k < 0.1 ? H(30) : k < 0.7 ? H(31) : S[1]; if (mv === 'twin') return k < 0.08 || (k > 0.42 && k < 0.52) ? H(30) : H(31);
@@ -593,8 +594,8 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     if (P.dead) { drawFallen(c, P, x0, y0, flip, t); return; }
     shadow(c, x0, y0, 6);
     // 身體：出手時往前壓、重招先跳起再落地
-    const fx = Math.cos(a), fy = Math.sin(a); let lean = k >= 0 ? sg * (mv === 'smash' || mv === 'palm' ? 3 : 2) : 0, hop = 0;
-    if (mv === 'smash') hop = k < 0.36 ? out(k / 0.36) * 6 : Math.max(0, 6 * (1 - (k - 0.36) / 0.12));
+    const fx = Math.cos(a), fy = Math.sin(a); let lean = k >= 0 ? sg * (mv === 'smash' || mv === 'palm' || mv === 'bash' || mv === 'edge' ? 3 : 2) : 0, hop = 0;
+    if (mv === 'smash' || mv === 'edge') hop = k < 0.36 ? out(k / 0.36) * 6 : Math.max(0, 6 * (1 - (k - 0.36) / 0.12));
     if (mv === 'upper') hop = pulse(k, 0.1, 0.7) * 3; if (mv === 'knee') hop = pulse(k, 0, 0.75) * 7;
     const wo = walkOff(P) || [0, 0], fallK = P.fallT > 0 ? 1 - P.fallT / 0.5 : 0, x = Math.round(x0 + fx * lean + wo[0]), y = Math.round(y0 + fy * lean * 0.5 - hop + wo[1]);
     if (fallK) { c.save(); c.globalAlpha = 1 - fallK * fallK; c.translate(x, y + fallK * 14); c.rotate(fallK * 2.2); c.scale(1 - fallK * 0.8, 1 - fallK * 0.8); c.drawImage(spr, -(spr.width >> 1), -spr.height); c.restore(); return; }
@@ -617,7 +618,7 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     const since = G.t - (P.atkAt === undefined ? -9 : P.atkAt), rec = k < 0 && P._wr !== undefined && since < 0.38 ? clamp((since - 0.2) / 0.18, 0, 1) : 1, twirl = k < 0 && P.finAt !== undefined && G.t - P.finAt > 0.4 && G.t - P.finAt < 0.78 && !P.moving && P.dashT <= 0 ? ease((G.t - P.finAt - 0.4) / 0.38) * TAU : 0, lags = P.boons.ep_haste || P.mods.swift ? [0.3, 0.22, 0.14, 0.07] : [0.16, 0.08];   // rec：收招時武器慢慢放下；twirl：終結技打完轉一圈劍花
     const wp = () => {
       if (W === 'sword') {
-        const dir = P.swingDir || 1, idle = gk ? P.pvRot || 0 : rest ? Math.PI : (flip ? -1 : 1) * (P.dashT > 0 ? 2.1 : 0.6 + wob + twirl), rot = k >= 0 ? swordRot(mv, a, k, e, flip, dir) : rec < 1 ? angLerp(P._wr, idle, ease(rec)) : idle; if (k >= 0) P._wr = rot;
+        const dir = P.swingDir || 1, idle = gk ? P.pvRot || 0 : rest ? Math.PI : (flip ? -1 : 1) * (P.dashT > 0 ? 2.1 : 0.6 + wob + twirl), rot = P.chg && k < 0 ? CHG.hold(P, a, flip)[0] : k >= 0 ? swordRot(mv, a, k, e, flip, dir) : rec < 1 ? angLerp(P._wr, idle, ease(rec)) : idle; if (k >= 0 || P.chg) P._wr = rot;
         if (k >= 0 && k < 0.85) lags.forEach((lag, i) => HFX.weapon(c, P, hx, hy, swordRot(mv, a, Math.max(0, k - lag), 0, flip, dir), 0, 0.16 + i * (0.4 / lags.length), true, t));   // 劍的殘影
         HFX.weapon(c, P, hx + (rest && !gk ? (flip ? -2 : 2) : 0), rest && !gk ? y - 14 : hy, rot, 0, 1, false, t);
       } else if (W === 'spear') {
@@ -628,7 +629,11 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
         else if (mv === 'twin') { push = 13 * Math.max(pulse(k, 0, 0.42), pulse(k, 0.48, 0.95)); for (const o of [-0.14, 0.14]) HFX.weapon(c, P, hx, hy, rot + o, push * 0.8, 0.22, true, t); }   // 兩下快刺
         else if (mv === 'sweep') { rot = sw(k); push = 3; if (k < 0.8) lags.forEach((lag, i) => HFX.weapon(c, P, hx, hy, sw(Math.max(0, k - lag)), 3, 0.16 + i * (0.4 / lags.length), true, t)); }
         else if (k >= 0) push = sg * 8; if (k >= 0) P._wr = rot;
-        HFX.weapon(c, P, hx, hy, rot, push, 1, false, t);
+        if (P.chg && k < 0) { const q = CHG.hold(P, a, flip); rot = q[0]; push = q[1]; P._wr = rot; } HFX.weapon(c, P, hx, hy, rot, push, 1, false, t);
+      } else if (W === 'shield') {
+        const dir = P.swingDir || 1, idle = gk ? P.pvRot || 0 : (flip ? -1 : 1) * (P.dashT > 0 ? 2.1 : P.gd ? 1.9 : 0.9 + wob), sw = mv === 'back' || mv === 'edge', rot = k >= 0 && sw ? swordRot(mv, a, k, e, flip, dir) : k >= 0 ? (flip ? -1 : 1) * 2.2 : rec < 1 && P._wr !== undefined ? angLerp(P._wr, idle, ease(rec)) : idle; if (k >= 0) P._wr = rot;
+        if (k >= 0 && k < 0.85 && mv === 'back') lags.forEach((lag, i) => HFX.weapon(c, P, hx, hy, swordRot(mv, a, Math.max(0, k - lag), 0, flip, dir), 0, 0.16 + i * (0.4 / lags.length), true, t));
+        CHG.hands(c, P, x, y, hx, hy, a, k, mv, flip, t, rot, idle);
       } else if (W === 'bow') HFX.sling(c, P, hx, hy, a, k, t, flip ? -1 : 1);
       else {                                                 // 雙拳：出手的那隻往前，另一隻收在身前；連打時帶出一串拳影
         const act = P.hand === undefined ? 1 : P.hand;
@@ -766,10 +771,10 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     PX.prev = now;
     const ddt = clamp(t - (PX.lt === undefined ? t : PX.lt), 0, 0.05); PX.lt = t;
     for (let i = dying.length - 1; i >= 0; i--) { const q = dying[i]; if (q.crom) PB.cromFallStep(q, ddt); else stepCorpse(q, ddt); if (q.t > q.T) { dying.splice(i, 1); continue; } list.push({ y: q.y / K - (q.t > 0.25 ? 14 : 0), f: () => q.crom ? PB.cromFallDraw(c, q, shadow) : drawCorpse(c, q) }); }
-    for (const p of G.projs) list.push({ y: p.y, f: () => p.from === 'p' ? p.kind === 'rift' ? HFX.flock(c, p.x, p.y, p.r, t, Math.min(1, p.life * 3)) : HFX.proj(c, p, t) : p.kind === 'orb' && !(p.hold > 0) ? orbPx(c, p) : drawProj(p, t) });
+    for (const p of G.projs) list.push({ y: p.y, f: () => p.paint ? p.paint(c, p, t) : p.from === 'p' ? p.kind === 'rift' ? HFX.flock(c, p.x, p.y, p.r, t, Math.min(1, p.life * 3)) : HFX.proj(c, p, t) : p.kind === 'orb' && !(p.hold > 0) ? orbPx(c, p) : drawProj(p, t) });
     for (const z of G.zones) if (z.from === 'p' && z.kind === 'rift') list.push({ y: z.y, f: () => HFX.flock(c, z.x, z.y, z.r, t, Math.min(1, z.t * 5, (z.dur - z.t) * 3)) });
     for (const l of G.lobs) list.push({ y: l.y1, f: () => { const k = l.t / l.dur, [x, y] = P2(lerp(l.x0, l.x1, k), lerp(l.y0, l.y1, k), Math.sin(k * Math.PI) * (l.h || 190) + lerp(l.z0 || 20, 20, k)); if (l.draw) { const g = P2(lerp(l.x0, l.x1, k), lerp(l.y0, l.y1, k)); shadow(c, g[0], g[1], 9); l.draw(c, x, y, k); return; } glowPx(c, x, y, 7, l.color); c.fillStyle = OUT; c.fillRect(x - 3, y - 4, 7, 8); c.fillRect(x - 4, y - 3, 9, 6); c.fillStyle = l.color; c.fillRect(x - 3, y - 3, 7, 6); c.fillRect(x - 2, y - 4, 5, 8); c.fillStyle = '#ffffff'; c.fillRect(x - 1, y - 2, 2, 2); const tx = lerp(l.x0, l.x1, Math.max(0, k - 0.08)), ty = lerp(l.y0, l.y1, Math.max(0, k - 0.08)), [x2, y2] = P2(tx, ty, Math.sin(Math.max(0, k - 0.08) * Math.PI) * 190 + 20); c.globalAlpha = 0.45; c.fillStyle = l.color; c.fillRect(x2 - 2, y2 - 2, 4, 4); c.globalAlpha = 1; } });   // 拋射物：發光的彈體與一點殘影
-    list.push({ y: P.y, f: () => { const hp = CL.heroPose(P, t); if (hp) { const [, Y] = P2(P.x, P.y); c.save(); c.transform(1, 0, -hp.ln, 1, hp.ln * Y, -hp.z); } drawPlayer(c, P, t); if (hp) c.restore(); CL.heroOver(c, P, t); } });   // 被打中時整個人往後仰、重擊會離地
+    list.push({ y: P.y, f: () => { const hp = CL.heroPose(P, t); if (hp) { const [, Y] = P2(P.x, P.y); c.save(); c.transform(1, 0, -hp.ln, 1, hp.ln * Y, -hp.z); } drawPlayer(c, P, t); if (hp) c.restore(); CL.heroOver(c, P, t); CHG.over(c, P, t); } });   // 被打中時整個人往後仰、重擊會離地
     if (warmQ.length) { const t0 = performance.now(); while (warmQ.length && performance.now() - t0 < 3) warmQ.shift()(); }
     DV.list(list, c, t); list.sort((p, q) => p.y - q.y); for (const it of list) { it.f(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
     HFX.draw(c, t); PXS.over(c, t); PMV.over(c, t); JX.warn(c, t); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';

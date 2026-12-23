@@ -57,9 +57,9 @@
     if (Input.touch && e.timeStamp - (Input.lastTouch || 0) < 800) return;
     Sfx.init(); Input.mouse.x = e.clientX; Input.mouse.y = e.clientY; Input.mouseUsed = true; Input.touch = false;
     const b = hitBtn(e.clientX, e.clientY); if (b && b.n === 'pause') { Input.press('pause'); return; }
-    if (e.button === 0) { Input.btn.attack = true; Input.press('attack'); } else if (e.button === 2) Input.press('special');
+    if (e.button === 0) { Input.btn.attack = true; Input.press('attack'); } else if (e.button === 2) { Input.btn.special = true; Input.press('special'); }
   });
-  window.addEventListener('mouseup', e => { if (e.button === 0) Input.btn.attack = false; });
+  window.addEventListener('mouseup', e => { if (e.button === 0) Input.btn.attack = false; else if (e.button === 2) Input.btn.special = false; });
   cv.addEventListener('touchend', e => { Input.lastTouch = e.timeStamp; });
   cv.addEventListener('contextmenu', e => e.preventDefault());
   window.addEventListener('keydown', e => {

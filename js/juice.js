@@ -24,7 +24,7 @@ const JX = (function () {
   const MINI = { fachan: 'hide', glaistig: 'leaf', afanc: 'water', aillen: 'coal', twrch: 'hide', carman: 'spirit', scathach: 'metal', roth: 'metal', muirdris: 'water', greenknight: 'metal', fintan: 'hide', bricriu: 'cloth', mimic: 'wood', bard: 'cloth', smith: 'metal', pilgrim: 'cloth', seer: 'cloth', ranger: 'leaf', pucabeast: 'hide' };
   const matOf = e => MT[e.mini ? MINI[e.mini.id] : KIND[e.kind]] || MT.hide;
   /* 武器與元素各有自己的命中聲；重招大聲、連打小聲 */
-  const WSND = { sword: ['cleave', 0.3], spear: ['stab', 0.45], bow: ['clubhit', 0.35], fists: ['batted', 0.5] }, ESND = { taranis: 'zap', manannan: 'splash', morrigan: 'ravenhit', lugh: 'holy', brigid: 'flame', cailleach: 'glass', cerridwen: 'bubble', cernunnos: 'claw', ogma: 'chain', arianrhod: 'silver', nuada: 'ward', aengus: 'feather' };
+  const WSND = { sword: ['cleave', 0.3], spear: ['stab', 0.45], bow: ['clubhit', 0.35], fists: ['batted', 0.5], shield: ['shellhit', 0.5] }, ESND = { taranis: 'zap', manannan: 'splash', morrigan: 'ravenhit', lugh: 'holy', brigid: 'flame', cailleach: 'glass', cerridwen: 'bubble', cernunnos: 'claw', ogma: 'chain', arianrhod: 'silver', nuada: 'ward', aengus: 'feather' };
   const snd = (n, o, v) => { const c = Sfx.ctx; if (c && Sfx.busy.reduce((k, t) => k + (c.currentTime - t < 0.13 ? 1 : 0), 0) > 5) return; Sfx.at(n, o, v); };   // 命中的層次聲先讓給敵人的起手聲
   function mat(e, ang, big, el) {
     const M = matOf(e), arm = e.armor > 0, A = arm ? MT.metal : M, room = G.bits.length < 220, n = !room ? 1 : big ? 6 : 3;
@@ -35,7 +35,7 @@ const JX = (function () {
   function armorBreak(e) { for (let i = 0; i < 14; i++) { const a = i / 14 * TAU + rand(-0.2, 0.2), v = rand(160, 420); BFX.bit({ k: 'rock', x: e.x, y: e.y, z: rand(20, 50), vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rand(160, 420), g: 1100, s: i % 3 ? 3 : 5, col: pick(['#ffd76a', '#c89a3a', '#fff3c0', '#8a6a2a']), l: rand(0.8, 1.5) }); } BFX.dustWave(e.x, e.y, e.r * 3.4, { dust: '#ffe9b0' }, 0.35); Sfx.at('shell', e, 1.1); Sfx.at('clang', e, 0.9); BFX.zoom(0.025, 0.25); }
 
   /* ================= 擊中反應 ================= */
-  function react(e, mv, ang) { if (e.boss) return; const k = mv === 'upper' ? 'up' : mv === 'smash' ? 'flat' : /^(palm|sweep|rush|spc)$/.test(mv) ? 'push' : 'jab'; if (e.re && G.t - e.re.t < 0.2 && e.re.k !== 'jab' && k === 'jab') return; e.re = { k, t: G.t, a: ang, s: ((e.reN = (e.reN || 0) + 1) & 1) ? 1 : -1, w: e.def.heavy || e.elite || e.armor > 0 ? 0.4 : 1 }; }
+  function react(e, mv, ang) { if (e.boss) return; const k = mv === 'upper' ? 'up' : mv === 'smash' || mv === 'edge' ? 'flat' : /^(palm|sweep|rush|spc|chg|bash|ram)$/.test(mv) ? 'push' : 'jab'; if (e.re && G.t - e.re.t < 0.2 && e.re.k !== 'jab' && k === 'jab') return; e.re = { k, t: G.t, a: ang, s: ((e.reN = (e.reN || 0) + 1) & 1) ? 1 : -1, w: e.def.heavy || e.elite || e.armor > 0 ? 0.4 : 1 }; }
   function pose(e, t) {                                      // 回傳：離地幾格、壓扁比例、傾斜
     const r = e.re; if (!r) return null; const u = (t - r.t) / ({ up: 0.44, flat: 0.36, push: 0.34, jab: 0.18, cheer: 0.6 })[r.k]; if (u >= 1 || u < 0) return null; const d = Math.cos(r.a) >= 0 ? 1 : -1, w = r.w;
     if (r.k === 'cheer') return { z: Math.abs(Math.sin(u * TAU)) * 5, sq: 1, ln: 0 }; if (r.k === 'up') return { z: Math.sin(u * Math.PI) * 14 * w, sq: 1 + 0.16 * Math.sin(u * Math.PI) * w, ln: d * 0.5 * Math.sin(u * Math.PI) * w };

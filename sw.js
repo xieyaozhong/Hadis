@@ -1,6 +1,6 @@
 /* 離線可玩：第一次開啟時把整個遊戲存下來，之後連網時一律向伺服器確認有沒有新版，沒有網路才用存下來的那份。
    檔案清單直接從 index.html 讀，新增腳本不用改這裡。 */
-const CACHE = 'hadis-v7', FONT = 'hadis-font';
+const CACHE = 'hadis-v8', FONT = 'hadis-font';
 const EXTRA = ['./', 'index.html', 'manifest.json', 'assets/pixel/dungeon.png', 'assets/sfx/foes.bin',
   ...['icon-192', 'icon-512', 'icon-maskable-192', 'icon-maskable-512', 'apple-touch-icon', 'favicon-16', 'favicon-32']
     .map(name => 'icons/' + name + '.png?v=cael')
@@ -32,12 +32,13 @@ const POWERS = [
   'sword-wide', 'sword-swift', 'sword-leech', 'sword-big',
   'bow-triple', 'bow-pierce', 'bow-swift', 'bow-big',
   'spear-wide', 'spear-swift', 'spear-big', 'spear-leech',
-  'fists-heavy', 'fists-swift', 'fists-big', 'fists-leech'
+  'fists-heavy', 'fists-swift', 'fists-big', 'fists-leech',
+  'shield-wide', 'shield-swift', 'shield-big', 'shield-leech'
 ];
 const ART_FILES = [
   ...POWERS.map(id => 'assets/powers/' + id + '.webp'),
   ...['faces', 'faces2', 'cael', ...OWNERS].map(id => 'assets/portraits/' + id + '.webp'),
-  ...['sword', 'bow', 'spear', 'fists', ...OWNERS].map(id => 'assets/items/' + id + '.webp')
+  ...['sword', 'bow', 'spear', 'fists', 'shield', ...OWNERS].map(id => 'assets/items/' + id + '.webp')
 ];
 self.addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(CACHE), html = await (await fetch('index.html', { cache: 'no-cache' })).text();

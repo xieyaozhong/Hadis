@@ -312,6 +312,9 @@ const MOVES = {
   rush: { fx: 'rush', dir: 1, sfx: 'swC', cut: 'ray', stop: 0.07, shake: 6, kick: 8 },
   slide: { stop: 0.04 },
   knee: { fx: 'knee', hand: 0, sfx: 'swC', cut: 'ray', stop: 0.07, shake: 6, kick: 8 },
+  bash: { fx: 'palm', hand: 0, sfx: 'swB', cut: 'ray', stop: 0.055, shake: 4.5, kick: 6 },
+  edge: { fx: 'smash', dir: 1, sfx: 'swC', cut: 'ray', stop: 0.11, shake: 10, kick: 11, delay: 0.07, boom: 1 },
+  ram: { fx: 'rush', dir: 1, hand: 0, sfx: 'swC', cut: 'ray', stop: 0.08, shake: 7, kick: 9 },
   palm: { fx: 'palm', hand: 0, sfx: 'swC', cut: 'ray', stop: 0.1, shake: 9, kick: 11, delay: 0.05, boom: 0.8 }
 };
 function cutMark(e, ang, tan, color, big, el) {                 // 敵人身上一閃而過的斬痕：沿刀路畫一道白光
@@ -342,7 +345,7 @@ function fireP(a, speed, dmg, slot, o = {}) {
 }
 function doAttack() {
   const P = G.P, W = WEAPONS[P.weapon], ds = P.dsT > 0, st = ds ? DASH_ATK[P.weapon] : W.combo[P.combo % W.combo.length], m = P.mods; P.dsT = 0;   // ds：衝刺攻擊
-  const haste = 1 + bv('ep_haste') / 100 + (m.swift ? ({ sword: 0.3, bow: 0.35, spear: 0.3, fists: 0.25 })[P.weapon] : 0);
+  const haste = 1 + bv('ep_haste') / 100 + (m.swift ? ({ sword: 0.3, bow: 0.35, spear: 0.3, fists: 0.25, shield: 0.25 })[P.weapon] : 0);
   autoAim(st.range ? st.range * 1.7 : 720); cutBramble(P.aim, st.range || 90); MX.strike(P.aim, st.range || 90); if (P.weapon !== 'bow') hitPots(P.aim, st.range, st.line ? 0.5 : st.arc);
   let dmg = st.dmg, range = st.range, arc = st.arc;
   if (m.wide) { range *= 1.3; if (arc) arc = Math.min(TAU, arc * 1.3); dmg *= 1.15; }
@@ -354,7 +357,7 @@ function doAttack() {
     fx: mv.fx, sfx: mv.sfx, cut: mv.cut, cutCol: '#ffffff', shake: mv.shake, kick: mv.kick };
   const land = (a, h) => {                                   // 重招落地：刀尖前方炸開一圈，地面留下焦痕
     if (!mv.boom) return; const r = (st.range || 100) * 0.72, x = P.x + Math.cos(a) * r, y = P.y + Math.sin(a) * r;
-    if (PX.on) HFX.land(x, y, a, 'attack', st.mv === 'smash'); else boomFx(x, y, 70 + 40 * mv.boom, col); burst(x, y, 14, '#d8c8a8', { s1: 260, vz1: 220 }); if (!h) { shake(4 * mv.boom); Sfx.play('thud'); }
+    if (PX.on) HFX.land(x, y, a, 'attack', st.mv === 'smash' || st.mv === 'edge'); else boomFx(x, y, 70 + 40 * mv.boom, col); burst(x, y, 14, '#d8c8a8', { s1: 260, vz1: 220 }); if (!h) { shake(4 * mv.boom); Sfx.play('thud'); }
   };
   let hits = 0;
   if (P.weapon === 'bow') {
@@ -388,11 +391,12 @@ function doSpecial() {
     Sfx.play('shoot'); Sfx.play('heavy'); if (PX.on) HFX.land(P.x + Math.cos(P.aim) * 40, P.y + Math.sin(P.aim) * 40, P.aim, 'special', false);
   } else if (P.weapon === 'spear') {
     fireP(P.aim, sp.speed, sp.dmg * (big ? 1.8 : 1), 'special', { mv: 'spc', pierce: 99, r: big ? 26 : 14, kind: 'spear', life: 1.1, color: col }); Sfx.play('heavy'); P.thrAt = G.t;
-  } else {
+  } else if (P.weapon === 'shield') CHG.toss(P, sp, big);
+  else {
     const a = P.aim; P.px = Math.cos(a) * sp.lunge; P.py = Math.sin(a) * sp.lunge; P.inv = Math.max(P.inv, 0.22);
     after(0.12, () => { if (!G.P.dead) { swing(a, sp.range * (big ? 1.5 : 1), sp.arc, sp.dmg * (big ? 1.5 : 1), 'special', { mv: 'spc', ang: a, kb: 380, final: true, fx: 'palm', cut: 'ray', shake: 10, kick: 12, sfx: 'swC' }); if (PX.on) { HFX.land(P.x + Math.cos(a) * 70, P.y + Math.sin(a) * 70, a, 'special', true); if (big) HFX.nova(P.x + Math.cos(a) * 60, P.y + Math.sin(a) * 60, 130, true); } else boomFx(P.x + Math.cos(a) * 70, P.y + Math.sin(a) * 70, 110, col); } });
   }
-  DV.special(P.aim); P.spcCd = sp.cd; P.swingT = 1; P.slowT = 0.16; P.atkAt = G.t; P.gainT = undefined; P.finAt = P.weapon === 'fists' || P.weapon === 'bow' ? undefined : G.t;
+  DV.special(P.aim); P.spcCd = sp.cd; P.swingT = 1; P.slowT = 0.16; P.atkAt = G.t; P.gainT = undefined; P.finAt = P.weapon === 'fists' || P.weapon === 'bow' || P.weapon === 'shield' ? undefined : G.t;
 }
 function startDash(dx, dy) {
   const P = G.P; P.dashes--; P.dashN = (P.dashN || 0) + 1; P.atkCd = Math.min(P.atkCd, DASH_TIME * 0.9); /* 衝刺會取消收招 */ P.dashT = DASH_TIME; P.dashDx = dx; P.dashDy = dy; P.inv = Math.max(P.inv, DASH_TIME + 0.09); P.dashHit = new Set();
@@ -471,7 +475,7 @@ function updatePlayer(dt) {
     if (P.dashT <= 0) endDash();
   } else {
     const bog = P.dashT <= 0 && G.zones.some(z => z.kind === 'bog' && Math.hypot(P.x - z.x, P.y - z.y) < z.r - 6);   // 沼王的泥沼：走起來變慢
-    const sp = PLAYER_SPEED * (1 + bv('ep_speed') / 100 + ksv('oilliph') / 100) * (P.slowT > 0 ? 0.3 : 1) * (bog || P.snare > G.t ? 0.55 : 1);
+    const sp = PLAYER_SPEED * (1 + bv('ep_speed') / 100 + ksv('oilliph') / 100) * (P.slowT > 0 ? 0.3 : 1) * (bog || P.snare > G.t ? 0.55 : 1) * CHG.slow(P);
     const sl = hazSlow(P), tx = wx * sp * mag * sl, ty = wy * sp * mag * sl, gk = onIce(P) ? Math.min(1, dt * 2.6) : 1;   // 薄冰：速度慢慢才跟上
     P.icx = lerp(P.icx || 0, tx, gk); P.icy = lerp(P.icy || 0, ty, gk); P.x += P.icx * dt; P.y += P.icy * dt;
   }
@@ -488,7 +492,7 @@ function updatePlayer(dt) {
   }
   const canAct = P.dashT <= 0;
   if (canAct && (Input.btn.attack || Input.keys.KeyJ || P.atkBuf > 0) && P.atkCd <= 0) { doAttack(); P.atkBuf = 0; }
-  if (Input.take('special')) P.spcBuf = 0.4;
+  CHG.input(dt);                                             // 特技：點一下就放；按住會蓄力（盾則是舉盾格檔）
   if (canAct && P.spcBuf > 0 && P.spcCd <= 0 && P.atkCd <= 0.2) { doSpecial(); P.spcBuf = 0; }
   if (Input.take('cast')) { if (P.cast > 0) P.castBuf = 0.4; else Sfx.play('deny'); }
   if (canAct && P.castBuf > 0 && P.cast > 0) { doCast(); P.castBuf = 0; }
@@ -504,6 +508,7 @@ function updatePlayer(dt) {
 function hurtPlayer(dmg, src, quiet) {
   const P = G.P; if (P.inv > 0 && !quiet && src && !P.dead && G.state === 'play' && (P.dashT > 0 || P.dsT > 0.08)) JX.dodge(src); if (P.inv > 0 || P.dead || G.state !== 'play') return false;
   if (!quiet && Math.random() < bv('ep_dodge') / 100) { floatText(P.x, P.y, '閃避', '#ffb347'); P.inv = 0.3; return false; }
+  if (P.gd) { const q = CHG.guard(dmg, src); if (q === 0) return true; if (q < 0) return false; dmg *= q; }   // 舉盾：擋下、彈開，或架勢被打垮
   dmg *= 1 - ksv('dragon') / 100; if (P.hp <= P.maxHp * 0.5) dmg *= 1 - ksv('ddraig') / 100; if (P.hp <= P.maxHp * 0.3) dmg *= 1 - ksv('greenknight') / 100; if (SAVE.aid) dmg *= 1 - aidPct() / 100;   // 綠絲腰帶、達努的庇佑
   if (G.run) G.run.hurtBy = hurtName(src); G.hurtWas = G.hurtSrc; G.hurtSrc = null;
   const fl = ksv('queen'); if (fl && G.room && !G.room.ksHit) { G.room.ksHit = true; dmg *= 1 - fl / 100; floatText(P.x, P.y - 34, '花冠', '#ffc8ec'); burst(P.x, P.y, 12, '#ffc8ec', { g: -120 }); }   // 每間房第一下由花冠擋掉大半
@@ -547,7 +552,7 @@ function hurtName(src) {
 }
 function playerDie() {
   if (SAVE.aid) SAVE.aidN = (SAVE.aidN || 0) + 1; G.run.fell = true;
-  const P = G.P; P.dead = true; P.hp = 0; G.slowT = 1.4; Sfx.play('death'); shake(16);
+  const P = G.P; P.dead = true; P.hp = 0; P.chg = P.gd = null; P.spcPend = false; G.slowT = 1.4; Sfx.play('death'); shake(16);
   burst(P.x, P.y, 40, '#ff4a4a', { s1: 320, l1: 1.1 }); ringFx(P.x, P.y, 200, '#ff4a4a', 0.6);
   after(0.9, () => fadeTo(() => endRun(false)));
 }
