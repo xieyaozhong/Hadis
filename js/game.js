@@ -57,7 +57,7 @@ function npcLoot(e) {
 }
 function boomFx(x, y, r, color) { G.booms = G.booms || []; G.booms.push({ x, y, r, color, t: 0, dur: 0.4 }); if (G.booms.length > 28) G.booms.shift(); }
 function flashScreen(color, a = 0.35, dur = 0.35) { G.flash = { color, a, dur, t: 0 }; }
-function hitOff(e) { const k = e.hitT > 0 ? Math.min(1, e.hitT / 0.14) : 0; return k ? [Math.cos(e.hitAng) * 11 * k, Math.sin(e.hitAng) * 11 * k] : [0, 0]; }   // 受擊時模型往被打的方向縮一下（只影響畫面）
+function hitOff(e) { const k = e.hitT > 0 ? Math.min(1, e.hitT / 0.14) : 0; const j = PX.on ? JX.jitter(e) : 0; return k ? [Math.cos(e.hitAng) * 11 * k - Math.sin(e.hitAng) * j, Math.sin(e.hitAng) * 11 * k + Math.cos(e.hitAng) * j] : [0, 0]; }   // 受擊時模型往被打的方向縮一下（只影響畫面）
 /* 房裡沒有在打的敵人（還沒翻臉的 NPC 不算）：觸控時攻擊鍵這時兼當「互動」 */
 /* ===== 艾斯琳：在戰鬥房裡隨機出現。help＝開打時來幫忙射怪；block＝清場後擋在一扇門前；chat＝清場後過來聊天 ===== */
 function rangerArrow(x0, y0, e, dmg, delay) { G.arrows.push({ x0, y0, e, t: -(delay || 0), dur: Math.max(0.1, Math.hypot(e.x - x0, e.y - y0) / 1500), dmg }); }
@@ -282,6 +282,9 @@ const MOVES = {
   jabR: { fx: 'punch', hand: 1, sfx: 'jab', cut: 'ray', stop: 0.03, shake: 2.5, kick: 3.5 },
   hook: { fx: 'hook', hand: -1, dir: 1, sfx: 'jab', cut: 'tan', stop: 0.04, shake: 3.5, kick: 4.5 },
   upper: { fx: 'upper', hand: 1, sfx: 'jab', cut: 'up', stop: 0.05, shake: 4.5, kick: 5 },
+  rush: { fx: 'rush', dir: 1, sfx: 'swC', cut: 'ray', stop: 0.07, shake: 6, kick: 8 },
+  slide: { stop: 0.04 },
+  knee: { fx: 'knee', hand: 0, sfx: 'swC', cut: 'ray', stop: 0.07, shake: 6, kick: 8 },
   palm: { fx: 'palm', hand: 0, sfx: 'swC', cut: 'ray', stop: 0.1, shake: 9, kick: 11, delay: 0.05, boom: 0.8 }
 };
 function cutMark(e, ang, tan, color, big, el) {                 // 敵人身上一閃而過的斬痕：沿刀路畫一道白光
@@ -311,16 +314,16 @@ function fireP(a, speed, dmg, slot, o = {}) {
   G.projs.push(Object.assign({ from: 'p', x: P.x + Math.cos(a) * 26, y: P.y + Math.sin(a) * 26, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: 9, dmg, slot, life: 0.8, pierce: 0, hit: new Set(), kind: 'arrow', color: '#ffffff', z: 26, t: 0 }, o));
 }
 function doAttack() {
-  const P = G.P, W = WEAPONS[P.weapon], st = W.combo[P.combo % W.combo.length], m = P.mods;
+  const P = G.P, W = WEAPONS[P.weapon], ds = P.dsT > 0, st = ds ? DASH_ATK[P.weapon] : W.combo[P.combo % W.combo.length], m = P.mods; P.dsT = 0;   // ds：衝刺攻擊
   const haste = 1 + bv('ep_haste') / 100 + (m.swift ? ({ sword: 0.3, bow: 0.35, spear: 0.3, fists: 0.25 })[P.weapon] : 0);
   autoAim(st.range ? st.range * 1.7 : 720); cutBramble(P.aim, st.range || 90); MX.strike(P.aim, st.range || 90); if (P.weapon !== 'bow') hitPots(P.aim, st.range, st.line ? 0.5 : st.arc);
   let dmg = st.dmg, range = st.range, arc = st.arc;
   if (m.wide) { range *= 1.3; if (arc) arc = Math.min(TAU, arc * 1.3); dmg *= 1.15; }
   if (m.heavy) dmg *= 1.35;
-  const hunt = P.huntT > 0 ? bv('lu_dash') / 100 : 0; if (hunt) P.huntT = 0;
+  const ctr = P.ctrT > 0; P.ctrT = 0; const hunt = (P.huntT > 0 ? bv('lu_dash') / 100 : 0) + (ctr ? 0.5 : 0); if (P.huntT > 0) P.huntT = 0;   // 看破之後的反擊：傷害 +50%
   const mv = MOVES[st.mv] || {}; P.move = st.mv || ''; P.swingDir = mv.dir || -P.swingDir; P.hand = mv.hand !== undefined ? mv.hand : 1;
   const col = slotGod('attack') ? GODS[slotGod('attack')].color : WEAPONS[P.weapon].color;
-  const o = { ang: P.aim, kb: st.kb || 140, bonus: hunt, final: st.final, stop: mv.stop !== undefined ? mv.stop : st.final ? Math.min(0.1, st.cd * 0.25) : Math.min(0.05, st.cd * 0.16),   // 頓幀長度跟著招式走：快拳短、重擊長
+  const o = { ang: P.aim, mv: st.mv || P.weapon, ctr, kb: st.kb || 140, bonus: hunt, final: st.final, stop: mv.stop !== undefined ? mv.stop : st.final ? Math.min(0.1, st.cd * 0.25) : Math.min(0.05, st.cd * 0.16),   // 頓幀長度跟著招式走：快拳短、重擊長
     fx: mv.fx, sfx: mv.sfx, cut: mv.cut, cutCol: '#ffffff', shake: mv.shake, kick: mv.kick };
   const land = (a, h) => {                                   // 重招落地：刀尖前方炸開一圈，地面留下焦痕
     if (!mv.boom) return; const r = (st.range || 100) * 0.72, x = P.x + Math.cos(a) * r, y = P.y + Math.sin(a) * r;
@@ -328,8 +331,8 @@ function doAttack() {
   };
   let hits = 0;
   if (P.weapon === 'bow') {
-    const n = m.triple ? 3 : 1, sg = slotGod('attack');
-    for (let i = 0; i < n; i++) fireP(P.aim + (i - (n - 1) / 2) * 0.17, st.speed, dmg * (m.pierce ? 1.2 : 1) * (n > 1 ? 0.6 : 1), 'attack', { pierce: m.pierce ? 99 : 0, bonus: hunt, color: sg ? GODS[sg].color : '#e8ffd0' });
+    const n = m.triple ? 3 : 1, sg = slotGod('attack'), shot = () => { for (let i = 0; i < n; i++) fireP(P.aim + (i - (n - 1) / 2) * 0.17, st.speed, dmg * (m.pierce ? 1.2 : 1) * (n > 1 ? 0.6 : 1), 'attack', { pierce: m.pierce ? 99 : 0, bonus: hunt, ctr, color: sg ? GODS[sg].color : '#e8ffd0' }); };
+    shot(); if (st.shots) after(0.09, () => { if (!P.dead) { shot(); Sfx.play('shoot'); P.atkAt = G.t; } });   // 滑步連投：緊接著再甩一顆
     Sfx.play('shoot');
   } else if (mv.delay) {                                      // 蓄一下再落：畫面上先舉起、再砸下去
     const a = P.aim; Sfx.play('whoosh');
@@ -339,8 +342,11 @@ function doAttack() {
     if (mv.twin) { const a = P.aim; after(mv.twin, () => { if (!G.P.dead) thrust(a, range, st.width, dmg, 'attack', Object.assign({}, o, { ang: a, off: 7 })); }); }   // 二連刺的第二段
   } else { hits = swing(P.aim, range, arc, dmg, 'attack', o); land(P.aim, hits); }
   if (st.final && hits && m.leech) healPlayer(2);
-  if (st.lunge) { P.px = Math.cos(P.aim) * st.lunge; P.py = Math.sin(P.aim) * st.lunge; }
-  P.atkCd = st.cd / haste; P.combo = (P.combo + 1) % W.combo.length; P.comboT = P.atkCd + 0.5; P.swingT = 1; P.slowT = 0.14; P.atkAt = G.t; P.gainT = undefined; if (st.final) P.finAt = G.t;
+  if (st.lunge) {                                            // 往前踏的距離看目標多遠：差一步就踏大一點，貼著臉就不再往前擠
+    let L = st.lunge; const tg = nearestEnemy(P, 260); if (tg && Math.abs(angDiff(P.aim, angTo(P, tg))) < 0.7) { const gap = dist(P, tg) - tg.r - P.r, want = range * 0.5; L = gap > want ? Math.min(Math.max(L * 2.4, 330), L + (gap - want) * 9) : gap < 14 ? L * 0.35 : L; if (ds) L = Math.max(L, Math.min(st.lunge, gap * 10)); }
+    P.px = Math.cos(P.aim) * L; P.py = Math.sin(P.aim) * L;
+  }
+  P.atkCd = st.cd / haste; P.combo = ds ? 1 % W.combo.length : (P.combo + 1) % W.combo.length; P.comboT = P.atkCd + 0.5; P.swingT = 1; P.slowT = 0.14; P.atkAt = G.t; P.gainT = undefined; if (st.final) P.finAt = G.t;
 }
 function doSpecial() {
   const P = G.P, sp = WEAPONS[P.weapon].special, big = P.mods.big;
@@ -348,21 +354,21 @@ function doSpecial() {
   const sg = slotGod('special'), col = sg ? GODS[sg].color : WEAPONS[P.weapon].color; P.move = 'spc'; if (P.weapon === 'sword' || P.weapon === 'fists') hitPots(P.aim, sp.radius || sp.range + 60, P.weapon === 'sword' ? 0 : sp.arc);
   if (P.weapon === 'sword') {
     const r = sp.radius * (big ? 1.4 : 1);
-    swing(P.aim, r, TAU, sp.dmg * (big ? 1.6 : 1), 'special', { kb: 260, final: true, fx: 'double', cut: 'tan', shake: 9, kick: 8, sfx: 'swC' }); ringFx(P.x, P.y, r, col, 0.3); if (PX.on) HFX.nova(P.x, P.y, r, big);
+    swing(P.aim, r, TAU, sp.dmg * (big ? 1.6 : 1), 'special', { mv: 'spc', kb: 260, final: true, fx: 'double', cut: 'tan', shake: 9, kick: 8, sfx: 'swC' }); ringFx(P.x, P.y, r, col, 0.3); if (PX.on) HFX.nova(P.x, P.y, r, big);
   } else if (P.weapon === 'bow') {
     const n = sp.count + (big ? 4 : 0);
     for (let i = 0; i < n; i++) fireP(P.aim + (i / (n - 1) - 0.5) * sp.spread * (big ? 1.25 : 1), 900, sp.dmg * (big ? 1.5 : 1), 'special', { color: col, life: 0.7 });
     Sfx.play('shoot'); Sfx.play('heavy'); if (PX.on) HFX.land(P.x + Math.cos(P.aim) * 40, P.y + Math.sin(P.aim) * 40, P.aim, 'special', false);
   } else if (P.weapon === 'spear') {
-    fireP(P.aim, sp.speed, sp.dmg * (big ? 1.8 : 1), 'special', { pierce: 99, r: big ? 26 : 14, kind: 'spear', life: 1.1, color: col }); Sfx.play('heavy'); P.thrAt = G.t;
+    fireP(P.aim, sp.speed, sp.dmg * (big ? 1.8 : 1), 'special', { mv: 'spc', pierce: 99, r: big ? 26 : 14, kind: 'spear', life: 1.1, color: col }); Sfx.play('heavy'); P.thrAt = G.t;
   } else {
     const a = P.aim; P.px = Math.cos(a) * sp.lunge; P.py = Math.sin(a) * sp.lunge; P.inv = Math.max(P.inv, 0.22);
-    after(0.12, () => { if (!G.P.dead) { swing(a, sp.range * (big ? 1.5 : 1), sp.arc, sp.dmg * (big ? 1.5 : 1), 'special', { ang: a, kb: 380, final: true, fx: 'palm', cut: 'ray', shake: 10, kick: 12, sfx: 'swC' }); if (PX.on) { HFX.land(P.x + Math.cos(a) * 70, P.y + Math.sin(a) * 70, a, 'special', true); if (big) HFX.nova(P.x + Math.cos(a) * 60, P.y + Math.sin(a) * 60, 130, true); } else boomFx(P.x + Math.cos(a) * 70, P.y + Math.sin(a) * 70, 110, col); } });
+    after(0.12, () => { if (!G.P.dead) { swing(a, sp.range * (big ? 1.5 : 1), sp.arc, sp.dmg * (big ? 1.5 : 1), 'special', { mv: 'spc', ang: a, kb: 380, final: true, fx: 'palm', cut: 'ray', shake: 10, kick: 12, sfx: 'swC' }); if (PX.on) { HFX.land(P.x + Math.cos(a) * 70, P.y + Math.sin(a) * 70, a, 'special', true); if (big) HFX.nova(P.x + Math.cos(a) * 60, P.y + Math.sin(a) * 60, 130, true); } else boomFx(P.x + Math.cos(a) * 70, P.y + Math.sin(a) * 70, 110, col); } });
   }
   P.spcCd = sp.cd; P.swingT = 1; P.slowT = 0.16; P.atkAt = G.t; P.gainT = undefined; P.finAt = P.weapon === 'fists' || P.weapon === 'bow' ? undefined : G.t;
 }
 function startDash(dx, dy) {
-  const P = G.P; P.dashes--; P.dashT = DASH_TIME; P.dashDx = dx; P.dashDy = dy; P.inv = Math.max(P.inv, DASH_TIME + 0.09); P.dashHit = new Set();
+  const P = G.P; P.dashes--; P.dashN = (P.dashN || 0) + 1; P.atkCd = Math.min(P.atkCd, DASH_TIME * 0.9); /* 衝刺會取消收招 */ P.dashT = DASH_TIME; P.dashDx = dx; P.dashDy = dy; P.inv = Math.max(P.inv, DASH_TIME + 0.09); P.dashHit = new Set();
   P.px = P.py = 0; Sfx.play('dash');
   const g = slotGod('dash'), v = slotVal('dash');
   if (g === 'taranis') { let n = 0; for (const e of G.enemies) { if (n < 4 && !e.dead && e.state !== 'spawn' && dist(e, P) < 190 + e.r) { lightning(e, v); n++; } } ringFx(P.x, P.y, 190, GODS.taranis.color, 0.25); }
@@ -381,7 +387,7 @@ function dashContact() {
   if (g === 'brigid') deflect(p => dist(p, P) < 64);
 }
 function endDash() {
-  const P = G.P; P.dashRegen = 0;
+  const P = G.P; P.dashRegen = 0; P.dsT = 0.16;
   if (slotGod('dash') === 'cailleach') {
     const v = slotVal('dash');
     for (const e of G.enemies) if (!e.dead && dist(e, P) < 135 + e.r) hitEnemy(e, v, null, { chill: 3, color: GODS.cailleach.color });
@@ -414,7 +420,7 @@ function frostNova(x, y, v) {
 
 function updatePlayer(dt) {
   const P = G.P; if (P.dead) return; if (pitFalling(dt)) return;
-  P.inv -= dt; P.atkCd -= dt; P.spcCd -= dt; P.comboT -= dt; P.huntT -= dt; P.slowT -= dt; P.atkBuf -= dt; P.spcBuf -= dt; P.castBuf -= dt;
+  P.inv -= dt; P.atkCd -= dt; P.spcCd -= dt; P.comboT -= dt; P.huntT -= dt; P.slowT -= dt; P.atkBuf -= dt; P.spcBuf -= dt; P.castBuf -= dt; P.dashBuf -= dt; P.dsT -= dt; P.ctrT -= dt;
   P.swingT = Math.max(0, P.swingT - dt * 5); P.animT += dt;
   if (P.comboT <= 0) P.combo = 0;
   if (P.dashes < P.dashMax && P.dashT <= 0) { P.dashRegen += dt; if (P.dashRegen >= 0.5) { P.dashRegen = 0; P.dashes++; } }
@@ -429,7 +435,8 @@ function updatePlayer(dt) {
   if (mouseAim()) { const w = screenToWorld(Input.mouse.x, Input.mouse.y); if (P.atkCd <= 0.08) P.aim = Math.atan2(w.y - P.y, w.x - P.x); }
   else if (mag > 0.1 && P.atkCd <= -0.12) P.aim = P.moveAng;
 
-  if (Input.take('dash') && P.dashes > 0 && P.dashT <= 0) { const a = mag > 0.1 ? P.moveAng : P.aim; startDash(Math.cos(a), Math.sin(a)); }
+  if (Input.take('dash')) P.dashBuf = 0.16;                  // 還沒充好或上一次還沒衝完就先按，也接得上
+  if (P.dashBuf > 0 && P.dashes > 0 && P.dashT <= 0) { P.dashBuf = 0; const a = mag > 0.1 ? P.moveAng : P.aim; startDash(Math.cos(a), Math.sin(a)); }
   if (P.dashT > 0) {
     const sp = DASH_DIST / DASH_TIME; P.x += P.dashDx * sp * dt; P.y += P.dashDy * sp * dt; P.dashT -= dt;
     P.trail.push({ x: P.x, y: P.y, t: 0 }); dashContact();
@@ -467,7 +474,7 @@ function updatePlayer(dt) {
   P.face = Math.cos(scrAng(P.aim)) >= 0 ? 1 : -1;
 }
 function hurtPlayer(dmg, src, quiet) {
-  const P = G.P; if (P.inv > 0 || P.dead || G.state !== 'play') return false;
+  const P = G.P; if (P.inv > 0 && !quiet && src && !P.dead && G.state === 'play' && (P.dashT > 0 || P.dsT > 0.08)) JX.dodge(src); if (P.inv > 0 || P.dead || G.state !== 'play') return false;
   if (!quiet && Math.random() < bv('ep_dodge') / 100) { floatText(P.x, P.y, '閃避', '#ffb347'); P.inv = 0.3; return false; }
   dmg *= 1 - ksv('dragon') / 100; if (SAVE.aid) dmg *= 1 - aidPct() / 100;   // 達努的庇佑
   if (G.run) G.run.hurtBy = hurtName(src); G.hurtSrc = null;
@@ -475,7 +482,7 @@ function hurtPlayer(dmg, src, quiet) {
   dmg = Math.max(1, Math.round(dmg * (1 - bv('br_guard') / 100)));
   P.hp -= dmg; if (G.room) G.room.gHit = true; if (G.room && G.room.trial && G.room.trial.state === 'run') trialHurt(); P.inv = 0.5; G.hurtFlash = 1; shake(11); hitstop(0.09); Sfx.play('hurt'); buzz(45);
   floatText(P.x, P.y, '-' + dmg, '#ff5a5a', true); burst(P.x, P.y, 10, '#ff4a4a');
-  if (src) { const a = angTo(src, P); P.px += Math.cos(a) * 240; P.py += Math.sin(a) * 240; kick(a, 12); sparks(P.x, P.y, a, 8, '#ff7a6a', 520); }
+  P.hurtA = src ? angTo(P, src) : null; if (src) { const a = angTo(src, P); P.px += Math.cos(a) * 240; P.py += Math.sin(a) * 240; kick(a, 12); sparks(P.x, P.y, a, 8, '#ff7a6a', 520); }
   const st = bv('ta_static');
   if (st) { let n = 0; for (const e of G.enemies) if (n < 4 && !e.dead && e.state !== 'spawn' && dist(e, P) < 280) { lightning(e, st); n++; } }
   const veil = ksv('cethlenn');
@@ -534,7 +541,7 @@ function hitEnemy(e, base, slot, o = {}) {
   if (back && slot && !e.boss && Math.abs(angDiff(e.facing, angTo(e, P))) > 2.2) mult += 0.12 * back;
   let dmg = (base + flat) * mult, isCrit = false;
   if (crit > 0 && Math.random() < crit) { dmg *= 2.5 + bv('lu_crit') / 100; isCrit = true; }
-  damageEnemy(e, dmg, { crit: isCrit, ang: o.ang !== undefined ? o.ang : angTo(P, e), kb, color: o.color || (god ? GODS[god].color : null), stagger: true, slam: kb > 300, final: o.final, hit: !o.soft });
+  damageEnemy(e, dmg, { crit: isCrit, ang: o.ang !== undefined ? o.ang : angTo(P, e), kb, color: o.color || (god ? GODS[god].color : null), stagger: true, slam: kb > 300, final: o.final, hit: !o.soft, mv: o.mv, ctr: o.ctr, cutA: o.cut === 'tan' ? (o.ang || 0) + Math.PI / 2 - 0.5 * (P.swingDir || 1) : o.mv === 'smash' || o.cut === 'up' ? -Math.PI / 2 + 0.12 : (o.ang || 0) + 0.1 });
   if (e.dead) return true;
   const nm = ksv('dullahan');
   if (nm && !e.boss && !e.mini && e.hp / e.maxHp < nm / 100) { floatText(e.x, e.y - 26, '喚名', '#b8ff7a', true); burst(e.x, e.y, 14, '#b8ff7a'); damageEnemy(e, e.hp + (e.armor || 0) + 1, { color: '#b8ff7a' }); if (e.dead) return true; }   // 報死者的韁繩：殘血直接倒下
@@ -554,11 +561,14 @@ function damageEnemy(e, dmg, o = {}) {
   dmg = Math.max(1, Math.round(dmg));
   if (e.armor > 0) {
     e.armor -= dmg;
-    if (e.armor <= 0) { e.hp += e.armor; e.armor = 0; floatText(e.x, e.y, '破甲', '#ffd76a', true); burst(e.x, e.y, 16, '#ffd76a'); stagger(e, 0.9, true); Sfx.play('explode'); }
+    if (e.armor <= 0) { e.hp += e.armor; e.armor = 0; floatText(e.x, e.y, '破甲', '#ffd76a', true); burst(e.x, e.y, 16, '#ffd76a'); stagger(e, 0.9, true); Sfx.play('explode'); if (PX.on) JX.armorBreak(e); }
   } else e.hp -= dmg;
-  e.flash = 0.13; e.hpShow = 3; if (o.color) e.hitCol = o.color; if (o.ang !== undefined) e.hitAng = o.ang;
+  const el = HFX.elOfCol(o.color); e.kEl = el; e.kMv = o.mv || ''; e.kCut = o.cutA; JX.mark(e, el); e.hpG = Math.max(e.hpG || 0, e.hp + (e.armor > 0 ? 0 : dmg));   // 最後一擊是什麼，決定怎麼倒下
+  if (G.t - (e.flT || -9) > (e.boss ? 0.2 : 0.13)) { e.flT = G.t; e.flash = e.boss ? 0.045 : o.crit || o.final ? 0.1 : 0.065; }   // 連打時不要整隻一直白著，才看得到牠在做什麼
+  e.hpShow = 3; if (o.color) e.hitCol = o.color; if (o.ang !== undefined) e.hitAng = o.ang;
+  if (o.hit && PX.on) { JX.mat(e, o.ang, o.crit || o.final, el); JX.react(e, o.mv, o.ang); if (o.ctr) JX.counterHit(e, el); }
   if (o.hit) { impact(e, o.ang, o.crit || o.final, o.crit ? '#ffe066' : (o.color || '#fff4d6'), HFX.elOfCol(o.color)); if (o.crit) { hitstop(0.09); shake(7); kick(o.ang, 8); } }
-  if (SAVE.nums !== false) floatText(e.x, e.y, o.crit ? dmg + '!' : dmg, o.crit ? '#ffe066' : (o.color || '#ffffff'), o.crit);
+  if (SAVE.nums !== false) JX.num(e, dmg, o);
   Sfx.play(o.crit ? 'crit' : o.final ? 'hitHeavy' : 'hit'); burst(e.x, e.y, o.crit ? 7 : 3, o.color || '#ffd9a0', { s1: 180 });
   const heavy = e.boss || e.def.heavy || e.elite || e.armor > 0;
   if (o.kb && !e.boss && !(e.armor > 0)) { const k = o.kb * (heavy ? 0.35 : 1); e.kx += Math.cos(o.ang) * k; e.ky += Math.sin(o.ang) * k; if (o.slam) e.slamT = 0.6; }
@@ -576,6 +586,7 @@ function killEnemy(e) {
   if (e.mini) { say(e, e.mini.say[2]); flashScreen(e.mini.color, 0.3, 0.45); G.slowT = Math.max(G.slowT, 0.8); shake(14); buzz([30, 40, 90]); notice(e.mini.name + ' 倒下了', '#ffd76a'); burst(e.x, e.y, 36, e.mini.color, { s1: 420, l1: 1 }); if (G.mini === e) G.mini = null; }
   if (e.def.deathLava && !e.fled && !e.fell) G.zones.push({ from: 'e', kind: 'lava', x: e.x, y: e.y, r: e.def.deathLava, dur: 4.5, t: 0, tick: 0.5, acc: 0 });   // 餘燼屍倒下的地方留一灘熔岩
   if (!e.boss && !e.fled) { hitstop(e.elite ? 0.11 : 0.07); shake(e.elite ? 9 : 6); buzz(e.elite ? 26 : 16); if (e.hitT > 0) sparks(e.x, e.y, e.hitAng, 12, col, 720); }   // 擊殺的那一下再頓一次
+  if (PX.on && !e.boss && !e.fled && !e.fell && G.room && !G.room.cleared && G.room.waveIdx >= G.room.waves.length && !G.enemies.some(o => !o.dead && !o.passive)) { G.room.lk = true; G.slowT = Math.max(G.slowT, 0.45); JX.lastKill(e); }
   const gold = e.fled ? 0 : Math.round((e.def.gold || 2) * (e.elite ? 3 : 1) * goldMul()); run.gold += gold; if (gold) coinFly(e.x, e.y, Math.min(10, Math.ceil(gold / 3)));
   if (e.mini && !e.mini.loot && !window.BT) gainRune(wantedRune(), 1, 1.6);
   if (e.golden) goldenLoot(e);
@@ -678,7 +689,7 @@ function updateProjs(dt) {
         if (!hitCircles(e).some(c => dist(c, p) < p.r + c.r)) continue;
         p.hit.add(e);
         if (p.nova) { p.life = 0; break; }
-        if (p.slot || p.kind !== 'orb') { if (hitEnemy(e, p.dmg, p.slot, { ang: Math.atan2(p.vy, p.vx), crit: p.crit, kb: 90, bonus: p.bonus, color: p.color })) { hitstop(0.03); kick(Math.atan2(p.vy, p.vx), 3); buzz(8); } }
+        if (p.slot || p.kind !== 'orb') { if (hitEnemy(e, p.dmg, p.slot, { ang: Math.atan2(p.vy, p.vx), mv: p.mv || (p.slot ? 'shot' : ''), ctr: p.ctr, crit: p.crit, kb: 90, bonus: p.bonus, color: p.color })) { hitstop(0.03); kick(Math.atan2(p.vy, p.vx), 3); buzz(8); } }
         else damageEnemy(e, p.dmg, { color: p.color, ang: Math.atan2(p.vy, p.vx), kb: 80 });
         if (p.pierce-- <= 0) { p.life = 0; break; }
       }
@@ -842,7 +853,7 @@ function spawnWave(list) {
   Sfx.play('spawn');
 }
 function clearRoom() {
-  const room = G.room, P = G.P, run = G.run; room.cleared = true; Sfx.play('clear'); if (run.kills) G.slowT = Math.max(G.slowT, 0.4);   // 清場的最後一擊：短暫慢動作
+  const room = G.room, P = G.P, run = G.run; room.cleared = true; Sfx.play('clear'); if (run.kills && !room.lk) G.slowT = Math.max(G.slowT, 0.4);   // 清場的最後一擊：短暫慢動作
   G.projs = G.projs.filter(p => p.from !== 'e');
   const rg = 2 * (SAVE.mirror.regen || 0) + ksv('bard'); if (rg && P.hp < P.maxHp) healPlayer(rg);
   const hg = bv('ep_gold') * goldMul() / (1 + bv('ma_wealth') / 100); if (hg) { run.gold += Math.round(hg); notice('+' + Math.round(hg) + ' 環幣', '#ffd76a'); }

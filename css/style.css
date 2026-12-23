@@ -60,7 +60,8 @@ h4 { font-size: 15px; color: #a8e8c0; text-align: left; letter-spacing: 0.14em; 
 
 .help-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .help-grid ul { list-style: none; font-size: 13.5px; line-height: 2; color: #d3c4b0; margin-top: 6px; }
-.help-grid b { color: #ffe2a8; }
+.help-grid b, .tips b { color: #ffe2a8; }
+.tips { list-style: none; text-align: left; font-size: 13.5px; line-height: 1.9; color: #d3c4b0; margin: 2px 0 6px; }
 @media (max-width: 520px) { .help-grid { grid-template-columns: 1fr; } }
 
 .items { display: flex; flex-direction: column; gap: 9px; }

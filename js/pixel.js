@@ -306,16 +306,17 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
   PX.weaponSpr = n => { const r = T[n], c = mk(r[2] + 2, r[3] + 2); c.getContext('2d').drawImage(img, r[0], r[1], r[2], r[3], 1, 1, r[2], r[3]); return outline(c, OUT); };
   let hatC = null; PX.hatSpr = () => { if (hatC) return hatC; const c = mk(20, 20), z = c.getContext('2d'), R = (col, X, Y, w, h) => { z.fillStyle = col; z.fillRect(X, Y, w, h); }; for (let j = 0; j < 9; j++) R(j % 3 === 2 ? '#8a1414' : '#c82222', 5 + (j >> 1), 13 - j, Math.max(1, 10 - j), 1); R('#8a1414', 3, 14, 14, 2); R('#e85050', 6, 12, 2, 2); return hatC = outline(c, OUT); };
   /* 畫一個敵人（或死亡殘影）；回傳畫的內容供死亡時重播 */
-  function drawEnemy(c, e, t, ghost) {
-    const cfg = S[e.kind] || S.sluagh, a = scrAng(e.facing), flip = Math.cos(a) < 0, sp = e.state === 'spawn', wu = e.anim === 'windup', stk = e.anim === 'strike';
+  function drawEnemy(c, e, t, ghost) { if (ghost) { drawFoe(c, e, t, ghost); return; } JX.under(c, e, t); drawFoe(c, e, t); JX.over(c, e, t); }   // 異常狀態畫在身體前後
+  function drawFoe(c, e, t, ghost) {
+    const re = ghost ? null : JX.pose(e, t), cfg = S[e.kind] || S.sluagh, a = scrAng(e.facing), flip = Math.cos(a) < 0, sp = e.state === 'spawn', wu = e.anim === 'windup', stk = e.anim === 'strike';
     const ho = ghost ? [0, 0] : hitOff(e); let [x, y] = P2(e.x + ho[0], e.y + ho[1]); const s = (cfg.s || 1) * (e.mini ? 2 : 1), k = sp ? clamp(1 - e.st / (e.boss ? 1.5 : 0.75), 0.05, 1) : 1, fl = e.flash > 0 || (ghost && !ghost.plain);
     const al = (ghost ? ghost.a : e.alpha * (e.ghosty > G.t ? 0.5 : 1)) * (cfg.alpha || 1) * (sp ? Math.min(1, k * 2) : 1); if (wu) x += Math.round(Math.sin(t * 46));
-    const lift = (cfg.float ? cfg.float + Math.round(Math.sin(t * 2.4 + e.t) * 1.5) : 0) + Math.round((ghost ? ghost.z || 0 : jumpK(e)) * 14), sq = ghost ? ghost.sq : 1;
+    const lift = (cfg.float ? cfg.float + Math.round(Math.sin(t * 2.4 + e.t) * 1.5) : 0) + Math.round((ghost ? ghost.z || 0 : jumpK(e)) * 14) + (re ? Math.round(re.z) : 0), sq = ghost ? ghost.sq : 1;
     if (!ghost && e.trail) e.trail.forEach((p, i) => drawEnemy(c, Object.assign(Object.create(e), { x: p.x, y: p.y, facing: p.facing, trail: null }), t, { a: 0.1 + i * 0.05, sq: 1, z: p.z }));   // 衝刺／跳躍的殘影
     if (!sp && !ghost && e.alpha > 0.15 && !((e.z || 0) > 12)) shadow(c, x, y, Math.max(3, e.r * K * (PB.kinds[e.kind] || PB.hasMini(e) ? 1.25 : 0.9) * (1 - jumpK(e) * 0.45)));
-    let squash = 1; if (!ghost && e.jump) { const q = (e.t - e.jump.t0) / e.jump.dur; squash = q < 0.3 ? 1.16 : q > 0.78 ? 1.06 : 1; } else if (!ghost && e.landT && G.t - e.landT < 0.14) squash = 0.8;   // 起跳拉長、落地壓扁
+    let squash = 1; if (!ghost && e.jump) { const q = (e.t - e.jump.t0) / e.jump.dur; squash = q < 0.3 ? 1.16 : q > 0.78 ? 1.06 : 1; } else if (!ghost && e.landT && G.t - e.landT < 0.14) squash = 0.8; if (re) squash *= re.sq;   // 起跳拉長、落地壓扁
     if (!ghost && !e.boss && !e.mini) { const dt = clamp(G.t - (e._lt === undefined ? G.t : e._lt), 0, 0.05), to = wu ? -0.09 : stk && e.mode !== 'dir' ? 0.13 : 0; e._lt = G.t; e._ln = (e._ln || 0) + (to - (e._ln || 0)) * (1 - Math.exp(-dt * (stk ? 26 : 9))); }   // 起手時重心慢慢往後、出手瞬間往前
-    const lean = !ghost && e.dashing ? (flip ? -0.22 : 0.22) : !ghost && !e.boss && !e.mini && Math.abs(e._ln || 0) > 0.02 ? e._ln * (flip ? -1 : 1) : 0, warp = (squash !== 1 || lean) && e.kind !== 'wisp' && e.kind !== 'ogham' && e.steedT === undefined;   // 衝刺時身體往前傾
+    const lean = re && re.ln ? re.ln : !ghost && e.dashing ? (flip ? -0.22 : 0.22) : !ghost && !e.boss && !e.mini && Math.abs(e._ln || 0) > 0.02 ? e._ln * (flip ? -1 : 1) : 0, warp = (squash !== 1 || lean) && e.kind !== 'wisp' && e.kind !== 'ogham' && e.steedT === undefined;   // 衝刺時身體往前傾
     if (warp) { c.save(); c.transform(1 / Math.sqrt(squash), 0, -lean, squash, x - x / Math.sqrt(squash) + lean * y, y - squash * y); }
     if (e.mini && e.mini.id === 'mimic') {                   // 寶箱怪：放大的寶箱怪貼圖，跳起來時嘴巴張開
       const f = e.anim || e.moving || e.jump ? Math.floor(t * 10) % 3 : 0, r = T['chest_mimic_open_anim_f' + f]; if (r) { c.globalAlpha = al; c.save(); c.translate(x, y - lift); if (flip) c.scale(-1, 1); c.drawImage(img, r[0], r[1], r[2], r[3], -16, -30, 32, 32); if (fl) { c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.7 * al; c.drawImage(img, r[0], r[1], r[2], r[3], -16, -30, 32, 32); } c.restore(); c.globalAlpha = 1; }
@@ -338,7 +339,7 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
       const [hx, hy] = P2(e.sx, e.sy); shadow(c, hx, hy, 14); blit(c, f, [0, 0, f.width, f.height], hx, hy, 2, flip, 1, rise);
     }
     if (e.seal > G.t && stk && !ghost) { sealPx(c, x, y, dir, t, fl); if (warp) c.restore(); return; }   // 海豹女披上海豹皮
-    blit(c, src, [r[0], r[1], r[2], Math.round(r[3] * sq)], x, y - lift + (wu && isQ ? 1 : 0), s, flip, al, k);
+    blit(c, src, [r[0], r[1], r[2], Math.round(r[3] * sq)], x, y - lift + (wu && isQ ? 1 : 0), s, flip, al, k); const tn = ghost || fl || !isQ ? null : JX.tint(e, t); if (tn) blit(c, JX.mask(src, tn[0]), [r[0], r[1], r[2], Math.round(r[3] * sq)], x, y - lift + (wu ? 1 : 0), s, flip, al * tn[1], k);   // 中了狀態時身體染色
     const archer = cfg.w === 'weapon_bow'; c.globalAlpha = al;   // 武器跟著身體一起變淡
     if (archer && k >= 1 && !ghost) { const pull = wu && e.drawDur ? clamp((G.t - e.drawT0) / (e.drawDur * 0.85), 0, 1) : 0, rel = e.relT !== undefined ? G.t - e.relT : 9; bowPx(c, x + dir * (meta.hand[0] + 2) * s, y - meta.hand[1] * s - lift - 1 + (rel < 0.1 ? 0 : 0), a + (rel < 0.12 ? -dir * 0.08 : 0), pull, rel, fl); }
     else if (cfg.w && k >= 1 && !ghost && !(e.noWep > G.t)) weapon(c, cfg.w, x + dir * hnd[0] * s, y - hnd[1] * s - lift, wrot, s, F && F.push ? (wu ? F.push[0] : stk ? F.push[1] : 0) : 0);
@@ -360,23 +361,30 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     const quad = ['hound', 'stag', 'bull', 'kelpie', 'catsith'].includes(e.kind), ang = e.hitAng === undefined ? rand(TAU) : e.hitAng, dir = Math.cos(ang) >= 0 ? 1 : -1;
     const q = { cv, x2: x, im, px, n: 0, t: 0, T: e.boss ? 2.6 : big ? 1.7 : 0.95, fall: big ? 0 : quad ? 0.5 : 1, hold: e.boss ? 0.7 : big ? 0.4 : 0.3, w, h, x: e.x * K, y: e.y * K, ang, dir, col: e.hitCol || ['#9fffd8', '#ffb35a', '#a8d8ff'][G.run ? G.run.biome : 0], motes: [], sp: e.fell ? 0 : big ? 0 : 26, fell: e.fell, r: e.r };
     if (cfg.w && !big && !e.fell && T[cfg.w]) q.drop = { n: cfg.w, x: 0, y: 0, z: 10, vx: Math.cos(ang) * 40 + rand(-14, 14), vy: Math.sin(ang) * 22, vz: 70, rot: 0, vr: dir * rand(9, 15) };
+    if (!e.fled && !e.fell) JX.deathInit(q, e, big);
     if (e.fled) { q.T = 0.55; q.hold = 0; q.fall = 0; q.sp = 0; q.drop = null; } return q;   // 離開或化光散去的：不倒地，直接消散
   }
   function stepCorpse(q, dt) {
+    if (q.sty) { JX.deathStep(q, dt); stepDrop(q, dt); return; } if (q.ko && !q.lnd && q.t > 0.44) { q.lnd = 1; BFX.dustWave(q.x / K, q.y / K, 40, { dust: '#c8b898' }, 0.28); Sfx.at('land', { x: q.x / K, y: q.y / K }, 0.7); }
     q.t += dt; q.sp *= Math.exp(-7 * dt); q.x += Math.cos(q.ang) * q.sp * dt; q.y += Math.sin(q.ang) * q.sp * dt * 0.8;
     const u = clamp((q.t - q.hold) / (q.T - q.hold - 0.12), 0, 1), goal = q.fell ? 0 : Math.floor(u * q.px.length), p = q.im.data, big = q.fall === 0;
     if (goal > q.n) { for (; q.n < goal; q.n++) { const i = q.px[q.n][0]; if (Math.random() < (big ? 0.12 : 0.3) && q.motes.length < 240) { const X = i / 4 % q.w - q.w / 2, Y = (i / 4 / q.w | 0) - (q.h - 8), r = rotOf(q), cs = Math.cos(r), sn = Math.sin(r); q.motes.push({ x: X * cs - Y * sn, y: X * sn + Y * cs, vx: rand(-7, 7) + Math.cos(q.ang) * 5, vy: rand(-26, -9), t: 0, l: rand(0.4, 0.9) }); } p[i + 3] = 0; } q.x2.putImageData(q.im, 0, 0); }
-    for (const m of q.motes) { m.t += dt; m.x += (m.vx + Math.sin(m.t * 9 + m.y) * 8) * dt; m.y += m.vy * dt; } q.motes = q.motes.filter(m => m.t < m.l);
+    for (const m of q.motes) { m.t += dt; m.x += (m.vx + Math.sin(m.t * 9 + m.y) * 8) * dt; m.y += m.vy * dt; } q.motes = q.motes.filter(m => m.t < m.l); stepDrop(q, dt);
+  }
+  function stepDrop(q, dt) {
     const d = q.drop; if (d) { d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; d.vz -= 260 * dt; d.rot += d.vr * dt; if (d.z < 0) { d.z = 0; d.vz *= -0.35; d.vx *= 0.5; d.vy *= 0.5; d.vr *= 0.35; if (Math.abs(d.vz) < 8) d.vr = 0; } }
   }
-  const rotOf = q => { if (!q.fall || q.fell) return 0; const u = clamp(q.t / 0.26, 0, 1), b = u < 0.75 ? u / 0.75 * (u / 0.75) : 1 - Math.sin((u - 0.75) / 0.25 * Math.PI) * 0.12; return q.dir * b * (q.fall === 1 ? Math.PI / 2 : 0.35); };
+  const rotOf = q => { if (!q.fall || q.fell) return 0; if (q.ko) return q.dir * (q.fall === 1 ? Math.PI / 2 : 0.35) * Math.min(1, q.t / 0.44) + q.dir * TAU * easeK(Math.min(1, q.t / 0.44)); const u = clamp(q.t / 0.26, 0, 1), b = u < 0.75 ? u / 0.75 * (u / 0.75) : 1 - Math.sin((u - 0.75) / 0.25 * Math.PI) * 0.12; return q.dir * b * (q.fall === 1 ? Math.PI / 2 : 0.35); };
+  function drawDrop(c, q, x, y) { const d = q.drop; if (!d) return; c.globalAlpha = clamp((q.T - q.t) * 4, 0, 1); weapon(c, d.n, x + Math.round(d.x), y + Math.round(d.y - d.z), d.rot + 1.2, 1); c.globalAlpha = 1; }
+  const easeK = u => 1 - (1 - u) * (1 - u);
   function drawCorpse(c, q) {
+    if (q.sty) { const X = Math.round(PX.ox + q.x), Y = Math.round(PX.oy + q.y); JX.deathDraw(c, q, X, Y, shadow); drawDrop(c, q, X, Y); return; }
     const x = Math.round(PX.ox + q.x), y = Math.round(PX.oy + q.y), r = rotOf(q), jit = q.fall === 0 && q.t < q.hold ? Math.round(Math.sin(q.t * 70) * 1.4) : 0;
     c.save();
     if (q.fell) { const u = Math.min(1, q.t / 0.5), z = 1 - u * 0.85; c.globalAlpha = 1 - u * u; c.translate(x, y + u * 16); c.rotate(q.dir * u * 2.4); c.scale(z, z); }   // 掉進深淵：打轉、越來越小
-    else { shadow(c, x, y, Math.max(3, (q.r || 18) * K * 0.9) * (1 - clamp(q.t / q.T, 0, 1))); c.translate(x + jit, y - Math.abs(Math.sin(r)) * 4); c.rotate(r); if (q.fall === 0.5) c.scale(1, 1 - 0.3 * clamp(q.t / 0.26, 0, 1)); }
+    else { shadow(c, x, y, Math.max(3, (q.r || 18) * K * 0.9) * (1 - clamp(q.t / q.T, 0, 1))); c.translate(x + jit, y - Math.abs(Math.sin(r)) * 4 - (q.ko && q.t < 0.44 ? Math.sin(q.t / 0.44 * Math.PI) * 17 * q.ko : 0)); c.rotate(r); if (q.fall === 0.5) c.scale(1, 1 - 0.3 * clamp(q.t / 0.26, 0, 1)); }
     c.drawImage(q.cv, -(q.w >> 1), -(q.h - 8)); if (q.t < 0.07) { c.globalCompositeOperation = 'lighter'; c.drawImage(q.cv, -(q.w >> 1), -(q.h - 8)); c.drawImage(q.cv, -(q.w >> 1), -(q.h - 8)); } c.restore();
-    c.globalAlpha = 1; const d = q.drop; if (d) { c.globalAlpha = clamp((q.T - q.t) * 4, 0, 1); weapon(c, d.n, x + Math.round(d.x), y + Math.round(d.y - d.z), d.rot + 1.2, 1); c.globalAlpha = 1; }
+    c.globalAlpha = 1; drawDrop(c, q, x, y);
     for (const m of q.motes) { const k = 1 - m.t / m.l; c.fillStyle = k > 0.75 ? '#ffffff' : q.col; c.globalAlpha = Math.min(1, k * 1.6); c.fillRect(x + Math.round(m.x), y + Math.round(m.y), 1, 1); } c.globalAlpha = 1;
   }
   /* 隨機事件的道具（像素）：許願井、仙女環、寶箱、奧格姆石碑、血誓祭壇 */
@@ -509,6 +517,7 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     const f = a + Math.PI / 2;
     if (mv === 'smash') return k < 0.36 ? angLerp(flip ? -0.6 : 0.6, flip ? 0.5 : -0.5, out(k / 0.36)) : angLerp(flip ? 0.5 : -0.5, f + (flip ? -0.5 : 0.5), ease(Math.min(1, (k - 0.36) / 0.22)));   // 先舉過頭，再一口氣劈下來
     if (mv === 'spc') return f + out(k) * TAU * 2 * (dir || 1);                                                         // 特技：連轉兩圈
+    if (mv === 'rush') return f + (k < 0.12 ? -2.3 : lerp(-2.3, 0.35, out(Math.min(1, (k - 0.12) / 0.3)))) * (dir || 1);   // 突進斬：刀先收在身後，衝過去的瞬間抽出來
     if (mv === 'back') return f + lerp(1.8, -1.9, out(k));                                                     // 反手：從另一邊掃回來
     return f + lerp(-2.0, 1.4, out(k)) * (dir || 1);                                                          // 斜斬
   }
@@ -523,6 +532,7 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
       if (W === 'bow') return k < 0.1 ? H(26) : k < 0.6 ? H(23) : S[1];
       if (mv === 'smash') return k < 0.2 ? H(29) : k < 0.36 ? H(27) : k < 0.8 ? H(22) : S[1];
       if (mv === 'back' || mv === 'sweep') return k < 0.12 ? H(24) : k < 0.6 ? H(25) : S[1];
+      if (mv === 'rush') return W === 'sword' ? (k < 0.08 ? H(24) : k < 0.75 ? S[0] : S[1]) : k < 0.8 ? H(31) : S[1]; if (mv === 'knee') return k < 0.6 ? H(27) : k < 0.85 ? H(31) : S[1];
       if (mv === 'jab') return k < 0.1 ? H(30) : k < 0.7 ? H(31) : S[1]; if (mv === 'twin') return k < 0.08 || (k > 0.42 && k < 0.52) ? H(30) : H(31);
       if (mv === 'jabL') return k < 0.7 ? H(23) : S[1]; if (mv === 'jabR') return k < 0.7 ? H(31) : S[1]; if (mv === 'hook') return k < 0.15 ? H(24) : S[0]; if (mv === 'upper') return k < 0.12 ? H(28) : H(25); if (mv === 'palm') return k < 0.26 ? H(28) : H(23);
       if (mv === 'spc') return W === 'sword' ? (k < 0.1 ? H(24) : Math.floor(k * 6) % 2 ? S[0] : H(25)) : W === 'spear' ? (k < 0.14 ? H(26) : S[0]) : k < 0.4 ? H(28) : H(31);
@@ -561,12 +571,13 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     // 身體：出手時往前壓、重招先跳起再落地
     const fx = Math.cos(a), fy = Math.sin(a); let lean = k >= 0 ? sg * (mv === 'smash' || mv === 'palm' ? 3 : 2) : 0, hop = 0;
     if (mv === 'smash') hop = k < 0.36 ? out(k / 0.36) * 6 : Math.max(0, 6 * (1 - (k - 0.36) / 0.12));
-    if (mv === 'upper') hop = pulse(k, 0.1, 0.7) * 3;
+    if (mv === 'upper') hop = pulse(k, 0.1, 0.7) * 3; if (mv === 'knee') hop = pulse(k, 0, 0.75) * 7;
     const wo = walkOff(P) || [0, 0], fallK = P.fallT > 0 ? 1 - P.fallT / 0.5 : 0, x = Math.round(x0 + fx * lean + wo[0]), y = Math.round(y0 + fy * lean * 0.5 - hop + wo[1]);
     if (fallK) { c.save(); c.globalAlpha = 1 - fallK * fallK; c.translate(x, y + fallK * 14); c.rotate(fallK * 2.2); c.scale(1 - fallK * 0.8, 1 - fallK * 0.8); c.drawImage(spr, -(spr.width >> 1), -spr.height); c.restore(); return; }
     const TT = {}, tintS = (i, col) => { const key = i + col; if (PX._hg && PX._hg[key]) return PX._hg[key]; const s = fs[have('cael', i)], m = mk(s.width, s.height), z = m.getContext('2d'); z.drawImage(mask(s), 0, 0); z.globalCompositeOperation = 'source-in'; z.fillStyle = col; z.fillRect(0, 0, s.width, s.height); return (PX._hg = PX._hg || {})[key] = m; };
     for (const g of (P.pv ? P.shots : G.shots) || []) { const u = (t - g.t) / 0.22; if (u < 0.05 || u > 1) continue; const s = tintS(g.f, HFX.PAL[g.el][2]), [X, Y] = P2(g.x, g.y); c.globalAlpha = 0.42 * (1 - u); c.save(); c.translate(X, 0); if (g.flip) c.scale(-1, 1); c.drawImage(s, -(s.width >> 1), Y - s.height); c.restore(); } c.globalAlpha = 1;   // 出招時留下的殘影
     if (P.boons.mo_blood && P.blood) { const s = tintS(fs.indexOf(spr), '#ff2a40'), n = Math.min(10, P.blood), O = n > 5 ? [[-2, 0], [2, 0], [0, -2], [-1, -1], [1, -1]] : [[-1, 0], [1, 0], [0, -1]]; c.globalAlpha = 0.35 + n * 0.045 + Math.sin(t * 9) * 0.1; for (const [ox, oy] of O) { c.save(); c.translate(x + ox, 0); if (flip) c.scale(-1, 1); c.drawImage(s, -(s.width >> 1), y - s.height + oy); c.restore(); } c.globalAlpha = 1; }   // 戰狂：一圈血紅的輪廓，殺越多越亮
+    if (P.ctrT > 0 && !P.pv) { const s = tintS(fs.indexOf(spr), '#cfeaff'); c.globalAlpha = 0.55 + 0.35 * Math.sin(t * 22); for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1]]) { c.save(); c.translate(x + ox, 0); if (flip) c.scale(-1, 1); c.drawImage(s, -(s.width >> 1), y - s.height + oy); c.restore(); } c.globalAlpha = 1; }   // 看破之後：一圈藍白的光，提醒下一擊會加重
     if (P.boons.ep_dodge) { const i = fs.indexOf(spr); for (const o of [-1, 1]) { const s = tintS(i, '#9be86b'); c.globalAlpha = 0.2 + Math.sin(t * 4 + o) * 0.08; c.save(); c.translate(x + o * (3 + Math.sin(t * 2.3 + o) * 2), 0); if (flip) c.scale(-1, 1); c.drawImage(s, -(s.width >> 1), y - s.height); c.restore(); } c.globalAlpha = 1; }   // 幻影：身影左右晃
     const al = P.inv > 0 && P.dashT <= 0 && Math.sin(t * 40) > 0 ? 0.45 : 1, r = [0, 0, spr.width, spr.height], pi = fs.indexOf(spr), rest = pi === ANIM.rest, hd = fs.hands[pi], act = k >= 0 && k < 0.92, gk = P.gainT !== undefined && k < 0 && G.t - P.gainT < 0.95 && !P.moving && P.dashT <= 0, hx = gk ? x + (flip ? -3 : 3) : x + (flip ? -1 : 1) * (act && pi < 20 ? 5 : hd[0]), hy = gk ? y - 21 : y - (act && pi < 20 ? 9 : hd[1] - 1), back = Math.sin(a) < -0.3 && !rest, wob = P.moving ? Math.sin(P._st * 1.05) * 0.14 : Math.sin(t * 2) * 0.04;
     const fist = (px, py, alpha, bare) => HFX.fist(c, P, px, py, a, alpha, bare, k >= 0); P._fi = pi; P._ff = flip;
@@ -576,7 +587,7 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
       if (mv === 'jabL' || mv === 'jabR') { f += 14 * out(pulse(q, 0, 0.75)); sd = 2 * side; }
       else if (mv === 'hook') { const th = lerp(1.4, -0.2, out(Math.min(1, q * 1.4))), R = 9 * pulse(q, 0, 0.95) + 4; f = Math.cos(th) * R + 2; sd = Math.sin(th) * R * side; }
       else if (mv === 'upper') { f += 7 * pulse(q, 0, 0.9); up = 10 * out(pulse(q, 0.05, 0.9)); sd = side; }
-      else if (mv === 'palm' || mv === 'spc') { f += 16 * out(pulse(q, 0.25, 1)); sd = 3 * (hand ? side : 1); }
+      else if (mv === 'palm' || mv === 'spc' || mv === 'knee') { f += 16 * out(pulse(q, 0.25, 1)); sd = 3 * (hand ? side : 1); }
       return [cx + fx * f + sx * sd, cy + fy * f * 0.6 + sy * sd * 0.6 - up];
     };
     const since = G.t - (P.atkAt === undefined ? -9 : P.atkAt), rec = k < 0 && P._wr !== undefined && since < 0.38 ? clamp((since - 0.2) / 0.18, 0, 1) : 1, twirl = k < 0 && P.finAt !== undefined && G.t - P.finAt > 0.4 && G.t - P.finAt < 0.78 && !P.moving && P.dashT <= 0 ? ease((G.t - P.finAt - 0.4) / 0.38) * TAU : 0, lags = P.boons.ep_haste || P.mods.swift ? [0.3, 0.22, 0.14, 0.07] : [0.16, 0.08];   // rec：收招時武器慢慢放下；twirl：終結技打完轉一圈劍花
@@ -588,7 +599,8 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
       } else if (W === 'spear') {
         if (P.thrAt !== undefined && G.t - P.thrAt < 0.42) { const u = (G.t - P.thrAt) / 0.42; if (u > 0.55) HFX.weapon(c, P, hx, hy, (flip ? -1 : 1) * 0.35, 0, (u - 0.55) * 2.2, false, t); return; }   // 槍投出去了：手上空一下，再聚回來
         const idle = gk ? P.pvRot || 0 : (flip ? -1 : 1) * (P.dashT > 0 ? 1.7 : rest ? 0.02 : 0.35 + wob + twirl); let rot = k >= 0 ? a + Math.PI / 2 : rec < 1 ? angLerp(P._wr, idle, ease(rec)) : idle, push = 0; const sw = q => a + Math.PI / 2 + lerp(2.0, -2.0, out(q)) * -1 * (P.swingDir || 1);
-        if (mv === 'jab') { push = 15 * out(pulse(k, 0, 0.7)) - 4 * pulse(k, 0.7, 1); if (k < 0.7) for (const q of [5, 10]) HFX.weapon(c, P, hx, hy, rot, push - q, 0.25, true, t); }
+        if (mv === 'rush') { push = 19 * out(Math.min(1, k / 0.25)) * (k > 0.7 ? (1 - k) / 0.3 : 1); for (const q of [6, 12, 18]) HFX.weapon(c, P, hx, hy, rot, push - q, 0.24, true, t); }
+        else if (mv === 'jab') { push = 15 * out(pulse(k, 0, 0.7)) - 4 * pulse(k, 0.7, 1); if (k < 0.7) for (const q of [5, 10]) HFX.weapon(c, P, hx, hy, rot, push - q, 0.25, true, t); }
         else if (mv === 'twin') { push = 13 * Math.max(pulse(k, 0, 0.42), pulse(k, 0.48, 0.95)); for (const o of [-0.14, 0.14]) HFX.weapon(c, P, hx, hy, rot + o, push * 0.8, 0.22, true, t); }   // 兩下快刺
         else if (mv === 'sweep') { rot = sw(k); push = 3; if (k < 0.8) lags.forEach((lag, i) => HFX.weapon(c, P, hx, hy, sw(Math.max(0, k - lag)), 3, 0.16 + i * (0.4 / lags.length), true, t)); }
         else if (k >= 0) push = sg * 8; if (k >= 0) P._wr = rot;
@@ -726,7 +738,7 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
       now.add(e); e._px = { hitAng: e.hitAng, hitCol: e.hitCol, phase: e.phase, mounted: e.mounted, last: e.last, fled: e.fled || e.passive, fell: e.fell, _wr: e._wr, kind: e.kind, x: e.x, y: e.y, r: e.r, t: e.t, facing: e.facing, elite: e.elite, mini: e.mini, boss: e.boss, moving: false, state: 'active', alpha: 1, flash: 0 };
       if (e.segs) { for (const q of PB.cromParts(c, e, t, P2, shadow)) list.push(q); } else list.push({ y: e.y + ((e.z || 0) > 30 ? 900 : 0), f: () => drawEnemy(c, e, t) });   // 飛在天上的蓋過地面上的一切
     }
-    if (PX.prev) for (const e of PX.prev) if (!now.has(e) && e._px) dying.push(e.segs ? PB.cromFall(e) : newCorpse(Object.assign(e._px, { x: e.x, y: e.y, hitAng: e.hitAng, hitCol: e.hitCol, fell: e.fell, fled: e.fled || e.passive, phase: e.phase }), t));   // 剛倒下的敵人：死因要用當下的，不能用上一格的
+    if (PX.prev) for (const e of PX.prev) if (!now.has(e) && e._px) dying.push(e.segs ? PB.cromFall(e) : newCorpse(Object.assign(e._px, { x: e.x, y: e.y, hitAng: e.hitAng, hitCol: e.hitCol, fell: e.fell, fled: e.fled || e.passive, phase: e.phase, kEl: e.kEl, kMv: e.kMv, kCut: e.kCut }), t));   // 剛倒下的敵人：死因要用當下的，不能用上一格的
     PX.prev = now;
     const ddt = clamp(t - (PX.lt === undefined ? t : PX.lt), 0, 0.05); PX.lt = t;
     for (let i = dying.length - 1; i >= 0; i--) { const q = dying[i]; if (q.crom) PB.cromFallStep(q, ddt); else stepCorpse(q, ddt); if (q.t > q.T) { dying.splice(i, 1); continue; } list.push({ y: q.y / K - (q.t > 0.25 ? 14 : 0), f: () => q.crom ? PB.cromFallDraw(c, q, shadow) : drawCorpse(c, q) }); }
@@ -736,14 +748,14 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     list.push({ y: P.y, f: () => drawPlayer(c, P, t) });
     if (warmQ.length) { const t0 = performance.now(); while (warmQ.length && performance.now() - t0 < 3) warmQ.shift()(); }
     list.sort((p, q) => p.y - q.y); for (const it of list) { it.f(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
-    HFX.draw(c, t); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+    HFX.draw(c, t); JX.warn(c, t); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
   };
   PX.sheet = function (k) {                                  // 測試用：所有程式繪製的角色（站立與跑步各一格）
     const names = Object.keys(Q), c = mk(names.length * 44 * k / 2 | 0, 2 * 62 * k), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.fillStyle = '#2a3a34'; x.fillRect(0, 0, c.width, c.height);
     names.forEach((n, i) => { const col = i % (names.length / 2 | 0 || 1), row = i / (names.length / 2 | 0 || 1) | 0; [0, 2].forEach((f, j) => { const s = Q[n][f]; x.drawImage(s, (col * 44 + j * 21 + 2) * k, (row * 62 + 60 - s.height) * k, s.width * k, s.height * k); }); });
     return c;
   };
-  PX.outline = outline; PX.later = f => warmQ.push(f); PX.drawHero = drawPlayer; PX.dashPose = ANIM.dash; PX.heroPoses = () => { for (let i = 20; i < POSES.length; i++) warmQ.push(() => have('cael', i)); };
+  PX.outline = outline; PX.later = f => warmQ.push(f); PX.drawHero = drawPlayer; PX.dashPose = ANIM.dash; PX.heroMask = (i, col) => JX.mask(Q.cael[have('cael', i)], col); PX.heroPoses = () => { for (let i = 20; i < POSES.length; i++) warmQ.push(() => have('cael', i)); };
   PX.sprite = (k, f) => Q[k] && Q[k][f || 0];
   PX.kit = { human, quad };                                  // 給 pxboss.js 畫 NPC 用（跟主角同一套比例）
   /* 閒著的時候先把接下來會出場的首領畫好：每幀最多花 3 毫秒 */

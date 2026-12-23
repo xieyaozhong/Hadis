@@ -329,10 +329,10 @@ function drawEnemy(e, t) {
 /* 頭頂的狀態圖示與血條（2D、3D 模式共用） */
 function enemyStatus(e, top) {
   const c = ctx;
-  if (e.chill > 0) { if (!GFX.on) { c.fillStyle = rgba('#b8ecff', 0.12 + e.chill * 0.03); ell(c, 0, -top * 0.42, e.r * 1.15, top * 0.5); } drawIcon(c, 'cailleach', -e.r - 4, -top, 13, '#b8ecff'); }
-  if (e.doom) { const k = 1 - e.doom.t; drawIcon(c, 'morrigan', 0, -top - 14 + k * 8, 15 + k * 7, GODS.morrigan.color); }
+  if (e.chill > 0 && !PX.on) { if (!GFX.on) { c.fillStyle = rgba('#b8ecff', 0.12 + e.chill * 0.03); ell(c, 0, -top * 0.42, e.r * 1.15, top * 0.5); } drawIcon(c, 'cailleach', -e.r - 4, -top, 13, '#b8ecff'); }
+  if (e.doom && !PX.on) { const k = 1 - e.doom.t; drawIcon(c, 'morrigan', 0, -top - 14 + k * 8, 15 + k * 7, GODS.morrigan.color); }
   if (!e.boss && (e.hpShow > 0 || e.elite) && e.alpha > 0.5) {
-    const w = e.elite ? 54 : 40, y = -top - 6; c.fillStyle = 'rgba(0,0,0,0.65)'; c.fillRect(-w / 2 - 1, y - 1, w + 2, 7); c.fillStyle = '#e8453a'; c.fillRect(-w / 2, y, w * clamp(e.hp / e.maxHp, 0, 1), 5);
+    const w = e.elite ? 54 : 40, y = -top - 6; c.fillStyle = 'rgba(0,0,0,0.65)'; c.fillRect(-w / 2 - 1, y - 1, w + 2, 7); if (e.hpG > e.hp) { c.fillStyle = '#ffe9b0'; c.fillRect(-w / 2, y, w * clamp(e.hpG / e.maxHp, 0, 1), 5); } c.fillStyle = '#e8453a'; c.fillRect(-w / 2, y, w * clamp(e.hp / e.maxHp, 0, 1), 5);
     if (e.maxArmor > 0 && e.armor > 0) { c.fillStyle = 'rgba(0,0,0,0.65)'; c.fillRect(-w / 2 - 1, y - 8, w + 2, 6); c.fillStyle = '#ffd76a'; c.fillRect(-w / 2, y - 7, w * clamp(e.armor / e.maxArmor, 0, 1), 4); }
   }
 }
@@ -530,21 +530,22 @@ function drawEffects(t) {
   // 傷害數字
   c.textAlign = 'center'; c.textBaseline = 'middle';
   for (const tx of G.texts) {
-    const k = tx.t / 0.8, x = sX(tx.x, tx.y), y = sY(tx.x, tx.y, tx.z), sz = (tx.big ? 29 : 19) * clamp(G.Z, 0.75, 1.1) * (k < 0.14 ? 1.5 - k / 0.14 * 0.5 : 1);   // 數字先放大再彈回
+    const k = tx.t / 0.8, x = sX(tx.x, tx.y), y = sY(tx.x, tx.y, tx.z), sz = (tx.size || (tx.big ? 29 : 19)) * clamp(G.Z, 0.75, 1.1) * (k < 0.14 ? 1.5 - k / 0.14 * 0.5 : 1);
+    if (tx.crit && k < 0.75) { const w = sz * (0.44 + tx.text.length * 0.2), h = sz * 0.62; c.globalAlpha = 0.7 * (1 - k / 0.75); c.fillStyle = '#c8341c'; c.beginPath(); for (let i = 0; i < 20; i++) { const a = i / 20 * TAU + 0.15, r = i & 1 ? 0.72 : 1.12; c.lineTo(x + Math.cos(a) * w * r, y + Math.sin(a) * h * r); } c.closePath(); c.fill(); }   // 暴擊：底下一塊爆炸形的紅底   // 數字先放大再彈回
     c.font = `900 ${sz}px ${FONT}`; c.globalAlpha = k > 0.6 ? 1 - (k - 0.6) / 0.4 : 1; c.lineWidth = 4; c.strokeStyle = 'rgba(0,0,0,0.85)'; c.strokeText(tx.text, x, y); c.fillStyle = tx.color; c.fillText(tx.text, x, y);
   }
   c.globalAlpha = 1;
 }
 
 /* ===== HUD ===== */
-function bar(c, x, y, w, h, k, col, back = 'rgba(0,0,0,0.6)') { c.fillStyle = back; c.fillRect(x - 2, y - 2, w + 4, h + 4); c.fillStyle = col; c.fillRect(x, y, w * clamp(k, 0, 1), h); c.strokeStyle = 'rgba(255,255,255,0.25)'; c.lineWidth = 1; c.strokeRect(x - 1.5, y - 1.5, w + 3, h + 3); }
+function bar(c, x, y, w, h, k, col, back = 'rgba(0,0,0,0.6)', g = 0) { c.fillStyle = back; c.fillRect(x - 2, y - 2, w + 4, h + 4); if (g > k) { c.fillStyle = '#ffe9b0'; c.fillRect(x, y, w * clamp(g, 0, 1), h); } c.fillStyle = col; c.fillRect(x, y, w * clamp(k, 0, 1), h); c.strokeStyle = 'rgba(255,255,255,0.25)'; c.lineWidth = 1; c.strokeRect(x - 1.5, y - 1.5, w + 3, h + 3); }
 function text(c, s, x, y, size, col, align = 'left', weight = 700) { c.font = `${weight} ${size}px ${FONT}`; c.textAlign = align; c.textBaseline = 'middle'; c.lineWidth = Math.max(3, size * 0.18); c.strokeStyle = 'rgba(0,0,0,0.75)'; c.strokeText(s, x, y); c.fillStyle = col; c.fillText(s, x, y); }
 function drawHUD(t) {
   const c = ctx, P = G.P, run = G.run, vw = G.vw, vh = G.vh, u = clamp(Math.min(vw, vh) / 420, 0.85, 1.25), top = G.safeTop + 12 * u, L = 14 * u + G.safeLeft;
   setScreen();
   // 生命
   const hw = Math.min(210 * u, vw * 0.46);
-  bar(c, L, top, hw, 15 * u, P.hp / P.maxHp, P.hp / P.maxHp < 0.3 ? '#ff3a3a' : '#e0453f');
+  bar(c, L, top, hw, 15 * u, P.hp / P.maxHp, P.hp / P.maxHp < 0.3 ? '#ff3a3a' : '#e0453f'); P.hpG = P.hp >= (P.hpG === undefined ? P.hp : P.hpG) ? P.hp : G.hurtFlash > 0.25 ? P.hpG : Math.max(P.hp, P.hpG - P.maxHp * 0.012); if (P.hpG > P.hp) { c.fillStyle = '#ffe9b0'; c.fillRect(L + hw * clamp(P.hp / P.maxHp, 0, 1), top, hw * clamp((P.hpG - P.hp) / P.maxHp, 0, 1), 15 * u); }
   text(c, `${Math.max(0, Math.ceil(P.hp))} / ${P.maxHp}`, L + hw / 2, top + 8 * u, 12 * u, '#fff', 'center');
   let x = L, y = top + 32 * u;
   for (let i = 0; i < P.defy; i++) { drawIcon(c, 'cauldron', x + 8 * u, y, 17 * u, '#ff8a5a'); x += 19 * u; }
@@ -572,7 +573,7 @@ function drawHUD(t) {
   const mini = G.mini && !G.mini.dead && G.enemies.includes(G.mini) ? G.mini : null, boss = mini || G.boss;   // 小首領沿用首領血條，窄一點、金色
   if (boss && !boss.dead && G.enemies.includes(boss) && boss.state !== 'spawn') {
     const bw = Math.min(vw * 0.7, 520) * (mini ? 0.72 : 1), by = top + 86 * u + (vw > 700 ? -70 * u : 0);
-    bar(c, vw / 2 - bw / 2, by, bw, (mini ? 8 : 11) * u, boss.hp / boss.maxHp, mini ? '#ffb03a' : boss.phase ? '#ff7a1a' : '#ff5a3a');
+    bar(c, vw / 2 - bw / 2, by, bw, (mini ? 8 : 11) * u, boss.hp / boss.maxHp, mini ? '#ffb03a' : boss.phase ? '#ff7a1a' : '#ff5a3a', undefined, (boss.hpG || 0) / boss.maxHp);
     text(c, boss.def.name, vw / 2, by - 13 * u, 15 * u, '#ffe9d0', 'center', 900);
     BFX.drawName(c, vw / 2, by + 30 * u, u);             // 正在出的招式
   }
@@ -673,6 +674,7 @@ function render() {
     if (G.flash && G.flash.t < G.flash.dur) { const f = 1 - G.flash.t / G.flash.dur; c.globalCompositeOperation = 'lighter'; c.fillStyle = rgba(G.flash.color, G.flash.a * f * f); c.fillRect(0, 0, G.vw, G.vh); c.globalCompositeOperation = 'source-over'; }
     const low = G.P.hp / G.P.maxHp < 0.3 && !G.P.dead ? 0.25 + 0.12 * Math.sin(t * 5) : 0, hf = Math.max(G.hurtFlash * 0.7, low);
     if (hf > 0.01) { const h = c.createRadialGradient(G.vw / 2, G.vh / 2, Math.min(G.vw, G.vh) * 0.3, G.vw / 2, G.vh / 2, Math.max(G.vw, G.vh) * 0.7); h.addColorStop(0, 'rgba(255,0,0,0)'); h.addColorStop(1, `rgba(255,20,20,${hf})`); c.fillStyle = h; c.fillRect(0, 0, G.vw, G.vh); }
+    if (G.hurtFlash > 0.02 && G.P.hurtA !== null && G.P.hurtA !== undefined) { const a = scrAng(G.P.hurtA), x = sX(G.P.x, G.P.y), y = sY(G.P.x, G.P.y, 24), r = Math.min(G.vw, G.vh) * 0.3; c.strokeStyle = `rgba(255,70,50,${Math.min(1, G.hurtFlash * 1.3)})`; c.lineCap = 'round'; for (const [w, q] of [[9, 0.34], [4, 0.52]]) { c.lineWidth = w; c.beginPath(); c.arc(x, y, r + (1 - G.hurtFlash) * 14, a - q, a + q); c.stroke(); } c.lineCap = 'butt'; }   // 被打的方向
     drawHUD(t);
   } else if (g3) toTop();
   BFX.applyZoom(G.rawDt || 1 / 60);

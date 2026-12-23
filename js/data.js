@@ -99,6 +99,11 @@ const WEAPONS = {
     combo: [{ mv: 'jabL', dmg: 11, arc: 1.5, range: 84, cd: 0.15, lunge: 110 }, { mv: 'jabR', dmg: 11, arc: 1.5, range: 84, cd: 0.15, lunge: 110 }, { mv: 'hook', dmg: 12, arc: 2.1, range: 80, cd: 0.16, lunge: 90 }, { mv: 'upper', dmg: 13, arc: 1.6, range: 82, cd: 0.18, lunge: 100, kb: 60 }, { mv: 'palm', dmg: 24, arc: 2.0, range: 96, cd: 0.34, lunge: 200, kb: 260, final: true }],   // 左直拳 → 右直拳 → 勾拳 → 上勾拳 → 雙掌重擊
     special: { dmg: 44, arc: 2.4, range: 108, cd: 1.0, lunge: 560 } }
 };
+/* 衝刺途中或剛衝完時出手：每把武器一招突進攻擊（shots＝投石索一次甩出的石頭數） */
+const DASH_ATK = {
+  sword: { mv: 'rush', dmg: 25, line: true, range: 168, width: 74, cd: 0.34, lunge: 430, kb: 220 }, bow: { mv: 'slide', dmg: 14, cd: 0.36, speed: 1080, shots: 2 },
+  spear: { mv: 'rush', dmg: 29, line: true, range: 214, width: 58, cd: 0.38, lunge: 330, kb: 200 }, fists: { mv: 'knee', dmg: 21, arc: 1.7, range: 96, cd: 0.24, lunge: 470, kb: 260 }
+};
 const WEAPON_ORDER = ['sword', 'bow', 'spear', 'fists'];
 
 const HAMMERS = {
