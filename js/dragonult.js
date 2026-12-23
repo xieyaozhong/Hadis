@@ -166,16 +166,7 @@
   };
 
   /* ================= 梅赫：別動，蛇在聽 ================= */
-  MV.meiche.hush = function* (b) {
-    const P = G.P, m = b.dmgMul, D = [1.7, 1.35, 1.1, 1.45, 0.95, 1.2]; yield* intro(b, '別動，蛇在聽', '心跳那一拍別走動，拍子之間再躲', HRT); b.mode = 'still'; dW(b, 'cast'); let on = 1, tb = G.t + D[0], T0 = D[0], bad = 0, lit = 0; b.hush = () => tb;
-    BFX.act({ x: 0, y: 1e6, dur: 60, upd(a) { if (!on || b.dead) a.dur = Math.min(a.dur, a.t + 0.4); lit = Math.max(0, lit - 0.05); }, draw(c, k, a) {   // 四周暗下來，只剩你身邊一圈光；圈收到腳邊就是那一拍
-      const g = Math.min(1, a.t * 2) * Math.min(1, (a.dur - a.t) * 2.5), [X, Y] = P2(P.x, P.y, 20), q = c.createRadialGradient(X, Y, 34, X, Y, 170); q.addColorStop(0, 'rgba(14,4,12,0)'); q.addColorStop(1, `rgba(14,4,12,${(0.72 * g).toFixed(2)})`); c.fillStyle = q; c.fillRect(X - 420, Y - 620, 840, 1240); const u = clamp((tb - G.t) / T0, 0, 1), stop = tb - G.t < 0.42, col = stop ? '#ff5a6a' : '#9be86b'; c.strokeStyle = col; c.lineWidth = stop ? 3 : 2; c.globalAlpha = g; const [FX, FY] = P2(P.x, P.y); c.beginPath(); c.ellipse(FX, FY, 13 + u * 46, 8 + u * 28, 0, 0, TAU); c.stroke(); c.globalAlpha = g * 0.6; c.beginPath(); c.ellipse(FX, FY, 13, 8, 0, 0, TAU); c.stroke(); c.globalAlpha = g; if (stop) { const y = FY - 48; for (const s of [-1, 1]) { px(c, FX + s * 6 - 3, y, 6, 12, OUT); px(c, FX + s * 6 - 2, y + 1, 4, 10, '#ff5a6a'); } } c.globalAlpha = 1; } });
-    for (let i = 0; i < D.length && !b.dead; i++) {
-      T0 = D[i]; tb = G.t + T0; if (i) { const s = SC3[i % 3], x = P.x, y = P.y; addTele({ type: 'circle', x, y, r: 84, delay: Math.max(0.5, T0 - 0.55), dmg: 9 * m, owner: b, color: s, boom: true, act: 0, quiet: true, snd: 'bite' }); DR.snakeRise(x, y, i % 3, Math.max(0.42, T0 - 0.63), 0.6); }   // 拍子之間：蛇從你腳下鑽出來，逼你換位置
-      while (G.t < tb) { if (tb - G.t < 0.42 && lit < 1) { lit = 9; Sfx.at('rattle', P, 0.7); } yield 0; } lit = 0; dS(b, 'cast'); Sfx.at('stomp', P, 1.3); shake(6); buzz(18); ringFx(b.x, b.y, 520, HRT, 0.4, true); ringFx(P.x, P.y, 70, HRT, 0.3);
-      let mvd = false; for (let g = 0; g < 0.14; g += G.dt) { if (P.moving || P.dashT > 0) mvd = true; yield 0; }
-      if (mvd && !P.dead) { bad++; const a = angTo(b, P), t = { x: b.x, y: b.y, ang: a, len: dist(b, P), delay: 0.07 }; DR.strike(b, t, i % 3); Sfx.at('bite', P, 1.3); if (P.dashT > 0) P.inv = 0; hurtPlayer(12 * m, { x: b.x, y: b.y, by: b }); floatText(P.x, P.y - 40, '牠聽見了！', '#ff8a9a', true); } else if (!P.dead) floatText(P.x, P.y - 40, '……', '#c8ffb0'); yield 0.1; dW(b, 'cast');
-    }
-    on = 0; b.hush = null; if (b.dead) return; if (bad <= 1) { notice('蛇找不到你，回頭咬了他自己', '#9be86b'); Sfx.at('bite', b, 1.4); beat(b, '蛇咬了他自己！', 0.05, 3); if (!b.dead) yield* dRest(b, 3); } else yield* dRest(b, 1.0);
+  MV.meiche.hush = function* (b) {                          // 規則在 phasemv2.js 的 meiche2；這裡只管結束之後
+    yield* PMV.run(b, 'meiche2'); if (b.dead) return; if ((b.hushBad || 0) <= 1) { notice('蛇找不到你，回頭咬了他自己', '#9be86b'); Sfx.at('bite', b, 1.4); beat(b, '蛇咬了他自己！', 0.05, 3); if (!b.dead) yield* dRest(b, 3); } else yield* dRest(b, 1.0);
   };
 })();

@@ -120,7 +120,7 @@ const MEI = (function () {
     const x0 = b.x, y0 = b.y, V = 640, cs = ['#ffd0d8', '#ff8a6a', HRT, '#8a1a3a']; MX.hz({ owner: b, x: x0, y: y0, dur: 0.86, arm: 0.05, dmg, sd(x, y) { const d = Math.hypot(x - x0, y - y0), r = this.t * V + 40, q = Math.abs(angDiff(a, Math.atan2(y - y0, x - x0))) - half; return Math.max(Math.abs(d - r) - 17, q * d); }, upd(q) { q.y = y0 + Math.sin(a) * (q.t * V); }, draw(c, k, q) { const r = q.t * V + 40, n = Math.max(6, R(r * half * 2 * K / 5)), al = Math.min(1, (q.dur - q.t) * 5); c.globalAlpha = al; for (let i = 0; i <= n; i++) { const u = a - half + i / n * half * 2, h = 9 + hash(i, Math.floor(G.t * 18)) * 11, [X, Y] = P2(x0 + Math.cos(u) * r, y0 + Math.sin(u) * r); px(c, X - 3, Y - h, 6, h + 2, cs[3]); px(c, X - 2, Y - h + 2, 5, h - 1, cs[2]); px(c, X - 1, Y - h * 0.6, 3, h * 0.6, cs[1]); px(c, X, Y - h * 0.3, 1, h * 0.3, cs[0]); } c.globalAlpha = 1; } });
   }
   const DECK = { wings: d => d < 300 ? 1.5 : 0.6, plume: () => 1, cage: d => d < 340 ? 1.1 : 0.4, tails: () => 1, murder: () => 1, fire: d => d > 150 ? 1.2 : 0.7 }, CHAIN = { wings: 'tails', tails: 'plume', plume: 'wings', fire: 'murder' };
-  function* loop(b) { const ph = b.hp < b.maxHp * 0.22 ? 1 : 0; yield* DR.roam(b, rand(0.55, 0.95) * (ph ? 0.75 : 1), { rx: 150, ry: 225, k: 1.25 }); yield* DR.play(b, M, DR.deal(b, DECK), ph, CHAIN); }
+  function* loop(b) { const ph = b.hp < b.maxHp * 0.22 ? 1 : 0; yield* DR.roam(b, rand(0.55, 0.95) * (ph ? 0.75 : 1), { rx: 150, ry: 225, k: 1.25 }); if (yield* PMV.early(b)) return; yield* DR.play(b, M, DR.deal(b, DECK), ph, CHAIN); }
 
   return { C, turn, become, loop, M };
 })();

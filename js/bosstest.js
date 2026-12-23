@@ -1,6 +1,6 @@
 /* 首領測試頁（boss-test.html）：從清單直接挑任一名首領或菁英小首領開打。
    用獨立存檔（hadis_bosstest_v1），不影響正式遊戲。可開無敵、調傷害倍率、先給隨機祝福、跳過對話；
-   戰鬥中左上角可「下一階段」「秒殺」「重來」「回清單」，結束後顯示用時與受擊統計。 */
+   戰鬥中左上角可「下一個大招」「秒殺」「重來」「回清單」，結束後顯示用時與受擊統計。 */
 (() => {
   const T = window.BT = { opt: Object.assign({ god: true, dmg: 1, boons: 0, skip: true, weapon: 'sword' }, SAVE.bossTest || {}), cur: null, stat: null };
   const hud = document.getElementById('bt-hud'), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -74,7 +74,7 @@
     if (PX.on && !cur.name) PX.warm(cur.mini ? { kind: cur.mini.kind, mini: cur.mini } : { kind: cur.id, boss: true });   // 趁登場前把招式圖先畫好
     G.fade.a = 1; G.fade.dir = -1;
     T.stat = { t0: G.t, hits: 0, dmg: 0, name: cur.name || (cur.mini ? cur.mini.name : bossesOf(cur.b).find(d => d.id === cur.id).name) };
-    hud.innerHTML = '<span class="t" id="bt-t">0:00</span>' + (cur.name ? '' : '<button data-a="phase">下一階段</button><button data-a="kill">秒殺</button>') + '<button data-a="again">重來</button><button data-a="list">回清單</button>';
+    hud.innerHTML = '<span class="t" id="bt-t">0:00</span>' + (cur.name ? '' : `<button data-a="phase">${cur.mini ? '下一階段' : '下一個大招'}</button><button data-a="kill">秒殺</button>`) + '<button data-a="again">重來</button><button data-a="list">回清單</button>';
     hud.classList.add('on');
   }
   const target = () => G.run && G.run.test ? (T.cur.mini ? G.mini : G.boss) : null;
@@ -86,10 +86,14 @@
     if (!e || e.dead || e.state === 'spawn') { notice('首領還沒出場', '#ffb03a'); return; }
     e.inv = 0; e.armor = 0;
     if (a === 'kill') { G.P.eaten = G.P.venom = null; for (const o of [e.tw, e]) if (o && !o.dead) { o.inv = 0; o.onZero = null; damageEnemy(o, o.hp + 10, {}); } return; }   // 秒殺連第二階段都跳過
-    if (e.tw && !e.tw.dead) { const v = Math.random() < 0.5 ? e : e.tw; v.inv = 0; e.tw.inv = 0; v.def.fly = false; damageEnemy(v, v.hp + 10, {}); return; }   // 雙龍：讓其中一條先倒，看另一條吞下牠
-    if (e.onZero && !e.phase) damageEnemy(e, e.hp + 10, {});      // 巴羅爾、凱思琳：直接進第二階段
-    else if (e.pmv) notice('這一場的場地招式放過了，按「重來」再看一次', '#ffd76a');
-    else { const k = e.kind === 'meiche' && e.hearts === 3 ? 0.6 : { dullahan: 0.59, oilliph: 0.44, caoranach: 0.35, meiche: 0.33 }[e.kind] || 0.49; e.hp = Math.min(e.hp, Math.round(e.maxHp * k)); notice(e.kind === 'meiche' && k > 0.5 ? '先碎一顆心，再按一次就會變身' : '等牠收完這一招就會轉階段', '#ffd76a'); }
+    if (T.cur.mini) { e.hp = Math.min(e.hp, Math.round(e.maxHp * 0.49)); notice('等牠收完這一招就會轉階段', '#ffd76a'); return; }
+    /* 照階段順序叫出下一個還沒看過的場地大招：把血量調到剛好會放的地方 */
+    const id = PMV.order(e.kind).find(k => !(e.pmd && e.pmd[k])), hp = k => { for (const o of [e, e.tw]) if (o && !o.dead) { o.inv = 0; o.hp = Math.min(o.hp, Math.round(o.maxHp * k)); } }; if (e.pmv === 1) { notice('這一招還沒放完', '#ffb03a'); return; }
+    if (!id) { notice('這名首領的場地大招都看過了，按「重來」再看一次', '#ffd76a'); return; }
+    if (id === 'ddraig') { const v = !e.tw || e.tw.dead ? null : Math.random() < 0.5 ? e : e.tw; if (v) { v.inv = 0; v.def.fly = false; damageEnemy(v, v.hp + 10, {}); } }   // 讓其中一條先倒，看另一條吞下牠
+    else if ((id === 'balor' || id === 'cethlenn') && e.onZero && !e.phase) damageEnemy(e, e.hp + 10, {});   // 第二條血
+    else hp({ dullahan: 0.59, balor1: 0.55, cethlenn1: 0.55, oilliph: 0.44, caoranach1: 0.69, caoranach: 0.35, caoranach0: 0.86, meiche3: 0.82, meiche2: 0.49, meiche: 0.33, meichex: 0.28 }[id] || (id === e.kind ? 0.49 : 0.8));
+    notice(`下一個：${PMV.INFO[id][0]}（等牠收完這一招）`, PMV.INFO[id][2]);
   });
   setInterval(() => { const el = document.getElementById('bt-t'); if (el && T.stat && G.run && G.run.test && G.state === 'play') el.textContent = fmt(G.t - T.stat.t0) + (T.stat.hits ? `　受擊 ${T.stat.hits}` : ''); }, 250);
 

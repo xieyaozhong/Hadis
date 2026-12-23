@@ -985,6 +985,7 @@ const TR = kd => ({ ids: Object.keys(PS[kd]).filter(k => k !== '_'), pairs: [...
     return out;
   };
   /* 倒下：黃金從尾巴往頭褪成灰石，一節一節崩碎，最後才輪到面具 */
+  api.cromSpr = { seg: (r, v) => get('cs' + r + v + 0, () => cromSeg(r, v, 0)), head: (f, j, v) => get('ch' + f + j + v + 0, () => cromHead(f, j, v, 0)) };   // 場地大招借用的蛇身與蛇頭
   api.cromFall = e => { const K = PX.K, c = e._c || { lift: 0 }, n = e.segs.length, list = e.segs.map((s, i) => ({ x: s.x * K, y: s.y * K, r: Math.max(5, Math.round(s.r * K)), i, at: 0.55 + (n - 1 - i) * 0.095, z: c.lift * ([0.7, 0.42, 0.2, 0.07][i] || 0) })); list.push({ x: e.x * K, y: e.y * K, r: 17, head: true, i: -1, at: 0.75 + n * 0.095, z: c.lift }); list.sort((a, b) => a.y - b.y); return { crom: true, t: 0, T: 0.75 + n * 0.095 + 1.1, x: e.x * K, y: e.y * K, list, bits: [] }; };
   api.cromFallStep = (q, dt) => {
     q.t += dt; for (const o of q.list) if (!o.gone && q.t > o.at) { o.gone = true; const n = o.head ? 60 : 13; for (let i = 0; i < n; i++) { const a = rand(TAU), v = rand(8, o.head ? 70 : 38); q.bits.push({ x: o.x + rand(-o.r, o.r) * 0.7, y: o.y, z: rand(2, o.r * 1.9), vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6, vz: rand(20, o.head ? 130 : 85), s: i % 4 ? 1 + (i & 1) : 3, col: ['#8f8a80', '#67635c', '#b4aea2', '#e0a83a', '#ffd77a'][i % 5], t: 0, l: rand(0.7, 1.5) }); } if (o.head) { shake(10); Sfx.play('explode'); } else if (o.i % 3 === 0) Sfx.play('hit'); }

@@ -47,9 +47,9 @@ const PMV = (function () {
     if (!hurtPlayer(dmg * S.b.dmgMul * Math.max(0.45, 1 - 0.18 * S.n), { x: P.x - dx / l * 30, y: P.y - dy / l * 30 + (dx || dy ? 0 : 1), by: S.b, nb: 1 })) return false; S.n++; return true;
   }
   function* run(b, id) {
-    const I = INFO[id]; if (!I || b.pmv || b.dead || !PX.on) return; b.pmv = 1; cancelTeles(b); G.projs = G.projs.filter(p => p.from !== 'e'); b.link = false; b.contact = 0; b.thru = false; b.mode = 'still'; b.breath = 0; b.jump = null; b.act = null; b.anim = 'roar'; b.inv = Math.max(b.inv || 0, 1);
+    const I = INFO[id]; b.pmd = b.pmd || {}; if (!I || b.pmd[id] || b.pmv === 1 || b.dead || !PX.on) return; b.pmd[id] = 1; b.pmv = 1; cancelTeles(b); G.projs = G.projs.filter(p => p.from !== 'e'); b.link = false; b.contact = 0; b.thru = false; b.mode = 'still'; b.breath = 0; b.jump = null; b.act = null; b.anim = 'roar'; b.inv = Math.max(b.inv || 0, 1);
     const S = begin(b, id), z0 = b.def.fly; banner(I[0], I[1], I[2], 2.5); G.banner.pm = id; BFX.name(b, I[0]); foeRoar(b); const hp0 = G.P.hp; G.slowT = Math.max(G.slowT, 0.35); shake(14); buzz([30, 40, 70]); flashScreen(I[2], 0.32, 0.5); ringFx(b.x, b.y, 420, I[2], 0.7, true); yield 0.7;
-    try { yield* MV[id](b, S); } finally { close(S); }   // 不管怎麼結束，場地一定會還原
+    try { yield* MV[id](b, S); } finally { close(S); b.pmh = false; }   // 不管怎麼結束，場地一定會還原
     b.pmv = 2; b.contact = 0; b.thru = false; b.inv = 0; b.mode = 'still'; b.def.fly = z0; if (b.dead) return;
     const clean = !S.n && !G.P.dead && G.P.hp > hp0 - 0.5; if (clean) { floatText(b.x, b.y - 90, '毫髮無傷！', GOLD, true); Sfx.play('clear'); } if (S.quick) { b.anim = null; return; } opened(b, clean ? 3.2 : 1.7); yield* dRest(b, clean ? 3.2 : 1.7);   // 全部躲開，牠會喘得比較久
   }
@@ -210,6 +210,13 @@ const PMV = (function () {
 
   /* ---------- 畫面 ---------- */
   const fade = S => { if (S.b.dead && !S.t1) { S.on = false; S.t1 = G.t; } return Math.min(1, (G.t - S.t0) * 2.5) * (S.t1 ? Math.max(0, 1 - (G.t - S.t1) / 0.75) : 1); };
-  const cur = () => { const S = G.pm; if (!S) return null; if (S.room !== G.room || S.t1 && G.t - S.t1 > 0.78) { if (S.room.pillars) for (const p of S.room.pillars) p.dim = 0; G.pm = null; return null; } return S; };
-  return { run, INFO, ground(c, t) { const B = G.boss; if (B && !B.pmw && B.state === 'active' && PMA.dress[B.kind]) { B.pmw = 1; PMA.warm(B.kind, B); } const S = cur(); if (S && S.ground) PMA.stage(c, S, t, fade(S), () => S.ground(c, t, 1)); }, tall(c, t, list) { const S = cur(); if (S && S.tall) S.tall(c, t, list, fade(S)); }, over(c, t) { const S = cur(); if (S && S.over && !(G.P && G.P.dead)) S.over(c, t, fade(S)); } };
+  const cur = () => { const S = G.pm; if (!S) return null; if (S.b.dead && !S.t1) { S.on = false; S.t1 = G.t; } if (S.room !== G.room || S.t1 && G.t - S.t1 > 0.78) { if (S.room.pillars) for (const p of S.room.pillars) p.dim = 0; G.pm = null; return null; } return S; };
+  /* 每個階段中段的大招：打到這個血量、又剛好在兩招之間，就放一次（規則在 phasemv2.js） */
+  const EARLY = { dullahan: b => !b.mounted && hpk(b) < 0.9 && hpk(b) > 0.6 && 'dullahan1', queen: b => mid(b, 0.9) && 'queen1', crom: b => mid(b, 0.88) && 'crom1', dragon: b => mid(b, 0.88) && 'dragon1', beowulf: b => mid(b, 0.9) && 'beowulf1', balor: b => !b.phase && hpk(b) < 0.62 && 'balor1', cethlenn: b => !b.phase && hpk(b) < 0.62 && 'cethlenn1',
+    ddraig: b => b.tw && !b.tw.dead && b.tw.state === 'active' && !b.tw.busy && !(b.tw.dn > G.t) && (b.hp + b.tw.hp) / (b.maxHp + b.tw.maxHp) < 0.84 && 'ddraig1', beithir: b => mid(b, 0.86) && 'beithir1', ramhorn: b => mid(b, 0.86) && 'ramhorn1', oilliph: b => hpk(b) < 0.9 && hpk(b) > 0.45 && 'oilliph1', caoranach: b => !b.stage && hpk(b) < 0.88 && hpk(b) > 0.7 && 'caoranach0', meiche: b => b.dragon ? hpk(b) < 0.3 && 'meichex' : b.hearts === 3 && hpk(b) < 0.86 && hpk(b) > 0.67 && 'meiche3' };
+  const hpk = b => b.hp / b.maxHp, mid = (b, k) => hpk(b) < k && hpk(b) > 0.5, due = b => { if (b.dead || b.pmv === 1 || !PX.on) return null; const f = EARLY[b.kind], id = f && f(b); return id && INFO[id] && !(b.pmd && b.pmd[id]) ? id : null; };
+  function* early(b) { const id = due(b); if (!id) return false; const o = b.tw && !b.tw.dead ? b.tw : null; if (o) { o.pup = G.t + 60; o.busy = b.busy = true; } try { yield* run(b, id); } finally { if (o) { o.pup = 0; o.busy = b.busy = false; if (!o.dead) { o.anim = null; o.contact = 0; o.thru = false; } } } return true; }
+  const plug = (m, info) => { Object.assign(MV, m); Object.assign(INFO, info); };   // phasemv2.js 把新招接進來
+  const ORDER = { caoranach: ['caoranach0', 'caoranach1', 'caoranach'], meiche: ['meiche3', 'meiche2', 'meiche', 'meichex'] }, order = k => ORDER[k] || [k + '1', k];
+  return { run, early, due, order, add: plug, kit: { hit, alive, close }, INFO, ground(c, t) { const B = G.boss; if (B && !B.pmw && B.state === 'active' && PMA.dress[B.kind]) { B.pmw = 1; PMA.warm(B.kind, B); } const S = cur(); if (S && S.ground) PMA.stage(c, S, t, fade(S), () => S.ground(c, t, 1)); }, tall(c, t, list) { const S = cur(); if (S && S.tall) S.tall(c, t, list, fade(S)); }, over(c, t) { const S = cur(); if (S && S.over && !(G.P && G.P.dead)) S.over(c, t, fade(S)); } };
 })();

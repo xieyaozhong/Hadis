@@ -391,6 +391,7 @@ function* withExtras(b, base) {                             // 原本的招式�
   let next = b.t + rand(3, 4.5);
   for (;;) {
     if (b.brk && CL.safe(b)) yield* CL.down(b);              // 架勢被打垮：這一招做完就跪倒
+    if (CL.safe(b) && PMV.due(b)) { const mode = b.mode; yield* PMV.early(b); b.anim = null; b.act = null; b.contact = 0; if (!b.dead) b.mode = mode; next = b.t + rand(3, 4.5); }   // 這個階段的場地大招（phasemv2.js）
     const X = BOSS_EXTRA[b.kind];
     if (X && b.t >= next && !b.anim && !b.lasers && !b.jump && !b.breath && (b.mode === 'chase' || b.mode === 'keep' || b.mode === 'serpent') && b.state === 'active' && !b.dead) {
       const ph = b.phase || b.hp < b.maxHp * 0.5 ? 1 : 0, list = X.filter(x => (!x.ph || ph) && (!x.ok || x.ok(b)) && x.id !== b.lastX);

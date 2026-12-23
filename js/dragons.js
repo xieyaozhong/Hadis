@@ -114,7 +114,7 @@ const DR = (function () {
     for (;;) {
       const o = b.tw, solo = !o || o.dead; b.phase = solo ? 1 : 0;
       if (solo && !b.raged) { yield* TW.absorb(b, o); yield* PMV.run(b, 'ddraig'); }           // 另一條倒下了：把牠的力量吞下去（dragonult.js）
-      if (b.pup > G.t && !solo) { yield 0; continue; }       // 合體技進行中：白龍由紅龍帶著動
+      if (b.pup > G.t && !solo) { yield 0; continue; } if (red && (yield* PMV.early(b))) { next = G.t + rand(4, 6); continue; }       // 合體技進行中：白龍由紅龍帶著動
       yield* roam(b, rand(0.55, 0.95) * (solo ? 0.7 : 1), solo ? { rx: 140, ry: 190, k: 1.25 } : red ? { rx: 150, ry: 185, side: -1 } : { rx: 175, ry: 245, side: 1, k: 1.3 });   // 兩條分站你的左上與右上，不疊在一起
       if (red && !solo && !o.busy && o.state === 'active' && !(o.dn > G.t) && b.hp + o.hp < (b.maxHp + o.maxHp) * 0.62 && !b.ulted) { b.ulted = o.ulted = true; o.pup = G.t + 20; o.busy = b.busy = true; yield* TW.helix(b, o); o.pup = 0; o.busy = b.busy = false; next = G.t + rand(7, 9); continue; }
       if (red && !solo && G.t > next && !o.busy && o.state === 'active' && !(o.dn > G.t)) {   // 紅龍帶頭：合體技
@@ -163,7 +163,7 @@ const DR = (function () {
   }
   function* beithir(b) {
     yield 1.3; let sting = 0; for (;;) { const ph = b.phase = b.hp < b.maxHp * 0.5 ? 1 : 0; if (ph && !b.raged) { b.raged = true; b.mode = 'still'; b.anim = 'roar'; b.inv = 1; foeRoar(b); flashScreen(YEL, 0.4, 0.5); for (let i = 0; i < 7; i++) { const a = i / 7 * TAU; BFX.bolt({ x: b.x + Math.cos(a) * 90, y: b.y + Math.sin(a) * 90, delay: 0 }, YEL); } Sfx.at('thunder', b, 1.2); yield 1; yield* PMV.run(b, 'beithir'); }
-      yield* roam(b, rand(0.6, 1.0) * (ph ? 0.7 : 1), { rx: 155, ry: 220, weave: 0.7, k: 1.3 }); if (ready(b, 0.32)) { yield* BH.star(b); continue; } const mv = deal(b, { zig: d => d > 230 ? 1.4 : 0.7, rods: d => d > 200 ? 1.3 : 0.7, coil: () => 1, bite: d => d < 300 ? 1.6 : 0.2, sting: () => G.t > sting && !G.P.venom ? 1.6 : 0 }); if (mv === 'sting') sting = G.t + 12; yield* play(b, BH, mv, ph, { rods: 'zig', coil: 'bite', bite: 'coil' }); }
+      yield* roam(b, rand(0.6, 1.0) * (ph ? 0.7 : 1), { rx: 155, ry: 220, weave: 0.7, k: 1.3 }); if (yield* PMV.early(b)) continue; if (ready(b, 0.32)) { yield* BH.star(b); continue; } const mv = deal(b, { zig: d => d > 230 ? 1.4 : 0.7, rods: d => d > 200 ? 1.3 : 0.7, coil: () => 1, bite: d => d < 300 ? 1.6 : 0.2, sting: () => G.t > sting && !G.P.venom ? 1.6 : 0 }); if (mv === 'sting') sting = G.t + 12; yield* play(b, BH, mv, ph, { rods: 'zig', coil: 'bite', bite: 'coil' }); }
   }
 
   /* ================= 公羊角蛇 ================= */
@@ -195,7 +195,7 @@ const DR = (function () {
   };
   function* ramhorn(b) {
     yield 1.3; let pot = 0; for (;;) { const ph = b.phase = b.hp < b.maxHp * 0.5 ? 1 : 0; if (ph && !b.raged) { b.raged = true; b.mode = 'still'; b.anim = 'roar'; b.inv = 1; foeRoar(b); flashScreen('#ffd76a', 0.4, 0.5); Story.bark('narr', '銀鱗一片片翻過來，底下全是金的。'); BFX.debris(b.x, b.y, 24, { rock: ['#f0f6ff', '#aebccc', '#e6c468'] }, 1.1); b.speed *= 1.12; yield 1; yield* PMV.run(b, 'ramhorn'); }
-      yield* roam(b, rand(0.6, 1.0) * (ph ? 0.7 : 1), { rx: 150, ry: 205, k: 1.15 }); if (ready(b, 0.3)) { yield* RM.volley(b); continue; } if (b.hp < b.maxHp * 0.8 && G.t > pot && !(b.pot > G.t)) { pot = G.t + 17; yield* RM.cauldron(b); continue; } const mv = deal(b, { butt: d => d > 200 ? 1.3 : 0.8, horns: () => 1, vines: d => d < 300 ? 1.2 : 0.8, shed: () => 1 }); yield* play(b, RM, mv, ph, { vines: 'butt', horns: 'shed', shed: 'vines' }); }
+      yield* roam(b, rand(0.6, 1.0) * (ph ? 0.7 : 1), { rx: 150, ry: 205, k: 1.15 }); if (yield* PMV.early(b)) continue; if (ready(b, 0.3)) { yield* RM.volley(b); continue; } if (b.hp < b.maxHp * 0.8 && G.t > pot && !(b.pot > G.t)) { pot = G.t + 17; yield* RM.cauldron(b); continue; } const mv = deal(b, { butt: d => d > 200 ? 1.3 : 0.8, horns: () => 1, vines: d => d < 300 ? 1.2 : 0.8, shed: () => 1 }); yield* play(b, RM, mv, ph, { vines: 'butt', horns: 'shed', shed: 'vines' }); }
   }
 
   /* ================= 奧利菲斯特 ================= */
@@ -229,7 +229,7 @@ const DR = (function () {
   function* oilliph(b) {
     yield 1.3; for (;;) { const ph = b.phase = b.hp < b.maxHp * 0.45 ? 1 : 0, need = [0.68, 0.36][b.piped || 0]; if (need && b.hp < b.maxHp * need) { b.piped = (b.piped || 0) + 1; yield* piper(b); continue; }
       if (ph && !b.raged) { b.raged = true; b.mode = 'still'; b.contact = 0; b.anim = 'roar'; b.inv = 1; foeRoar(b); shake(12); flashScreen(AQ, 0.35, 0.5); BFX.dustWave(b.x, b.y, 240, EF(b), 0.6); yield 0.9; yield* PMV.run(b, 'oilliph'); }
-      yield* roam(b, rand(0.55, 0.95) * (ph ? 0.7 : 1), { rx: 135, ry: 225, k: 1.3 }); if (ready(b, 0.24)) { yield* OP.torrent(b); continue; } const mv = deal(b, { neck: d => d < 300 ? 1.5 : 0.15, slam: d => d < 370 ? 1.2 : 0.3, dig: () => 1, humps: d => d > 200 ? 1.2 : 0.7, spout: d => d > 220 ? 1.2 : 0.6 }); yield* play(b, OP, mv, ph, { dig: 'slam', humps: 'dig', neck: 'spout', spout: 'humps' }); }
+      yield* roam(b, rand(0.55, 0.95) * (ph ? 0.7 : 1), { rx: 135, ry: 225, k: 1.3 }); if (yield* PMV.early(b)) continue; if (ready(b, 0.24)) { yield* OP.torrent(b); continue; } const mv = deal(b, { neck: d => d < 300 ? 1.5 : 0.15, slam: d => d < 370 ? 1.2 : 0.3, dig: () => 1, humps: d => d > 200 ? 1.2 : 0.7, spout: d => d > 220 ? 1.2 : 0.6 }); yield* play(b, OP, mv, ph, { dig: 'slam', humps: 'dig', neck: 'spout', spout: 'humps' }); }
   }
 
   /* ================= 奎拉納赫 ================= */
@@ -272,8 +272,8 @@ const DR = (function () {
   }
   function* caoranach(b) {
     const SZ = [[22, 1], [34, 0.8], [46, 0.56]], base = b.speed; const setSz = s => { b.stage = s; b.form = 'caor' + s; b.r = SZ[s][0]; b.speed = base * SZ[s][1]; b.phase = s === 2 ? 1 : 0; b._one = null; }; setSz(0); yield 1.2;
-    for (;;) { const f = b.hp / b.maxHp, st = f < 0.36 ? 2 : f < 0.7 ? 1 : 0; if (st > b.stage) { const s = b.stage + 1; b.mode = 'still'; b.contact = 0; b.anim = 'roar'; b.inv = 1.7; Sfx.at('beast', b, 1.1); for (let g = 0; g < 0.8; g += G.dt) { b.form = 'caor' + (Math.floor(g * 14) % 2 ? s : b.stage); BFX.debris(b.x + rand(-50, 50), b.y + rand(-30, 30), 1, ERT, 0.8); shake(2); yield 0; } setSz(s); foeRoar(b); shake(16); flashScreen(RED, 0.35, 0.5); boomFx(b.x, b.y, 200 + s * 60, RED); BFX.dustWave(b.x, b.y, 260, EF(b), 0.6); nova(b, 14 + s * 4, 230, 7 * b.dmgMul, '#c88a6a', 0, { g: 'bristle' }); Story.bark('caoranach', SCRIPT.boss.caoranach[s === 1 ? 'mid' : 'phase'], s === 1 ? 'n' : 'a'); if (dist(b, G.P) < 200) MX.shove(b.x, b.y, 640); yield 0.9; if (s === 2) yield* PMV.run(b, 'caoranach'); }
-      const s = b.stage, ph = s === 2 ? 1 : 0; yield* roam(b, rand(0.5, 0.9) * [0.8, 1, 0.85][s], [{ rx: 175, ry: 200, w: 1.9, k: 1.2 }, { rx: 140, ry: 185 }, { rx: 120, ry: 200, k: 1.4 }][s]); if (s === 2 && ready(b, 0.22)) { yield* CR.constrict(b); continue; }
+    for (;;) { const f = b.hp / b.maxHp, st = f < 0.36 ? 2 : f < 0.7 ? 1 : 0; if (st > b.stage) { const s = b.stage + 1; b.mode = 'still'; b.contact = 0; b.anim = 'roar'; b.inv = 1.7; Sfx.at('beast', b, 1.1); for (let g = 0; g < 0.8; g += G.dt) { b.form = 'caor' + (Math.floor(g * 14) % 2 ? s : b.stage); BFX.debris(b.x + rand(-50, 50), b.y + rand(-30, 30), 1, ERT, 0.8); shake(2); yield 0; } setSz(s); foeRoar(b); shake(16); flashScreen(RED, 0.35, 0.5); boomFx(b.x, b.y, 200 + s * 60, RED); BFX.dustWave(b.x, b.y, 260, EF(b), 0.6); nova(b, 14 + s * 4, 230, 7 * b.dmgMul, '#c88a6a', 0, { g: 'bristle' }); Story.bark('caoranach', SCRIPT.boss.caoranach[s === 1 ? 'mid' : 'phase'], s === 1 ? 'n' : 'a'); if (dist(b, G.P) < 200) MX.shove(b.x, b.y, 640); yield 0.9; yield* PMV.run(b, s === 2 ? 'caoranach' : 'caoranach1'); }
+      const s = b.stage, ph = s === 2 ? 1 : 0; yield* roam(b, rand(0.5, 0.9) * [0.8, 1, 0.85][s], [{ rx: 175, ry: 200, w: 1.9, k: 1.2 }, { rx: 140, ry: 185 }, { rx: 120, ry: 200, k: 1.4 }][s]); if (yield* PMV.early(b)) continue; if (s === 2 && ready(b, 0.22)) { yield* CR.constrict(b); continue; }
       const crowd = alive('egg') + alive('wyrm') > 2, mv = deal(b, [{ snap: () => 1.2, skitter: () => 1, bristle: () => 0.8 }, { fall: d => d < 320 ? 1.4 : 0.6, bristle: () => 0.8, lay: () => crowd ? 0 : 1, bones: () => 1, gulp: () => 1 }, { gulp: () => 1.2, fall: d => d < 340 ? 1.4 : 0.6, bones: () => 1, bristle: () => 0.7, lay: () => crowd ? 0 : 0.8 }][s]); if (mv === 'fall') yield* near(b, 270, 0.9, 1.7); yield* play(b, CR, mv, ph, { bones: 'gulp', fall: 'bristle', bristle: 'fall' }); }
   }
 
@@ -311,7 +311,7 @@ const DR = (function () {
     b.hearts = 3; b.form = 'meiche3'; const own = Object.values(G.P.boons || {}).some(q => q.def.god === 'morrigan'); yield 1.4; if (own) after(1.5, () => { if (!b.dead) Story.bark('morrigan', '……別讓他痛太久。', 'n'); });
     for (;;) { const f = b.hp / b.maxHp, h = f < 0.34 ? 1 : f < 0.67 ? 2 : 3; if (h < b.hearts) { b.hearts--; b.form = 'meiche' + b.hearts; b.mode = 'still'; b.contact = 0; b.anim = 'roar'; b.inv = 1.4; foeRoar(b); shake(14); hitstop(0.1); flashScreen(HRT, 0.45, 0.5); floatText(b.x, b.y - 110, '一顆心碎了', HRT, true); BFX.debris(b.x, b.y, 18, { rock: ['#ff4a6a', '#8a1a2e', '#ffd0d8'] }, 1.1); Story.bark('meiche', SCRIPT.boss.meiche[b.hearts === 2 ? 'mid' : 'phase'], 'a'); if (b.hearts === 1) { b.phase = 1; yield 0.9; yield* PMV.run(b, 'meiche'); if (!b.dragon) MEI.become(b, 0); continue; } const a = angTo(b, G.P) + rand(-1, 1), [x, y] = inRoom(b.x + Math.cos(a) * 110, b.y + Math.sin(a) * 110, 60), s = spawnEnemy('heartsnake', x, y, { fast: true }); s.hid = b.hearts; s.form = 'heart' + b.hearts + '0'; notice('掙脫的蛇會一直長大，先解決牠', SC3[b.hearts]); b.phase = b.hearts === 1 ? 1 : 0; yield 1.2; }
       if (b.dragon) { yield* MEI.loop(b); continue; }
-      const ph = b.phase; yield* roam(b, rand(0.6, 1.0) * (ph ? 0.7 : 1), { rx: 140, ry: 220, w: 0.6, k: 1.1 }); if (b.hearts === 2 && f > 0.36 && ready(b, 0.5)) { yield* MC.hush(b); continue; } const mv = deal(b, Object.assign({ lash: () => 1.3, sow: () => 1, beat: d => d < 260 ? 1.2 : 0.5, ash: d => d > 160 ? 1.1 : 0.6 }, b.hearts < 3 ? { crows: () => 1, grow: () => 1 } : {})); yield* play(b, MC, mv, ph, { sow: 'lash', ash: 'crows', crows: 'sow', lash: 'ash' }); }
+      const ph = b.phase; yield* roam(b, rand(0.6, 1.0) * (ph ? 0.7 : 1), { rx: 140, ry: 220, w: 0.6, k: 1.1 }); if (yield* PMV.early(b)) continue; if (b.hearts === 2 && f > 0.36 && ready(b, 0.5)) { yield* MC.hush(b); continue; } const mv = deal(b, Object.assign({ lash: () => 1.3, sow: () => 1, beat: d => d < 260 ? 1.2 : 0.5, ash: d => d > 160 ? 1.1 : 0.6 }, b.hearts < 3 ? { crows: () => 1, grow: () => 1 } : {})); yield* play(b, MC, mv, ph, { sow: 'lash', ash: 'crows', crows: 'sow', lash: 'ash' }); }
   }
   /* 掙脫的蛇：每隔幾秒長大一圈 */
   function* heartsnake(e) {
