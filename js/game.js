@@ -79,7 +79,7 @@ function updateArrows(dt) {
   G.arrows = G.arrows.filter(a => a.t < a.dur + 0.15);
 }
 function rangerRoll(d, room) {                              // 進房時擲一次：每輪最多出現兩次，第一次見面前機會高一點
-  const run = G.run; if (window.BT || d.type !== 'combat' || run.roomNo < 2 || (run.rangerN || 0) >= 2) return;
+  const run = G.run; if (window.BT || d.type !== 'combat' || run.roomNo < 2 || room.q || (run.rangerN || 0) >= 2) return;
   if (Math.random() > (Story.st().met.ranger ? 0.14 : 0.3)) return;
   run.rangerN = (run.rangerN || 0) + 1; const r = Math.random(); room.rangerEv = r < 0.4 ? 'help' : r < 0.7 ? 'block' : 'chat';
   if (room.rangerEv === 'help') after(1.1, rangerHelp);
@@ -525,7 +525,7 @@ function hurtPlayer(dmg, src, quiet) {
 /* 達努的庇佑（輔助模式）：先減傷 20%，每倒下一次再加 2%，最多 60% */
 function aidPct() { return Math.min(60, 20 + 2 * (SAVE.aidN || 0)); }
 /* 這一下是誰打的：記下名字與類型，倒下時顯示在結算畫面 */
-const HURT_HAZ = { spike: '地刺', geyser: '噴口', bar: '旋焰石', lava: '熔岩', pit: '深淵', jar: '鬼火罐' };
+const HURT_HAZ = { spike: '地刺', geyser: '噴口', bar: '旋焰石', lava: '熔岩', pit: '深淵', jar: '鬼火罐', roll: '滾石', tide: '漫上來的潮', cattle: '牛群' };
 const HURT_TIP = {
   charger: '看到長條預警時，往旁邊衝刺，別往後退。', melee: '扇形預警亮起後才會揮下去，繞到牠背後最安全。', swarm: '獵犬會先壓低身子，等牠撲過來再側閃。', ranged: '弓手的瞄準線會跟著你，最後一刻再橫向移動。',
   lobber: '地上的圓圈是落點，走出來就好，不必浪費衝刺。', caster: '彈幕之間有空隙，貼近施法者反而比較好躲。', blink: '暗人消失之後會出現在你背後，看牠不見就先衝刺。', beam: '立石的光束打一條直線，躲到柱子後面也有用。',
@@ -734,7 +734,7 @@ function updateProjs(dt) {
 
 /* ===== 碰撞 ===== */
 function collideRoom(o, fly) {
-  const room = G.room; let hit = false; const r = o.r;
+  const room = G.room; let hit = false; const r = o.r; if (room.gates && gateBlock(o)) hit = true;   // 長征的關：會飛的也過不去
   if (o.x < r) { o.x = r; hit = true; } else if (o.x > room.W - r) { o.x = room.W - r; hit = true; }
   if (o.y < r) { o.y = r; hit = true; } else if (o.y > room.H - r) { o.y = room.H - r; hit = true; }
   if (!fly) for (const s of room.solids) {
@@ -747,12 +747,12 @@ function collideRoom(o, fly) {
 function randSpot(minP = 250, mar = 80) {
   const room = G.room, P = G.P;
   for (let i = 0; i < 50; i++) {
-    const x = rand(mar, room.W - mar), y = rand(mar, room.H - mar);
+    const x = rand(mar, room.W - mar), y = room.sec ? rand(room.sec[0], room.sec[1] - 40) : rand(mar, room.H - mar); if (room.isle && Math.abs(x - room.isle[0]) < room.isle[2] && Math.abs(y - room.isle[1]) < room.isle[3]) continue;   // 長征只在這一段出怪；湖心島不出怪
     if (P && Math.hypot(x - P.x, y - P.y) < minP) continue;
-    if (room.solids.some(s => Math.hypot(x - s.x, y - s.y) < s.r + 44) || room.pits.some(p => rectDist(p, x, y) < 38)) continue;
+    if (room.solids.some(s => Math.hypot(x - s.x, y - s.y) < s.r + 44) || room.pits.some(p => rectDist(p, x, y) < 38) || room.mv.length && mvBlocks(room, x, y, 20) && i < 40) continue;
     return { x, y };
   }
-  return { x: room.W / 2, y: room.H / 2 };
+  return { x: room.W / 2, y: room.sec ? (room.sec[0] + room.sec[1]) / 2 : room.H / 2 };
 }
 
 /* ===== 流程：開局／房間／獎勵 ===== */
@@ -805,13 +805,13 @@ function enterRoom(d) {
 }
 function buildRoom(type, reward, elite) {
   const run = G.run;
-  const plan = type === 'combat' && !window.BT ? planPick(run) : null;   // 戰鬥房用手工設計的平面圖（levels.js）
-  const room = { type, reward, elite: !!elite, biome: run.biome, haz: [], pits: [], pots: [], hzT: 0, pillars: [], solids: [], lava: [], doors: [], objs: [], torches: [], cleared: false, waves: [], waveIdx: 0, waveDelay: 1.0, pickup: null, cv: null };
+  const qk = questPick(type, elite), plan = qk === 'march' ? pick(MARCHES) : type === 'combat' && (!window.BT || run.tq) ? planPick(run, questPlanOk[qk]) : null;   // 戰鬥房用手工設計的平面圖（levels.js）
+  const room = { type, reward, elite: !!elite, biome: run.biome, haz: [], pits: [], pots: [], mv: [], hzT: 0, pillars: [], solids: [], lava: [], doors: [], objs: [], torches: [], cleared: false, waves: [], waveIdx: 0, waveDelay: 1.0, pickup: null, cv: null };
   if (type === 'boss') room.W = room.H = 1260; else if (type === 'rest' || type === 'npc') room.W = room.H = 760; else { room.W = randi(10, 13) * 90; room.H = randi(10, 13) * 90; }
-  roomSize(type, room, plan);
+  roomSize(type, room, plan); if (isStage(type)) stageSize(type, room);
   const W = room.W, H = room.H, cx = W / 2, cy = H / 2, add = (x, y, r = 34) => room.pillars.push({ x, y, r });
   const scs = SCENES[run.biome]; let si = run.biome === 1 ? 2 : 0;                    // 這個房間的場景：戰鬥房在該區幾種場景間輪換（不連續重複），首領房看是誰
-  if (type === 'boss') si = ARENAS[bossDef().id].si; else if (type === 'vault') si = [2, 4, 1, 1][run.biome]; else if (type === 'combat' || type === 'trial' || type === 'gauntlet') { si = randi(0, scs.length - 1); if (si === run.lastScene) si = (si + 1) % scs.length; run.lastScene = si; }
+  if (type === 'boss') si = ARENAS[bossDef().id].si; else if (type === 'vault') si = [2, 4, 1, 1][run.biome]; else if (isStage(type)) si = STAGE_SI[type]; else if (type === 'combat' || type === 'trial' || type === 'gauntlet') { si = randi(0, scs.length - 1); if (si === run.lastScene) si = (si + 1) % scs.length; run.lastScene = si; }
   if (plan && plan.v && PX.on && Math.random() < 0.55) run.lastScene = si = scs.length - 1;   // 有深淵的平面圖多半配上該層的深淵場景
   room.scene = type === 'rift' ? SCENES[0][3] : scs[si]; room.pal = Object.assign({}, BIOMES[run.biome].pal, room.scene.pal);
   if (type === 'combat' || type === 'trial') {
@@ -822,7 +822,7 @@ function buildRoom(type, reward, elite) {
     else if (lay === 'diag') { add(cx - W * 0.2, cy - H * 0.2); add(cx + W * 0.2, cy + H * 0.2); add(cx + W * 0.26, cy - H * 0.26, 28); }
     else if (lay === 'ring') { for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + 0.4; add(cx + Math.cos(a) * W * 0.3, cy + Math.sin(a) * H * 0.3, 28); } }
     const lv = room.scene.lava;
-    if (lv && lv[1] > 0) {
+    if (lv && lv[1] > 0 && !(plan && plan.m) && qk !== 'march') {
       for (let i = 0, n = randi(lv[0], lv[1]), g = 0; i < n && g < 60; g++) {
         const x = rand(150, W - 150), y = rand(150, H - 150), r = rand(58, 92);
         if (Math.hypot(x - cx, y - cy) < r + 120 || Math.hypot(x - (W - 120), y - (H - 120)) < r + 200) continue;
@@ -834,12 +834,13 @@ function buildRoom(type, reward, elite) {
       }
     }
     if (type === 'combat' && !window.BT) potsPlace(room, randi(3, 5), run.depth >= 2 ? randi(0, 2) : 0);
-    room.waves = makeWaves(elite);
+    room.waves = makeWaves(elite); if (qk) questBuild(room, qk);
     if (type === 'trial') trialSetup(room);
   } else if (type === 'boss') {
     arenaBuild(room, bossDef().id);
     room.waves = [[{ kind: 'boss' }]]; room.waveDelay = 1.3;
   } else if (type === 'vault') { room.cleared = true; room.special = true; buildVault(room);
+  } else if (isStage(type)) { buildStage(room);
   } else if (type === 'gauntlet' || type === 'rift' || type === 'spring') { buildSpecial(room);
   } else if (type === 'npc') {
     room.cleared = true;
@@ -900,7 +901,7 @@ function clearRoom() {
     const w = SAVE.stats.wins, tr = !!run.ring && !Story.seen('trueEnd'), lines = tr ? SCRIPT.trueEnding : w === 0 ? SCRIPT.ending : [['narr', 'n', '龍吼在石壁間轉了很久才沉下去。霧散開了一瞬——人間的風吹了進來。']];
     after(2.4, () => Story.play(lines, () => { if (tr) Story.mark('trueEnd'); fadeTo(() => endRun(true)); })); return;
   }
-  const s = room.solids.some(q => Math.hypot(room.W / 2 - q.x, room.H / 2 - q.y) < q.r + 50) || room.pits.some(p => rectDist(p, room.W / 2, room.H / 2) < 50) ? randSpot(0) : { x: room.W / 2, y: room.H / 2 };
+  const s = room.pickAt ? room.pickAt : room.solids.some(q => Math.hypot(room.W / 2 - q.x, room.H / 2 - q.y) < q.r + 50) || room.pits.some(p => rectDist(p, room.W / 2, room.H / 2) < 50) ? randSpot(0) : { x: room.W / 2, y: room.H / 2 };
   room.pickup = { x: s.x, y: s.y, reward: room.type === 'boss' ? { type: 'bossloot' } : room.reward, t: 0 };
   ringFx(s.x, s.y, 90, rewardColor(room.pickup.reward), 0.6);
 }
@@ -996,7 +997,7 @@ function findInteract() {
 }
 function updateRoom(dt) {
   const room = G.room;
-  if (!room.cleared) {
+  if (!room.cleared && !(room.q && questTick(room, dt))) {
     const left = G.enemies.reduce((n, e) => n + (!e.dead && !e.passive ? 1 : 0), 0), more = room.waveIdx > 0 && room.waveIdx < room.waves.length;
     if (!left || more && left === 1 && !room.elite) {   // 只剩一隻就放下一波，不用滿場追最後一隻
       room.waveDelay -= dt;
@@ -1028,7 +1029,7 @@ function update(rawDt) {
   G.timers = G.timers.filter(t => !t.done);
   updatePlayer(dt);
   if (G.state !== 'play') return;
-  updateEnemies(dt); foeLoops(); updateProjs(dt); updateTeles(dt); updateZones(dt); updateHaz(dt); updateTerrain(dt);
+  updateEnemies(dt); foeLoops(); updateProjs(dt); updateTeles(dt); updateZones(dt); updateHaz(dt); updateTerrain(dt); stageUpdate(dt);
   G.enemies = G.enemies.filter(e => !e.dead);
   updateRoom(dt);
   // 特效

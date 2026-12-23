@@ -69,6 +69,7 @@ function trialEnd(room, ok) {
 }
 /* HUD：畫面上方顯示試煉進度 */
 function trialHudText(room) {
+  const sh = stageHud(room); if (sh) return sh;
   if (room.vault && room.vault.state === 'run') return ['沙漏　' + Math.max(0, Math.ceil(room.vault.t)) + ' 秒　·　' + (room.broke || 0) + ' / ' + room.vaultN, '#ffd76a'];
   const tr = room.trial; if (!tr || tr.state !== 'run') return null; const T = TRIALS[tr.kind];
   if (tr.kind === 'lamps') return [T.name + '　' + room.lamps.filter(l => l.lit).length + ' / 4 盞　還剩 ' + Math.max(0, Math.ceil(T.dur - tr.t)) + ' 秒', T.color];

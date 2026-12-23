@@ -15,7 +15,7 @@
   UI.menu = function () {
     hud.classList.remove('on'); Music.set('hub');
     const o = T.opt, wk = Object.keys(WEAPONS);
-    let html = `<div class="bt"><h1>首領測試</h1><p class="s">點任一名直接開打。這一頁用獨立存檔，不影響正式進度。<a href="./">回到遊戲</a></p>
+    let html = `<div class="bt"><h1>首領與關卡測試</h1><p class="s">點任一項直接開打；關卡在清單最下面。這一頁用獨立存檔，不影響正式進度。<a href="./">回到遊戲</a></p>
       <h3>設定</h3><div class="opts">
         <button class="b ${o.god ? 'on' : ''}" data-act="god"><b>無敵：${o.god ? '開' : '關'}</b><small>開著仍會計算受擊次數與傷害</small></button>
         <button class="b" data-act="dmg"><b>傷害倍率：×${o.dmg}</b><small>點一下切換 ×1／×3／×10</small></button>
@@ -32,7 +32,14 @@
     html += `<h3>翻臉的 NPC（在第一層打）</h3><div class="grid">`;
     for (const k in NPCS) html += `<button class="b" data-act="npc" data-k="${k}"><b>${esc(NPCS[k].name)}</b><small>NPC．${esc(NPCS[k].title)}</small></button>`;
     html += '</div>';
+    if (PX.on || SAVE.style !== '3d') {                      // 關卡：不必等隨機抽到，直接走進去看
+      html += '<h3>每層限定的關卡</h3><div class="grid">'; STAGE_ROOM.forEach((k, i) => { html += `<button class="b" data-act="stage" data-b="${i}" data-k="${k}"><b>${esc(REWARD_INFO[k].name)}</b><small>${LAYER[i].split('．')[1].split('（')[0]}</small></button>`; });
+      html += `</div><h3>戰況（在第 <button class="b lv" data-act="lv">${(o.lv || 0) + 1}</button> 層打，點數字換層）</h3><div class="grid">`; for (const k in QUESTS) html += `<button class="b" data-act="quest" data-k="${k}"><b>${esc(qName(k, o.lv || 0))}</b><small>${esc(QUESTS[k].sub)}</small></button>`;
+      html += '</div><h3>會動的地形</h3><div class="grid">'; for (const p of PLANS) if (p.m) html += `<button class="b" data-act="plan" data-k="${p.id}"><b>${esc(p.name)}</b><small>${[...new Set(p.m.map(m => ({ ferry: '浮石', crumb: '碎石地', portal: '傳送石門', wind: '風道', roll: '滾石' })[m[0]]))].join('、')}</small></button>`;
+      html += '</div>';
+    }
     UI.show('menu', html + '</div>', {
+      stage: d => T.start({ b: +d.b, room: d.k, name: REWARD_INFO[d.k].name }), quest: d => T.start({ b: o.lv || 0, q: d.k, name: qName(d.k, o.lv || 0) }), plan: d => T.start({ b: o.lv || 0, plan: d.k, name: PLANS.find(p => p.id === d.k).name }), lv: () => { o.lv = ((o.lv || 0) + 1) % 4; keep(); UI.menu(); },
       god: () => { o.god = !o.god; keep(); UI.menu(); },
       dmg: () => { o.dmg = o.dmg === 1 ? 3 : o.dmg === 3 ? 10 : 1; keep(); UI.menu(); },
       boons: () => { o.boons = o.boons === 0 ? 4 : o.boons === 4 ? 8 : 0; keep(); UI.menu(); },
@@ -58,14 +65,16 @@
     G.boss = null; G.mini = null;                                // 清掉上一場留下的首領，免得按鈕作用到已經倒下的那個
     const cur = T.cur, run = G.run; run.test = true; run.biome = Math.min(3, cur.b); run.roomNo = cur.mini ? 4 : cur.b === 4 ? 2 : 6; Story.auto = T.opt.skip;
     if (T.opt.boons) giveBoons(T.opt.boons);
-    if (cur.mini) {
+    run.fq = cur.q || null; run.tq = cur.q || cur.plan || null; if (cur.name) {             // 關卡測試
+      const pp = planPick; if (cur.plan) planPick = () => PLANS.find(p => p.id === cur.plan); run.roomNo = 3; enterRoom({ type: cur.room || 'combat', reward: { type: cur.room || 'gold' } }); planPick = pp;
+    } else if (cur.mini) {
       run.minis = []; enterRoom({ type: 'combat', reward: null, elite: true });
       G.room.waves = [[{ kind: cur.mini.kind, elite: true, mini: cur.mini }]]; G.room.waveIdx = 0; G.room.waveDelay = 0.8;
     } else { run.alt = { [cur.b === 4 ? '3m' : cur.b]: cur.id }; enterRoom({ type: 'boss', reward: null }); }
-    if (PX.on) PX.warm(cur.mini ? { kind: cur.mini.kind, mini: cur.mini } : { kind: cur.id, boss: true });   // 趁登場前把招式圖先畫好
+    if (PX.on && !cur.name) PX.warm(cur.mini ? { kind: cur.mini.kind, mini: cur.mini } : { kind: cur.id, boss: true });   // 趁登場前把招式圖先畫好
     G.fade.a = 1; G.fade.dir = -1;
-    T.stat = { t0: G.t, hits: 0, dmg: 0, name: cur.mini ? cur.mini.name : bossesOf(cur.b).find(d => d.id === cur.id).name };
-    hud.innerHTML = '<span class="t" id="bt-t">0:00</span><button data-a="phase">下一階段</button><button data-a="kill">秒殺</button><button data-a="again">重來</button><button data-a="list">回清單</button>';
+    T.stat = { t0: G.t, hits: 0, dmg: 0, name: cur.name || (cur.mini ? cur.mini.name : bossesOf(cur.b).find(d => d.id === cur.id).name) };
+    hud.innerHTML = '<span class="t" id="bt-t">0:00</span>' + (cur.name ? '' : '<button data-a="phase">下一階段</button><button data-a="kill">秒殺</button>') + '<button data-a="again">重來</button><button data-a="list">回清單</button>';
     hud.classList.add('on');
   }
   const target = () => G.run && G.run.test ? (T.cur.mini ? G.mini : G.boss) : null;
@@ -95,6 +104,8 @@
     return r;
   };
   hitEnemy = function (e, base, slot, o) { return _hit(e, G.run && G.run.test ? base * T.opt.dmg : base, slot, o); };
+  const _open = openDoors; openDoors = function () { if (!(G.run && G.run.test && T.cur.name)) return _open(); if (G.room.type === 'hoard' && !T.stat.op) { T.stat.op = 1; const d = G.room.doors[1]; Object.assign(d, { open: true, type: 'test', reward: { type: 'gold' } }); return; } if (!T.stat.fin) { T.stat.fin = 1; after(1.6, () => result(true)); } };   // 關卡測試：走完就出結果，不接下一間
+  const _use = useDoor; useDoor = function (d) { if (G.run && G.run.test) { result(true); return; } _use(d); };
   clearRoom = function () {
     if (!(G.run && G.run.test)) return _clear();
     G.room.cleared = true; G.projs = G.projs.filter(p => p.from !== 'e'); Sfx.play('clear');
@@ -103,7 +114,7 @@
   endRun = function (win) { if (!(G.run && G.run.test)) return _end(win); result(win); };
   function result(win) {
     const s = T.stat, time = fmt(G.t - s.t0), P = G.P; G.state = 'menu'; G.paused = false; resetLists(); Story.hideBark(); hud.classList.remove('on'); Music.set('hub');
-    UI.show('menu', `<div class="bt"><h1>${win ? '擊敗' : '倒下'}：${esc(s.name)}</h1>
+    UI.show('menu', `<div class="bt"><h1>${win ? T.cur.name ? '完成' : '擊敗' : '倒下'}：${esc(s.name)}</h1>
       <div class="res">用時 <b>${time}</b><br>受擊 <b>${s.hits}</b> 次，共 <b>${Math.round(s.dmg)}</b> 傷害${T.opt.god ? '（無敵中，未扣血）' : `<br>剩餘生命 <b>${Math.max(0, Math.round(P.hp))}</b> / ${P.maxHp}`}<br>
       武器 ${esc(WEAPONS[T.opt.weapon].name)}．傷害 ×${T.opt.dmg}．開場祝福 ${T.opt.boons} 個</div>
       <div class="row2"><button class="b" data-act="again"><b>再打一次</b></button><button class="b" data-act="list"><b>回清單</b></button></div></div>`,

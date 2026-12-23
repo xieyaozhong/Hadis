@@ -43,7 +43,7 @@ function pushOut(o, p, m) { const l = o.x - p.x, r = p.x + p.w - o.x, t = o.y - 
 /* collideRoom 呼叫：把站在深淵邊的人推回地面；被打飛或衝過頭的敵人就讓牠掉下去 */
 function pitResolve(o) {
   const m = o === G.P ? 7 : 8, p = pitAt(o.x, o.y, -m); if (!p) { o.inPit = false; return false; }
-  if (o === G.P) { if (o.dashT > 0 || o.hangT > 0 || o.fallT > 0) return false; }
+  if (o === G.P) { if (o.dashT > 0 || o.hangT > 0 || o.fallT > 0) return false; if (G.room.mv.length && ferryHold(o)) return false; }
   else {
     if (o.jump || o.boss) return false; const v = Math.hypot(o.kx || 0, o.ky || 0), dash = o.mode === 'dir' && (o.dspeed || 0) > 420;
     if (!o.mini && !o.elite && !o.passive && (o.inPit || v > 150 || dash)) { if (!pitAt(o.x, o.y)) return false; o.inPit = true; if (pitAt(o.x, o.y, 18) || (v < 70 && !dash)) enemyFall(o); return false; }
@@ -55,7 +55,7 @@ function enemyFall(e) {
 }
 function pitPlayer(dt) {
   const P = G.P; if (!G.room.pits.length) { P.hangT = 0; return; } if (P.dashT > 0) { P.hangT = 0.1; return; }
-  const p = pitAt(P.x, P.y); if (!p) { P.hangT = 0; if (!pitAt(P.x, P.y, -26)) P.safe = { x: P.x, y: P.y }; return; }
+  const p = pitAt(P.x, P.y); if (p && G.room.mv.length && ferryAt(P.x, P.y, 12)) { P.hangT = 0; return; } if (!p) { P.hangT = 0; if (!pitAt(P.x, P.y, -26) && !crumbAt(P.x, P.y)) P.safe = { x: P.x, y: P.y }; return; }   // 浮石和碎石地不算安全的落腳點
   if (!(P.hangT > 0)) return; if (pitDepth(p, P.x, P.y) < 32) { P.hangT = 0; pushOut(P, p, 9); burst(P.x, P.y, 6, '#c8b89a', { s1: 120, z: 3, glow: false }); return; }   // 差一點點就到：攀上來
   P.hangT -= dt; if (P.hangT > 0) return; P.hangT = 0; P.fallT = 0.5; P.inv = 0; G.hurtSrc = 'pit'; hurtPlayer(7 * G.run.dmgScale, null, true); if (!P.dead) { Sfx.play('whoosh'); P.px = P.py = 0; }
 }
@@ -80,7 +80,7 @@ const POT_COL = { urn: ['#c87a4a', '#8a4a2a'], gold: ['#f2c14a', '#fff0b0'], bon
 function potFree(room, x, y, r = 16) {
   if (x < 26 || y < 30 || x > room.W - 26 || y > room.H - 26 || Math.hypot(x - room.W + 120, y - room.H + 120) < 170) return false;
   for (const d of [[room.W * 0.3, 46], [46, room.H * 0.3], [room.W * 0.72, 46], [room.W / 2, room.H / 2]]) if (Math.hypot(x - d[0], y - d[1]) < 88) return false;
-  if (room.pits.some(p => rectDist(p, x, y) < 20) || room.pillars.some(p => Math.hypot(p.x - x, p.y - y) < p.r + r) || room.lava.some(l => Math.hypot(l.x - x, l.y - y) < l.r + r) || room.pots.some(q => Math.hypot(q.x - x, q.y - y) < 27)) return false;
+  if (room.pits.some(p => rectDist(p, x, y) < 20) || room.pillars.some(p => Math.hypot(p.x - x, p.y - y) < p.r + r) || room.lava.some(l => Math.hypot(l.x - x, l.y - y) < l.r + r) || room.pots.some(q => Math.hypot(q.x - x, q.y - y) < 27) || mvBlocks(room, x, y, 18)) return false;
   return !room.haz.some(h => h.k === 'bramble' ? Math.hypot(h.x - x, h.y - y) < 40 : h.w ? rectDist(h, x, y) < 14 : Math.hypot(h.x - x, h.y - y) < (h.rx || 60) * 0.9);
 }
 function potAdd(room, k, x, y) { room.pots.push({ k, x, y, r: 13, v: Math.random(), wob: 0 }); }
@@ -113,7 +113,7 @@ function jarBoom(p) {
   for (const q of G.room.pots) if (!q.dead && q !== p && Math.hypot(q.x - p.x, q.y - p.y) < R) q.k === 'jar' ? (q.fuse = q.fuse || 0.18) : breakPot(q, Math.atan2(q.y - p.y, q.x - p.x), 'p');
 }
 /* 揮武器時打碎前方的東西（arc 省略＝整圈） */
-function hitPots(ang, range, arc) { const P = G.P, ps = G.room.pots; if (!ps.length) return; for (const p of ps) if (!p.dead) { const d = Math.hypot(p.x - P.x, p.y - P.y), a = Math.atan2(p.y - P.y, p.x - P.x); if (d < 34 || d < range + p.r && (!arc || Math.abs(angDiff(ang, a)) < arc / 2 + 0.25)) breakPot(p, a, 'p'); } }
+function hitPots(ang, range, arc) { const P = G.P, ps = G.room.pots; stageHit(ang, range, arc); if (!ps.length) return; for (const p of ps) if (!p.dead) { const d = Math.hypot(p.x - P.x, p.y - P.y), a = Math.atan2(p.y - P.y, p.x - P.x); if (d < 34 || d < range + p.r && (!arc || Math.abs(angDiff(ang, a)) < arc / 2 + 0.25)) breakPot(p, a, 'p'); } }
 function updateTerrain(dt) {
   const room = G.room, P = G.P; if (!room) return; updateCoins(dt); if (room.lamps) updateLamps(room, dt); if (room.vault) updateVault(room, dt); if (!room.pots.length) return;
   for (const p of room.pots) {

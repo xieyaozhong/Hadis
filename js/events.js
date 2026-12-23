@@ -27,7 +27,7 @@ const RIDDLES = [
 ];
 
 function eventRoll(d, room) {                               // 進房時擲：開打的事件立刻開始，清場的事件記下來
-  const run = G.run; if (window.BT || d.type !== 'combat' || run.roomNo < 2 || room.rangerEv || Math.random() > 0.3) return;
+  const run = G.run; if (window.BT || d.type !== 'combat' || run.roomNo < 2 || room.rangerEv || room.q || Math.random() > 0.42) return;
   const ks = Object.keys(EVENTS).filter(k => k !== run.lastEv), tot = ks.reduce((s, k) => s + EVENTS[k].w, 0); let r = Math.random() * tot, ev = ks[0];
   for (const k of ks) { r -= EVENTS[k].w; if (r <= 0) { ev = k; break; } }
   room.ev = ev; run.lastEv = ev; run.evN = (run.evN || 0) + 1; fateSet('ev_' + ev);

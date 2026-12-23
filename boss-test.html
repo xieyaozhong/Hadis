@@ -31,6 +31,7 @@
 .bt .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .bt .b { font: inherit; text-align: left; color: #f6e9d2; background: rgba(26, 58, 48, 0.9); border: 1px solid rgba(255, 207, 138, 0.3); border-radius: 10px; padding: 9px 10px; }
 .bt .b b { display: block; font-size: 15px; } .bt .b small { display: block; font-size: 11px; opacity: 0.65; margin-top: 2px; }
+.bt .b.lv { display: inline-block; padding: 2px 12px; font-weight: 700; }
 .bt .b.boss { border-color: rgba(255, 120, 90, 0.55); } .bt .b.on { border-color: #ffd76a; background: rgba(70, 58, 20, 0.9); }
 .bt .b:active { transform: scale(0.97); }
 .bt .res { font-size: 15px; line-height: 1.8; background: rgba(26, 58, 48, 0.6); border-radius: 10px; padding: 10px 12px; margin: 10px 0; }
@@ -80,6 +81,8 @@ try { if (!localStorage.getItem(window.HADIS_SAVE_KEY)) { const m = JSON.parse(l
 <script src="js/trials.js"></script>
 <script src="js/levels.js"></script>
 <script src="js/terrain.js"></script>
+<script src="js/stages.js"></script>
+<script src="js/pxstage.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>
 <script src="js/bosstest.js"></script>
