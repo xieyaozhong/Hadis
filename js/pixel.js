@@ -10,7 +10,7 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
   const mask = src => { const c = mk(src.width, src.height), x = c.getContext('2d'); x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); return c; };
   /* 被打中的那一下：整個人像被強光照到，深色的描邊與五官還在，不會糊成一塊白 */
   const burn = PX.burn = src => { const c = mk(src.width, src.height), x = c.getContext('2d'); x.drawImage(src, 0, 0); x.globalCompositeOperation = 'color-dodge'; x.fillStyle = '#bcbcbc'; x.fillRect(0, 0, c.width, c.height); x.globalCompositeOperation = 'destination-in'; x.drawImage(src, 0, 0); return c; };
-  img.onload = () => { white = burn(img); PX.ready = true; build(); done(); };
+  img.onload = () => { const go = () => { white = burn(img); PX.ready = true; build(); done(); }; if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go(); };   // 圖比程式先到時，等全部的程式都載完再畫
   let tries = 0; img.onerror = () => { if (++tries < 4) setTimeout(() => { img.src = 'assets/pixel/dungeon.png?r=' + tries; }, 500 * tries); else { PX.failed = true; done(); } };   // 網路不穩時先重試三次
   img.src = 'assets/pixel/dungeon.png';
   function done() { const w = waiters; waiters = []; if (PX.onReady) PX.onReady(); for (const f of w) f(); }
@@ -123,7 +123,7 @@ const PX = { on: false, ready: false, failed: false, K: 16 / 45, ox: 0, oy: 0 };
       catsith: { L: 11, H: 4, leg: 4, neck: 2, hw: 5, hh: 4, col: '#1c1a24', dark: '#0e0c14', light: '#34303f', eye: '#b8ff5a', snout: '#e8e8f0', ear: '#1c1a24', tailLen: 6, tail: '#1c1a24' },   // 貓妖：黑貓，胸口一點白
       steed: { L: 17, H: 7, leg: 9, neck: 6, hw: 6, hh: 5, col: '#2a2138', dark: '#171020', light: '#40325a', eye: '#b8ff7a', snout: '#171020', mane: '#7dff9a', tail: '#7dff9a', tailLen: 8, hoof: '#7dff9a' }
     };
-    for (const k in defs) { Q[k] = quad(defs[k]); QW[k] = lazyMask(Q[k]); }
+    for (const k in defs) { Q[k] = FOLK.has(k) ? FOLK.set(k, POSES, ANIM) : quad(defs[k]); QW[k] = lazyMask(Q[k]); }
     const GOLD = '#f2c14a', INK = '#1b1420', WOAD = '#4aa0e0', BONE = '#e8e2d0', FIRE = '#b8ff7a';
     const people = {
       // 凱爾：石灰染的豎髮、紅披風、金頸環、藍色戰紋
@@ -179,7 +179,7 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
           g.R('#3a2a1a', g.bl, g.bt + g.bodyH - 5, g.bw, 5); g.R(GOLD, g.cx - 2, g.bt + g.bodyH - 5, 4, 3); g.R('#5a3f4e', g.bl + 4, g.bt + 4, 5, 1); g.R('#5a3f4e', g.bl + 11, g.bt + 4, 5, 1); g.R('#5a3f4e', g.bl + 6, g.bt + 9, 8, 1); g.R(g.C.skin, g.ax + 2, g.bt + 1, 2, 12); g.R(BONE, g.bl + g.bw - 1, g.bt - 2, 2, 2); g.R(BONE, g.bl - 2, g.bt - 3, 2, 2);
           g.meta.eye = [g.hx + (g.hw >> 1) - (g.cw >> 1), g.ch - (g.ht + 5) - 1]; } }
     };
-    for (const k in people) { Q[k] = human(people[k]); QW[k] = lazyMask(Q[k]); }
+    for (const k in people) { Q[k] = FOLK.has(k) ? FOLK.set(k, POSES, ANIM) : human(people[k]); QW[k] = lazyMask(Q[k]); }   // 重畫過的在 pxfolk.js
   }
   /* 場景擺設：畫在地板上的小東西（不擋路）。r＝0～1 的亂數，用來變化大小與顏色 */
   const DECO = {
@@ -282,7 +282,7 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     c.globalAlpha = alpha; if (flip) { c.save(); c.translate(x, 0); c.scale(-1, 1); c.drawImage(src, r[0], r[1], r[2], h, dx, y - h * s, w, h * s); c.restore(); } else c.drawImage(src, r[0], r[1], r[2], h, x + dx, y - h * s, w, h * s);
     c.globalAlpha = 1;
   }
-  function weapon(c, name, x, y, rot, s, push) { const r = T[name]; if (!r) return; c.save(); c.translate(x, y); c.rotate(rot); c.drawImage(img, r[0], r[1], r[2], r[3], -Math.round(r[2] * s / 2), -(r[3] - 4) * s - (push || 0), r[2] * s, r[3] * s); c.restore(); }
+  function weapon(c, name, x, y, rot, s, push, bare) { const W = FOLK.wep(name, bare); if (W) { c.save(); c.translate(x, y); c.rotate(rot); c.drawImage(W, -(W.width >> 1) * s, -(W.height >> 1) * s - (push || 0), W.width * s, W.height * s); c.restore(); return; } const r = T[name]; if (!r) return; c.save(); c.translate(x, y); c.rotate(rot); c.drawImage(img, r[0], r[1], r[2], r[3], -Math.round(r[2] * s / 2), -(r[3] - 4) * s - (push || 0), r[2] * s, r[3] * s); c.restore(); }
   const shadow = (c, x, y, rx) => { c.fillStyle = 'rgba(0,0,0,0.32)'; c.beginPath(); c.ellipse(x, y, rx, Math.max(1.5, rx * 0.42), 0, 0, TAU); c.fill(); };
   const sizeOf = e => { const cfg = S[e.kind], s = cfg && cfg.s || 1; if (PB.hasMini(e)) return PB.miniTop(e); if (PB.kinds[e.kind]) return PB.top(e) - (e.mounted ? 34 : 0); if (e.kind === 'crom') return 46; if (e.kind === 'ogham') return 30; if (e.kind === 'wisp') return 16; if (cfg && cfg.q) return (Q[cfg.q][0].height - 4) * s; const r = cfg ? rectOf(cfg, false, 0, false) : [0, 0, 16, 16]; return r[3] * s; };
   PX.top = e => (sizeOf(e) + (e.mounted ? 34 : 0) + (S[e.kind] && S[e.kind].float || 0)) / K * (e.mini && !PB.hasMini(e) ? 2 : e.elite && !e.mini ? 1.25 : 1) + 4 + (e.z || 0);
@@ -298,7 +298,8 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     shield: { w: [28], s: [16], r: [-1.6, -1.6] }, bow: { w: [9], s: [9], r: [0, 0] }, snap: { w: [28], s: [21], r: [0, 0] }, howl: { w: [20], s: [20], r: [0, 0] }, rear: { w: [29], s: [21], r: [0, 0] }, stomp: { w: [29], s: [22], r: [0, 0] }, kick: { w: [28], s: [25], r: [0, 0] }, seal: { w: [28], s: [16], r: [0, 0] }
   };
   const have = (k, i) => { const s = Q[k]; if (!s[i]) { const n = s.mk(Object.assign({}, s.o, { only: [i] })); s[i] = n[i]; if (s.hands) s.hands[i] = n.hands[i]; } return i; };   // 專用姿勢第一次用到才畫
-  PX.warmFoe = k => { const cfg = S[k], s = cfg && cfg.q && k !== 'wisp' && Q[cfg.q]; if (!s || s.warmed || !s.mk) return; s.warmed = 1; for (let i = 20; i < POSES.length; i++) warmQ.push(() => have(cfg.q, i)); };
+  const WF = {};
+  PX.warmFoe = k => { const fm = ENEMIES[k] && ENEMIES[k].form; if (fm && PB.kit.MA[fm]) { if (WF[fm] !== G.room) { WF[fm] = G.room; warmQ.push(...PB.warmList({ kind: k, mini: { id: fm }, phs: [0] })); } return; } const cfg = S[k], s = cfg && cfg.q && k !== 'wisp' && Q[cfg.q]; if (!s || s.warmed) return; s.warmed = 1; for (let i = s.mk ? 20 : 0; i < POSES.length; i++) warmQ.push(() => { have(cfg.q, i); }); };
   const CASTS = { caster: 1, summoner: 1, warder: 1, lobber: 1 };
   function poseOf(e, cfg, t, ghost) {
     const an = e.anim === 'windup' || e.anim === 'strike' ? e.anim : '', st = stepPhase(e, 11 + (e.r || 18) * 0.12); if (ghost && !e.trail) return ANIM.hurt;
@@ -321,12 +322,9 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     if (wu) { let left = 9; for (const q of G.teles) if (q.owner === e && !q.done) left = Math.min(left, q.delay - q.t); if (left < 0.16) { const n = Math.round(5 * Math.sin((1 - left / 0.16) * Math.PI)) + 1; gx = Math.round(gx); gy = Math.round(gy); c.fillStyle = '#ffffff'; c.fillRect(gx - n, gy, n * 2 + 1, 1); c.fillRect(gx, gy - n, 1, n * 2 + 1); c.fillStyle = '#fff3c0'; c.fillRect(gx - 1, gy - 1, 3, 3); } }
     if (e.stun > 0.3) for (let i = 0; i < 3; i++) { const a = t * 6 + i * 2.1, X = Math.round(hx + Math.cos(a) * 7), Y = Math.round(hy - 3 + Math.sin(a) * 2.4); c.fillStyle = '#ffe066'; c.fillRect(X - 1, Y, 3, 1); c.fillRect(X, Y - 1, 1, 3); }
   }
-  function sealPx(c, x, y, dir, t, fl) {                     // 海豹：流線的身體貼著地，鰭往後划
-    const R = (col, X, Y, w, h) => { c.fillStyle = fl ? '#ffffff' : col; c.fillRect(dir > 0 ? x + X : x - X - w, y + Y, w, h); }, f = Math.floor(t * 12) % 2;
-    for (let i = -13; i <= 12; i++) { const u = (i + 13) / 25, h = Math.round(5.5 * Math.pow(Math.sin(Math.min(1, u * 0.82 + 0.12) * Math.PI), 0.7)), w = Math.round(Math.sin(t * 16 + i * 0.4) * 0.8); R(OUT, i, -6 - h + w, 1, h * 2 + 2); R('#5a6e7c', i, -5 - h + w, 1, h * 2); R('#8aa0ac', i, -5 - h + w, 1, Math.max(1, h >> 1)); R('#c8d8dc', i, -5 + h - 1 + w, 1, 1); }
-    R(OUT, -19, -8 + f, 7, 3); R(OUT, -19, -4 - f, 7, 3); R('#3e505c', -18, -7 + f, 5, 1); R('#3e505c', -18, -3 - f, 5, 1); R(OUT, 0, -1, 7, 3); R('#3e505c', 1 - f, -1, 5, 2); R('#20303a', 8, -8, 2, 2); R('#ffffff', 9, -8, 1, 1); R('#20303a', 12, -6, 2, 2); R('#e8f0f0', 9, -4, 3, 1);
-  }
-  PX.weaponSpr = n => { const r = T[n], c = mk(r[2] + 2, r[3] + 2); c.getContext('2d').drawImage(img, r[0], r[1], r[2], r[3], 1, 1, r[2], r[3]); return outline(c, OUT); };
+  const burnOf = im => im._b || (im._b = burn(im));
+  function sealPx(c, x, y, dir, t, fl) { const im = FOLK.seal(Math.floor(t * 12) & 3), s = fl ? burnOf(im) : im; c.save(); c.translate(x, y); if (dir < 0) c.scale(-1, 1); c.drawImage(s, -(s.width >> 1), -s.height + 4); c.restore(); }   // 海豹：貼著地滑過去
+  PX.weaponSpr = n => { const W = FOLK.wep(n, true); if (W) return W; const r = T[n], c = mk(r[2] + 2, r[3] + 2); c.getContext('2d').drawImage(img, r[0], r[1], r[2], r[3], 1, 1, r[2], r[3]); return outline(c, OUT); };
   let hatC = null; PX.hatSpr = () => { if (hatC) return hatC; const c = mk(20, 20), z = c.getContext('2d'), R = (col, X, Y, w, h) => { z.fillStyle = col; z.fillRect(X, Y, w, h); }; for (let j = 0; j < 9; j++) R(j % 3 === 2 ? '#8a1414' : '#c82222', 5 + (j >> 1), 13 - j, Math.max(1, 10 - j), 1); R('#8a1414', 3, 14, 14, 2); R('#e85050', 6, 12, 2, 2); return hatC = outline(c, OUT); };
   PX.drawEnemy = (c, e, t) => drawEnemy(c, e, t);
   /* 畫一個敵人（或死亡殘影）；回傳畫的內容供死亡時重播 */
@@ -351,11 +349,9 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     if (PB.hasMini(e)) { PB.drawMini(c, e, t, x, y, flip, fl, al, k, ghost); if (warp) c.restore(); return; }   // 菁英小首領：專屬造型
     if (PB.kinds[e.kind]) { PB.draw(c, e, t, x, y, flip, fl, al, k, ghost); if (warp) c.restore(); return; }   // 首領：原尺寸逐格繪製（pxboss.js）
     if (e.kind === 'wisp') {                               // 鬼火：一團飄著的冷光，膨脹要炸時轉紅
-      const by = y - 9 - Math.round(Math.sin(t * 3 + (e.t || 0)) * 2), r = 3 + (wu ? 1 + (Math.floor(t * 14) & 1) : 0), col = fl ? '#ffffff' : wu ? '#ff8a6a' : '#9ff5ff'; c.globalAlpha = al;
-      c.fillStyle = OUT; c.fillRect(x - r - 1, by - r + 1, r * 2 + 3, r * 2 - 1); c.fillRect(x - r + 1, by - r - 1, r * 2 - 1, r * 2 + 3); c.fillStyle = col; c.fillRect(x - r, by - r + 1, r * 2 + 1, r * 2 - 1); c.fillRect(x - r + 1, by - r, r * 2 - 1, r * 2 + 1);
-      c.fillStyle = '#ffffff'; c.fillRect(x - 1, by - 1, 3, 3); c.fillStyle = col; c.fillRect(x - 1 + (Math.floor(t * 9) % 3), by - r - 3, 1, 2); c.fillStyle = OUT; c.fillRect(x - 2, by, 1, 1); c.fillRect(x + 2, by, 1, 1); c.globalAlpha = 1; return;
+      const by = y - Math.round(Math.sin(t * 3 + (e.t || 0)) * 2), im = FOLK.wisp(Math.floor(t * 9 + (e.t || 0)) & 3, wu); c.globalAlpha = al; c.drawImage(fl ? burnOf(im) : im, x - (im.width >> 1), by - im.height + 5 - (wu ? Math.floor(t * 14) & 1 : 0)); c.globalAlpha = 1; return;
     }
-    if (e.kind === 'ogham') { c.save(); if (en) { c.beginPath(); c.rect(x - 12, y - 44, 24, 45); c.clip(); } c.globalAlpha = al; const by = y - 2 - Math.round(Math.sin(t * 2 + e.t) * 1.2) + (en ? Math.round((1 - k) * 28) : 0); c.fillStyle = OUT; c.fillRect(x - 6, by - 25, 12, 26); c.fillStyle = fl ? '#fff' : '#76828a'; c.fillRect(x - 5, by - 24, 10, 24); c.fillStyle = fl ? '#fff' : '#9aa6ae'; c.fillRect(x - 5, by - 24, 3, 24); c.fillStyle = wu ? '#ff5a4a' : '#7df0c0'; for (let i = 0; i < 5; i++) c.fillRect(x - (i % 2 ? 3 : 1), by - 21 + i * 4, i % 3 === 1 ? 5 : 3, 1); c.fillRect(x - 1, by - 31 - (wu ? 1 : 0), 3, 3); c.restore(); c.globalAlpha = 1; return; }
+    if (e.kind === 'ogham') { c.save(); if (en) { c.beginPath(); c.rect(x - 16, y - 50, 32, 51); c.clip(); } c.globalAlpha = al; const im = FOLK.ogham(wu, Math.floor(t * 4 + e.t) & 3), by = y - Math.round(Math.sin(t * 2 + e.t) * 1.2) + (en ? Math.round((1 - k) * 30) : 0); c.drawImage(fl ? burnOf(im) : im, x - (im.width >> 1), by - im.height + 4); c.restore(); c.globalAlpha = 1; return; }
     const isQ = !!cfg.q, fi = isQ ? poseOf(e, cfg, t, ghost) : 0, src = isQ ? (fl ? QW : Q)[cfg.q][fi] : fl ? white : img;
     const r = isQ ? [0, 0, src.width, src.height] : rectOf(cfg, e.moving || stk, t + e.t, e.anim === 'hurt'), meta = isQ && Q[cfg.q].meta || { leg: 5, hand: [5, 5] }, dir = flip ? -1 : 1, hnd = isQ && Q[cfg.q].hands && Q[cfg.q].hands[fi] || meta.hand, F = !e.boss && !e.mini && e.act && FA[e.act], wrot = F && e.act === 'thrust' && (wu || stk) ? a + Math.PI / 2 : cfg.aim ? a + Math.PI / 2 - dir * 0.2 : dir * swingRot(e, wu ? (F ? F.r[0] : -1.5) : stk ? (F ? F.r[1] : 1.9) : e.anim === 'tired' ? 2.3 : 0.5 + (e.moving ? Math.sin((e._st || 0) * 1.05) * 0.16 : Math.sin(t * 2 + (e.t || 0)) * 0.05), wu ? 9 : stk ? 34 : 11);
     if (e.steedT !== undefined) {                          // 杜拉漢的戰馬：先從地裡升起，再載著主人
@@ -401,7 +397,7 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     const d = q.drop; if (d) { d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; d.vz -= 260 * dt; d.rot += d.vr * dt; if (d.z < 0) { d.z = 0; d.vz *= -0.35; d.vx *= 0.5; d.vy *= 0.5; d.vr *= 0.35; if (Math.abs(d.vz) < 8) d.vr = 0; } }
   }
   const rotOf = q => { if (!q.fall || q.fell) return 0; if (q.ko) return q.dir * (q.fall === 1 ? Math.PI / 2 : 0.35) * Math.min(1, q.t / 0.44) + q.dir * TAU * easeK(Math.min(1, q.t / 0.44)); const u = clamp(q.t / 0.26, 0, 1), b = u < 0.75 ? u / 0.75 * (u / 0.75) : 1 - Math.sin((u - 0.75) / 0.25 * Math.PI) * 0.12; return q.dir * b * (q.fall === 1 ? Math.PI / 2 : 0.35); };
-  function drawDrop(c, q, x, y) { const d = q.drop; if (!d) return; c.globalAlpha = clamp((q.T - q.t) * 4, 0, 1); weapon(c, d.n, x + Math.round(d.x), y + Math.round(d.y - d.z), d.rot + 1.2, 1); c.globalAlpha = 1; }
+  function drawDrop(c, q, x, y) { const d = q.drop; if (!d) return; c.globalAlpha = clamp((q.T - q.t) * 4, 0, 1); weapon(c, d.n, x + Math.round(d.x), y + Math.round(d.y - d.z), d.rot + 1.2, 1, 0, true); c.globalAlpha = 1; }
   const easeK = u => 1 - (1 - u) * (1 - u);
   function drawCorpse(c, q) {
     if (q.sty) { const X = Math.round(PX.ox + q.x), Y = Math.round(PX.oy + q.y); JX.deathDraw(c, q, X, Y, shadow); drawDrop(c, q, X, Y); return; }
@@ -568,12 +564,21 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     if (P.exit && G.fade.dir === 1) { const q = clamp(G.fade.a, 0, 1); return [P.exit[0] * 20 * q, P.exit[1] * 20 * q]; } return null;
   }
   /* 披風：六個點串起來，跟著身體跑、有慣性，停下來會盪回去 */
+  let CG = null;
   function cape(c, P, x, y, dir, t, low) {
     const ax = x - PX.ox - dir * 3, ay = y - PX.oy - 15 + low, C = P._cape && Math.hypot(P._cape[0][0] - ax, P._cape[0][1] - ay) < 40 ? P._cape : (P._cape = Array.from({ length: 6 }, (_, i) => [ax - dir * i * 0.4, ay + i * 2.3])), dt = clamp(G.t - (P._ct === undefined ? G.t : P._ct), 0, 0.05); P._ct = G.t;
     const sp = Math.min(1, Math.hypot(P.vx || 0, P.vy || 0) / 330) + (P.dashT > 0 ? 1 : 0); C[0][0] = ax; C[0][1] = ay;
     for (let i = 1; i < 6; i++) { const p = C[i], q = C[i - 1], fl = Math.sin(t * (7 + sp * 7) - i * 0.9) * (0.25 + sp * 0.7), tx = q[0] - dir * (0.45 + sp * 0.5) , ty = q[1] + 2.35 - sp * 0.5 + fl * 0.5, k = 1 - Math.exp(-dt * (26 - i * 2.6)); p[0] += (tx - p[0]) * k + fl * dt * 6; p[1] += (ty - p[1]) * k; const dx = p[0] - q[0], dy = p[1] - q[1], d = Math.hypot(dx, dy) || 1, m = 3.1; if (d > m) { p[0] = q[0] + dx / d * m; p[1] = q[1] + dy / d * m; } if (p[1] > y - PX.oy - 1) p[1] = y - PX.oy - 1; }
-    const pts = []; for (let i = 0; i < 5; i++) for (let u = 0; u < 1; u += 0.34) { const w = 2.6 + (i + u) * 0.72; pts.push([Math.round(PX.ox + lerp(C[i][0], C[i + 1][0], u) - w / 2), Math.round(PX.oy + lerp(C[i][1], C[i + 1][1], u)), Math.round(w), i + u]); }
-    c.fillStyle = OUT; for (const [X, Y, w] of pts) c.fillRect(X - 1, Y - 1, w + 2, 3); const CC = HFX.capeCol(P); pts.forEach(([X, Y, w, u]) => { c.fillStyle = CC.m; c.fillRect(X, Y, w, 1); c.fillStyle = CC.d; c.fillRect(dir > 0 ? X : X + w - 1, Y, 1, 1); if (u > (CC.el ? 3.6 : 4.3)) { c.fillStyle = u > 4.3 || Math.floor(t * 9 + X) % 2 ? CC.h : CC.s; c.fillRect(X, Y, w, 1); } else if (u > 1.2 && (u * 3 | 0) % 4 === 1) { c.fillStyle = CC.s; c.fillRect(X + (w >> 1), Y, 1, 1); } });
+    /* 布面：沿著脊線往兩側攤開，摺子跟著布身起伏，最下面一道鑲邊；先算進小格子，再描邊、上色 */
+    const CC = HFX.capeCol(P), W = 52, H = 46, ox = Math.round(ax) - 26, oy = Math.round(ay) - 14, g = CG || (CG = new Uint8Array(W * H)); g.fill(0); let L = 0; const D = [0]; for (let i = 1; i < 6; i++) D.push(L += Math.hypot(C[i][0] - C[i - 1][0], C[i][1] - C[i - 1][1])); const n = Math.max(8, Math.ceil(L * 1.8));
+    for (let j = 0; j <= n; j++) {
+      const s = L * j / n; let i = 0; while (i < 4 && D[i + 1] < s) i++; const f = (s - D[i]) / Math.max(0.01, D[i + 1] - D[i]), u = j / n, A = C[Math.max(0, i - 1)], B = C[i], E = C[i + 1], F = C[Math.min(5, i + 2)], X = lerp(B[0], E[0], f), Y = lerp(B[1], E[1], f), tx = lerp(E[0] - A[0], F[0] - B[0], f), ty = lerp(E[1] - A[1], F[1] - B[1], f), d = Math.hypot(tx, ty) || 1, nx = -ty / d, ny = tx / d, w = (3.6 + u * (4.9 - sp * 0.9)) / 2, wv = Math.sin(t * (6 + sp * 5) - u * 5) * (0.2 + sp * 0.5) * u, m = Math.ceil(w * 3.4);
+      for (let q = -m; q <= m; q++) { const v = q / m, hem = Math.sin(v * 7 + t * 5) * 0.5 * u, px = Math.floor(X + nx * (v * w + wv) + tx / d * hem) - ox, py = Math.floor(Y + ny * (v * w + wv) + ty / d * hem) - oy; if (px < 1 || py < 1 || px >= W - 1 || py >= H - 1) continue;
+        const fold = Math.sin(v * 5.2 + u * 1.7 + Math.sin(t * (3 + sp * 4) - u * 3) * 0.9), lit = 0.5 + fold * 0.42 - v * dir * 0.26 - (u < 0.2 ? 0.34 : 0) + ((px + py) & 1 ? 0.07 : -0.07); g[py * W + px] = u > 0.86 ? (lit > 0.42 ? 6 : 7) : u > 0.8 ? 1 : lit > 0.8 ? 4 : lit > 0.44 ? 3 : lit > 0.16 ? 2 : 1; }
+    }
+    const Z = CC.z || (CC.z = [OUT, shade(CC.d, -0.35), CC.d, CC.m, CC.s, CC.s, CC.h, shade(CC.h, -0.3)]), bx = PX.ox + ox, by = PX.oy + oy; c.fillStyle = OUT;
+    for (let y1 = 0; y1 < H; y1++) { let x0 = -1; for (let x1 = 0; x1 <= W; x1++) { const k = y1 * W + x1, on = x1 < W && (g[k] || (x1 && g[k - 1]) || (x1 < W - 1 && g[k + 1]) || (y1 && g[k - W]) || (y1 < H - 1 && g[k + W])); if (on) { if (x0 < 0) x0 = x1; } else if (x0 >= 0) { c.fillRect(bx + x0, by + y1, x1 - x0, 1); x0 = -1; } } }
+    for (let y1 = 1; y1 < H - 1; y1++) for (let x1 = 1; x1 < W - 1;) { const q = g[y1 * W + x1]; let x2 = x1 + 1; if (q) { while (x2 < W - 1 && g[y1 * W + x2] === q) x2++; c.fillStyle = q === 6 && CC.el && Math.floor(t * 9 + x1) % 3 === 0 ? CC.s : Z[q]; c.fillRect(bx + x1, by + y1, x2 - x1, 1); } x1 = x2; }
   }
   /* 倒下：往後摔在地上，身下漫開一圈暗紅的光，光點慢慢升起 */
   function drawFallen(c, P, x, y, flip, t) {
@@ -584,7 +589,7 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
   }
   function drawPlayer(c, P, t) {
     const [x0, y0] = P2(P.x, P.y), a = scrAng(P.dashT > 0 ? Math.atan2(P.dashDy, P.dashDx) : P.moving && P.swingT <= 0 ? P.moveAng : P.aim), k = P.swingT > 0 ? 1 - P.swingT : -1, flip = Math.cos(a) < 0 !== (k >= 0.1 && k < 0.85 && P.move === 'spc' && P.weapon === 'sword' && Math.floor(k * 6) % 2 === 1), e = k >= 0 ? ease(k) : 0, W = P.weapon, sg = Math.sin(Math.max(0, k) * Math.PI), mv = k >= 0 ? P.move : '';
-    const fs = Q.cael, spr = fs[heroPose(P, t, k, mv)];
+    const fs = Q.cael, hpi = heroPose(P, t, k, mv), spr = fs[hpi];
     if (P.dead) { drawFallen(c, P, x0, y0, flip, t); return; }
     if (!P._air) shadow(c, x0, y0, 6);
     // 身體：出手時往前壓、重招先跳起再落地
@@ -595,10 +600,10 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     if (fallK) { c.save(); c.globalAlpha = 1 - fallK * fallK; c.translate(x, y + fallK * 14); c.rotate(fallK * 2.2); c.scale(1 - fallK * 0.8, 1 - fallK * 0.8); c.drawImage(spr, -(spr.width >> 1), -spr.height); c.restore(); return; }
     const TT = {}, tintS = (i, col) => { const key = i + col; if (PX._hg && PX._hg[key]) return PX._hg[key]; const s = fs[have('cael', i)], m = mk(s.width, s.height), z = m.getContext('2d'); z.drawImage(mask(s), 0, 0); z.globalCompositeOperation = 'source-in'; z.fillStyle = col; z.fillRect(0, 0, s.width, s.height); return (PX._hg = PX._hg || {})[key] = m; };
     for (const g of (P.pv ? P.shots : G.shots) || []) { const u = (t - g.t) / 0.22; if (u < 0.05 || u > 1) continue; const s = tintS(g.f, HFX.PAL[g.el][2]), [X, Y] = P2(g.x, g.y); c.globalAlpha = 0.42 * (1 - u); c.save(); c.translate(X, 0); if (g.flip) c.scale(-1, 1); c.drawImage(s, -(s.width >> 1), Y - s.height); c.restore(); } c.globalAlpha = 1;   // 出招時留下的殘影
-    if (P.boons.mo_blood && P.blood) { const s = tintS(fs.indexOf(spr), '#ff2a40'), n = Math.min(10, P.blood), O = n > 5 ? [[-2, 0], [2, 0], [0, -2], [-1, -1], [1, -1]] : [[-1, 0], [1, 0], [0, -1]]; c.globalAlpha = 0.35 + n * 0.045 + Math.sin(t * 9) * 0.1; for (const [ox, oy] of O) { c.save(); c.translate(x + ox, 0); if (flip) c.scale(-1, 1); c.drawImage(s, -(s.width >> 1), y - s.height + oy); c.restore(); } c.globalAlpha = 1; }   // 戰狂：一圈血紅的輪廓，殺越多越亮
-    if (P.ctrT > 0 && !P.pv) { const s = tintS(fs.indexOf(spr), '#cfeaff'); c.globalAlpha = 0.55 + 0.35 * Math.sin(t * 22); for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1]]) { c.save(); c.translate(x + ox, 0); if (flip) c.scale(-1, 1); c.drawImage(s, -(s.width >> 1), y - s.height + oy); c.restore(); } c.globalAlpha = 1; }   // 看破之後：一圈藍白的光，提醒下一擊會加重
-    if (P.boons.ep_dodge) { const i = fs.indexOf(spr); for (const o of [-1, 1]) { const s = tintS(i, '#9be86b'); c.globalAlpha = 0.2 + Math.sin(t * 4 + o) * 0.08; c.save(); c.translate(x + o * (3 + Math.sin(t * 2.3 + o) * 2), 0); if (flip) c.scale(-1, 1); c.drawImage(s, -(s.width >> 1), y - s.height); c.restore(); } c.globalAlpha = 1; }   // 幻影：身影左右晃
-    const al = P.inv > 0 && P.dashT <= 0 && !P.ex && Math.sin(t * 40) > 0 ? 0.45 : 1, r = [0, 0, spr.width, spr.height], pi = fs.indexOf(spr), rest = pi === ANIM.rest, hd = fs.hands[pi], act = k >= 0 && k < 0.92, gk = P.gainT !== undefined && k < 0 && G.t - P.gainT < 0.95 && !P.moving && P.dashT <= 0, hx = gk ? x + (flip ? -3 : 3) : x + (flip ? -1 : 1) * (act && pi < 20 ? 5 : hd[0]), hy = gk ? y - 21 : y - (act && pi < 20 ? 9 : hd[1] - 1), back = Math.sin(a) < -0.3 && !rest, wob = P.moving ? Math.sin(P._st * 1.05) * 0.14 : Math.sin(t * 2) * 0.04;
+    if (P.boons.mo_blood && P.blood) { const s = tintS(hpi, '#ff2a40'), n = Math.min(10, P.blood), O = n > 5 ? [[-2, 0], [2, 0], [0, -2], [-1, -1], [1, -1]] : [[-1, 0], [1, 0], [0, -1]]; c.globalAlpha = 0.35 + n * 0.045 + Math.sin(t * 9) * 0.1; for (const [ox, oy] of O) { c.save(); c.translate(x + ox, 0); if (flip) c.scale(-1, 1); c.drawImage(s, -(s.width >> 1), y - s.height + oy); c.restore(); } c.globalAlpha = 1; }   // 戰狂：一圈血紅的輪廓，殺越多越亮
+    if (P.ctrT > 0 && !P.pv) { const s = tintS(hpi, '#cfeaff'); c.globalAlpha = 0.55 + 0.35 * Math.sin(t * 22); for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1]]) { c.save(); c.translate(x + ox, 0); if (flip) c.scale(-1, 1); c.drawImage(s, -(s.width >> 1), y - s.height + oy); c.restore(); } c.globalAlpha = 1; }   // 看破之後：一圈藍白的光，提醒下一擊會加重
+    if (P.boons.ep_dodge) { const i = hpi; for (const o of [-1, 1]) { const s = tintS(i, '#9be86b'); c.globalAlpha = 0.2 + Math.sin(t * 4 + o) * 0.08; c.save(); c.translate(x + o * (3 + Math.sin(t * 2.3 + o) * 2), 0); if (flip) c.scale(-1, 1); c.drawImage(s, -(s.width >> 1), y - s.height); c.restore(); } c.globalAlpha = 1; }   // 幻影：身影左右晃
+    const al = P.inv > 0 && P.dashT <= 0 && !P.ex && Math.sin(t * 40) > 0 ? 0.45 : 1, r = [0, 0, spr.width, spr.height], pi = hpi, rest = pi === ANIM.rest, hd = fs.hands[pi], act = k >= 0 && k < 0.92, gk = P.gainT !== undefined && k < 0 && G.t - P.gainT < 0.95 && !P.moving && P.dashT <= 0, hx = gk ? x + (flip ? -3 : 3) : x + (flip ? -1 : 1) * (act && pi < 20 ? 5 : hd[0]), hy = gk ? y - 21 : y - (act && pi < 20 ? 9 : hd[1] - 1), back = Math.sin(a) < -0.3 && !rest, wob = P.moving ? Math.sin(P._st * 1.05) * 0.14 : Math.sin(t * 2) * 0.04;
     const fist = (px, py, alpha, bare) => HFX.fist(c, P, px, py, a, alpha, bare, k >= 0); P._fi = pi; P._ff = flip; P._fx = x; P._fy = y; P._ft = t;
     const fistAt = (hand, q) => {                            // 拳頭的位置：hand＝-1 左手、1 右手、0 雙手；q＝這一招的進度
       const sx = -fy, sy = fx, cx = x, cy = y - 9, side = hand || 1;
@@ -781,8 +786,8 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     names.forEach((n, i) => { const col = i % (names.length / 2 | 0 || 1), row = i / (names.length / 2 | 0 || 1) | 0; [0, 2].forEach((f, j) => { const s = Q[n][f]; x.drawImage(s, (col * 44 + j * 21 + 2) * k, (row * 62 + 60 - s.height) * k, s.width * k, s.height * k); }); });
     return c;
   };
-  PX.outline = outline; PX.later = f => warmQ.push(f); PX.drawHero = drawPlayer; PX.dashPose = ANIM.dash; PX.heroMask = (i, col) => JX.mask(Q.cael[have('cael', i)], col); PX.heroSpr = i => Q.cael[have('cael', i)]; PX.heroPoses = () => { for (let i = 20; i < POSES.length; i++) warmQ.push(() => have('cael', i)); };
-  PX.sprite = (k, f) => Q[k] && Q[k][f || 0];
+  PX.outline = outline; PX.later = f => warmQ.push(f); PX.drawHero = drawPlayer; PX.dashPose = ANIM.dash; PX.heroMask = (i, col) => JX.mask(Q.cael[have('cael', i)], col); PX.heroSpr = i => Q.cael[have('cael', i)]; PX.heroPoses = () => { for (let i = 0; i < POSES.length; i++) warmQ.push(() => { have('cael', i); }); };
+  PX.sprite = (k, f) => Q[k] && Q[k][f || 0]; PX.POSES = POSES; PX.folkSet = k => Q[k];
   PX.kit = { human, quad, shadow, glowPx, outline, mk, stone, P2 };                                  // 給 pxboss.js 畫 NPC 用（跟主角同一套比例）
   /* 閒著的時候先把接下來會出場的首領畫好：每幀只花幾毫秒，場上沒有敵人時多花一點；一件工作可以分好幾次做（回傳 'more'） */
   let warmQ = [];

@@ -1,6 +1,6 @@
 /* 離線可玩：第一次開啟時把整個遊戲存下來，之後連網時一律向伺服器確認有沒有新版，沒有網路才用存下來的那份。
    檔案清單直接從 index.html 讀，新增腳本不用改這裡。 */
-const CACHE = 'hadis-v15', FONT = 'hadis-font';
+const CACHE = 'hadis-v16', FONT = 'hadis-font';
 const EXTRA = ['./', 'index.html', 'manifest.json', 'assets/pixel/dungeon.png', 'assets/sfx/foes.bin',
   ...['icon-192', 'icon-512', 'icon-maskable-192', 'icon-maskable-512', 'apple-touch-icon', 'favicon-16', 'favicon-32']
     .map(name => 'icons/' + name + '.png?v=cael')

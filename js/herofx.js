@@ -46,51 +46,45 @@ const HFX = (function () {
   /* ================= 武器本體 ================= */
   const WS = {};
   const cv = (w, h, fn) => { const c = mk(w, h), x = c.getContext('2d'); fn((col, X, Y, W, H) => { x.fillStyle = col; x.fillRect(X, Y, W === undefined ? 1 : W, H === undefined ? 1 : H); }, x, c); return PX.outline(c, OUT); };
-  /* 光之劍：ph＝0–3 的動畫格（浪刃會起伏）*/
+  /* 光之劍：兩面受光的寬刃、刻著符文的血溝、彎護手、纏皮的握把。ph＝0–3 的動畫格（浪刃會起伏）*/
+  const BM = {}, bladeM = B => BM[B[2]] || (BM[B[2]] = DGA.mat([B[4] || shade(B[3], -0.4), B[3], B[2], B[1], B[0], '#ffffff'], { line: OUT, dt: 0.1 }));
   function sword(L, ph) {
-    const sh = L.w === 'shield', id = 'sw' + (sh ? 's' : '') + L.el + L.t + L.sp + L.md + (L.el === 'manannan' ? ph : ''); if (WS[id]) return WS[id]; const m = sh ? { swift: L.m.swift, leech: L.m.leech } : L.m, len = sh ? 13 : m.wide ? 27 : 21, hw = m.swift && !m.wide ? 1 : m.wide ? 2 : 1, H = len + 16, cx = 13, gy = H - 6, base = gy - 4, B = L.el === 'none' ? STEEL : PAL[L.el], S = PAL[L.sp], G0 = L.sp === 'none' ? null : S;
-    const c = cv(27, H, D => {
-      for (let j = 0; j < len; j++) {
-        const y = base - 2 - j, q = j / len; let w = j > len - 5 ? Math.min(hw, (len - 1 - j) >> 1) : hw, ox = m.swift ? R(q * q * 3) : 0;
-        if (L.el === 'taranis') ox += [0, 0, 1, 1, 0, 0, -1, -1][j % 8]; if (L.el === 'manannan') ox += R(Math.sin(j * 0.7 - ph * 1.57) * 0.9);
-        for (let i = -w; i <= w; i++) D(w === 0 ? B[0] : i === -w ? B[1] : i === w ? B[3] : j > 2 && j < len - 7 && i === 0 ? (L.el === 'none' ? '#ffe9a8' : B[0]) : B[2], cx + i + ox, y);
-        if (L.el === 'cailleach' && j % 5 === 3 && j < len - 4) { const s = j % 2 ? 1 : -1; D(B[1], cx + s * (w + 1), y); D(B[2], cx + s * (w + 1), y + 1); D(B[0], cx + s * (w + 2), y - 1); }   // 冰晶的枝杈
-        if (L.el === 'morrigan' && j % 3 === 1 && j < len - 3) { D(B[3], cx + w + 1, y); D(B[4], cx + w + 2, y + 1); D(B[2], cx - w - 1, y + 1); }                                          // 羽毛狀的刃口
-        if (L.el === 'lugh' && (j === len - 5 || j === 5)) { D(B[1], cx - w - 1, y); D(B[1], cx + w + 1, y); }
-        if (m.leech && j % 3 === 0 && j < len - 3) { D('#ff3a58', cx - w - 1 + ox, y); if (w > 0) D('#c01834', cx + ox, y); }                                                                    // 噬魂：血色鋸齒與血槽
-      }
-      for (let i = 0; i < L.t; i++) { const y = base - 5 - i * 5; D(B[0], cx - 1, y, 3, 1); D(B[0], cx + (i % 2 ? 1 : -1), y - 1, 1, 1); }   // 刻紋：稀有度與等級
-      const gw = m.wide ? 6 : 5; D('#c9973a', cx - gw, base - 1, gw * 2 + 1, 2); D('#ffe29a', cx - gw, base - 2, 2, 1); D('#ffe29a', cx + gw - 1, base - 2, 2, 1); D('#fff3c0', cx - gw + 1, base - 1, gw, 1);
-      if (G0) { D(S[2], cx - 1, base - 2, 3, 3); D(S[0], cx - 1, base - 2, 1, 1); D(S[3], cx + 1, base, 1, 1); } else D('#8a5a1c', cx, base - 1, 1, 2);   // 護手上的寶石：特技祝福
-      if (m.big) { D('#ffffff', cx, base - 4, 1, 7); D('#ffffff', cx - 3, base - 1, 7, 1); D('#fff3a0', cx - 1, base - 2, 3, 3); D('#ffffff', cx, base - 1); }                               // 崩星：護手上的星核
-      D('#5a3a22', cx, base + 1, 1, 4); D('#7a5232', cx - 1, base + 1, 1, 4); D(G0 ? S[2] : '#e0b050', cx - 1, base + 5, 2, 2);
-    }); return WS[id] = { c, gx: cx, gy, L: len + 4, hw };
+    const sh = L.w === 'shield', id = 'sw' + (sh ? 's' : '') + L.el + L.t + L.sp + L.md + (L.el === 'manannan' ? ph : ''); if (WS[id]) return WS[id]; const m = sh ? { swift: L.m.swift, leech: L.m.leech } : L.m, len = sh ? 15 : m.wide ? 28 : 22, hw = m.wide ? 3.1 : m.swift ? 1.6 : 2.1, B = L.el === 'none' ? STEEL : PAL[L.el], S = PAL[L.sp], G0 = L.sp === 'none' ? null : S, M = FIG.M, D0 = 8, base = -D0 - 2.6, FLAT = { flat: true, noLine: true }, BL = bladeM(B);
+    const ox = j => { const q = j / len; let o = m.swift ? q * q * 3.4 : 0; if (L.el === 'taranis') o += [0, 0.5, 1, 1, 0.4, -0.4, -1, -1, -0.5][Math.floor(j) % 9]; if (L.el === 'manannan') o += Math.sin(j * 0.7 - ph * 1.57) * 0.9; return o; }, wd = j => { const q = j / len, w = hw * (q < 0.06 ? 0.78 : q < 0.76 ? 1 - q * 0.2 : (1 - q) / 0.24 * 0.85); return Math.max(0.1, w + (L.el === 'morrigan' && Math.floor(j) % 3 === 1 && q < 0.85 ? 0.9 : 0) + (m.leech && Math.floor(j) % 3 === 0 && q < 0.88 ? 0.8 : 0)); };
+    const c = DGA.sprite(40, len + 24, part => {
+      if (L.el === 'cailleach') part(g => { for (let j = 4; j < len - 4; j += 4.4) for (const s of [-1, 1]) g.spike(ox(j) + s * hw * 0.7, base - j, s > 0 ? -0.7 : -2.44, 4.4, 1.8, BL); }); if (L.el === 'brigid') part(g => { for (let j = 3; j < len - 5; j += 4) for (const s of [-1, 1]) g.spike(ox(j) + s * hw * 0.8, base - j, s > 0 ? -1 : -2.14, 3.4, 1.8, BL); });
+      part(g => { const Lf = [], Rt = [], Md = []; for (let j = 0; j <= len; j += 1) { Lf.push([ox(j) - wd(j), base - j]); Rt.push([ox(j) + wd(j), base - j]); Md.push([ox(j) + 0.1, base - j]); } g.poly(Md.concat(Lf.slice().reverse()), BL, { l: L.el === 'none' ? 0.8 : 0.64, b: 0.5 }); g.poly(Md.concat(Rt.slice().reverse()), BL, { l: L.el === 'none' ? 0.36 : 0.28, b: 0.5 }); });
+      part(g => { for (let j = 2.4; j < len - 7; j += 1) g.d(ox(j) - 0.1, base - j, m.leech ? '#d01c3c' : L.el === 'none' ? (Math.floor(j) % 4 === 1 ? '#c98a2c' : '#ffe9a8') : Math.floor(j) % 4 === 1 ? B[2] : '#ffffff'); for (let i = 0; i < L.t; i++) { const y = base - 5 - i * 5; g.l(ox(5 + i * 5) - 1.4, y + 0.7, ox(5 + i * 5) + 1.4, y - 0.7, B[0], 1); g.d(ox(5 + i * 5), y, '#ffffff'); } if (L.el === 'lugh') { const y = base - len + 5; g.l(-3.4, y, 3.4, y, '#fff6c8'); g.d(0, y, '#ffffff'); } }, FLAT);
+      const gw = m.wide ? 7.4 : 5.8; part(g => { for (const s of [-1, 1]) g.tube(DGA.spline([[0, -D0 - 1.8, 1.7], [s * gw * 0.5, -D0 - 1.4, 1.25], [s * gw, -D0 - 3, 1.1], [s * (gw + 0.6), -D0 - 4.8, 0.5]], 4), M.gold, {}); g.tube([[0, -D0 - 0.6, 1.15], [0, -D0 + 4.4, 1.05]], M.leather, { tex: 'band', rp: 1.8 }); g.blob(0, -D0 + 6, 1.7, 1.5, 0, M.gold, {}); });
+      part(g => { const y = -D0 - 1.8, C1 = G0 ? S : ['#ffb0a0', '#ff6a5a', '#c82a30', '#7a1420']; g.r(-1, y - 1, 2.2, 2.2, C1[2]); g.d(-0.8, y - 0.8, C1[0]); g.d(0.6, y + 0.6, C1[3]); g.d(0, -D0 + 5.8, G0 ? S[1] : '#fff8d0'); if (m.big) { g.l(-4, y, 4, y, '#ffffff'); g.l(0, y - 4, 0, y + 4, '#ffffff'); g.r(-1, y - 1, 2.4, 2.4, '#fff3a0'); g.d(0, y, '#ffffff'); } }, FLAT);
+    }); return WS[id] = { c, gx: c.width >> 1, gy: c.height - 5 - D0, L: len + 4, hw: Math.round(hw) };
   }
   /* 蓋伯格 */
   function spear(L) {
-    const id = 'sp' + L.el + L.t + L.sp + L.md; if (WS[id]) return WS[id]; const m = L.m, sh = m.wide ? 34 : 26, hl = m.big ? 13 : 9, H = sh + hl + 8, cx = 8, B = L.el === 'none' ? ['#ffffff', '#dff2ff', '#9fd8ff', '#5a90c8', '#2c4a78'] : PAL[L.el], S = PAL[L.sp], gy = H - 14;
-    const c = cv(17, H, D => {
-      for (let j = 0; j < sh; j++) { const y = H - 4 - j; D(j % 6 < 1 ? '#c8a070' : '#7a5232', cx, y); D(j % 6 < 1 ? '#e8c890' : '#9a6c42', cx - 1, y); }
-      const top = H - 4 - sh; for (let i = 0; i < L.t; i++) D(B[1], cx - 1, top + 4 + i * 4, 2, 1);
-      if (L.sp !== 'none') { D(S[3], cx - 2, top + 1, 4, 2); D(S[1], cx - 1, top + 1, 1, 1); D(S[2], cx - 3, top + 3, 1, 3); D(S[2], cx + 2, top + 2, 1, 4); } else D('#a8322a', cx - 2, top + 1, 4, 2);   // 槍纓：特技祝福
-      if (m.swift) { D('#e8f8ff', cx - 4, top + 3, 2, 1); D('#e8f8ff', cx - 5, top + 5, 3, 1); D('#e8f8ff', cx + 2, top + 3, 2, 1); D('#e8f8ff', cx + 2, top + 5, 3, 1); }                                        // 疾刺：羽飾
-      for (let j = 0; j < hl; j++) { const y = top - j, w = j < 2 ? 1 : j > hl - 4 ? Math.max(0, (hl - 1 - j) >> 1) : m.wide ? 2 : 1; for (let i = -w; i <= w; i++) D(w === 0 ? B[0] : i === -w ? B[1] : i === w ? B[3] : B[2], cx + i, y); }
-      const barbs = m.big ? [1, 3, 5, 7, 9] : [2, 5]; for (const j of barbs) for (const s of [-1, 1]) { const w = m.wide ? 3 : 2; D(m.leech ? '#ff3a58' : B[2], cx + s * w, top - j); D(m.leech ? '#c01834' : B[1], cx + s * (w + 1), top - j + 1); if (m.big) D(B[3], cx + s * (w + 2), top - j + 2); }   // 倒鉤
-      if (m.leech) for (let j = 2; j < hl - 3; j++) D('#c01834', cx, top - j);
-    }); return WS[id] = { c, gx: cx, gy, L: sh + hl - 10, hw: 2 };
+    const id = 'sp' + L.el + L.t + L.sp + L.md; if (WS[id]) return WS[id]; const m = L.m, sh = m.wide ? 34 : 26, hl = m.big ? 14 : 10, B = L.el === 'none' ? ['#ffffff', '#dff2ff', '#9fd8ff', '#5a90c8', '#2c4a78'] : PAL[L.el], S = PAL[L.sp], M = FIG.M, D0 = 14, top = -D0 + 10 - sh, BL = bladeM(B), FLAT = { flat: true, noLine: true }, w = m.wide ? 3.2 : 2.3;
+    const c = DGA.sprite(34, sh + hl + 16, part => {
+      part(g => { g.tube([[0, -D0 + 10, 1], [0, top, 1.05]], M.wood, { mark: s => Math.floor(s / 6) % 2 === 0 && s % 6 < 1.2 ? 0.3 : 0 }); g.tube([[0, -D0 + 3, 1.3], [0, -D0 - 3, 1.3]], M.leather, { tex: 'band', rp: 1.8 }); g.spike(0, -D0 + 10, 1.57, 4, 2.2, M.bronze); });
+      part(g => { const T = L.sp !== 'none' ? bladeM(S) : M.red; for (const [x, a, l] of [[-0.6, 2.2, 5.4], [0.8, 1.1, 5], [0, 1.6, 6.4]]) g.spike(x, top + 1, a, l, 2, T, 0.3); }); if (m.swift) part(g => { for (const s of [-1, 1]) for (const y of [3, 6]) g.feather(s, top + y, s > 0 ? 0.5 : 2.64, 5, 2, M.white, '#a8d8f0', 0, 0); });
+      const barbs = m.big ? [1.4, 4, 6.6, 9] : [1.6, 4.6]; part(g => { for (const j of barbs) for (const s of [-1, 1]) g.spike(s * w * 0.5, top - j, s > 0 ? 0.62 : 2.52, m.big ? 5 : 4, 1.8, m.leech ? M.red : BL); });
+      part(g => { const e = [[0, 0], [w * 0.7, -1.6], [w, -hl * 0.4], [w * 0.62, -hl * 0.74], [0, -hl - 1]]; g.poly([[0, top], ...e.slice(1).map(v => [-v[0], top + v[1]])], BL, { l: L.el === 'none' ? 0.7 : 0.62, b: 0.5 }); g.poly([[0, top], ...e.slice(1).map(v => [v[0], top + v[1]])], BL, { l: 0.28, b: 0.5 }); g.tube([[-1.4, top + 0.6, 0.9], [1.4, top + 0.6, 0.9]], M.gold, {}); }); part(g => { for (let j = 2; j < hl - 2; j++) g.d(0, top - j, m.leech ? '#d01c3c' : j % 3 ? '#ffffff' : B[2]); for (let i = 0; i < L.t; i++) g.l(-1, top + 5 + i * 3, 1, top + 5 + i * 3, B[1], 1); }, FLAT);
+    }); return WS[id] = { c, gx: c.width >> 1, gy: c.height - 5 - D0, L: sh + hl - 10, hw: 2 };
   }
   /* 銀臂 */
   function gaunt(L, lit) {
     const id = 'ga' + L.el + L.t + L.sp + L.md + lit; if (WS[id]) return WS[id]; const m = L.m, z = m.heavy ? 4 : 3, B = L.el === 'none' ? SILVER : PAL[L.el], S = PAL[L.sp], n = z * 2 + 1, cx = 7;
-    const c = cv(15, 15, D => {
-      for (let j = -z; j <= z; j++) for (let i = -z; i <= z; i++) { if (Math.abs(i) === z && Math.abs(j) === z) continue; const V = L.el === 'none' ? SILVER : B; D(j === -z || i === z ? SILVER[1] : j === z || i === -z ? SILVER[3] : i + j > 1 ? V[3] : V[2], cx + i, cx + j); }
-      for (let j = -1; j <= 1; j++) D(L.el === 'none' ? '#ffffff' : B[lit ? 0 : 1], cx + z, cx + j * 2 - 0, 1, 1);
-      D(L.el === 'none' ? SILVER[4] : B[lit ? 0 : 1], cx - 1, cx - 1, z, 1); D(L.el === 'none' ? SILVER[4] : B[4], cx - 1, cx + 1, z, 1); D(L.sp === 'none' ? '#c9973a' : S[2], cx - z, cx - 1, 2, 3); if (L.sp !== 'none') D(S[0], cx - z, cx - 1);   // 手背的寶石
-      if (m.heavy) for (const j of [-3, 0, 3]) { D('#ffffff', cx + z + 1, cx + j); D(SILVER[2], cx + z + 2, cx + j); }                                     // 重拳：指節尖刺
-      if (m.leech) { D('#ff3a58', cx, cx, 2, 1); D('#c01834', cx + 1, cx - 2, 1, 1); D('#c01834', cx + 1, cx + 2, 1, 1); }
-      if (m.big) { D('#ffb347', cx - z, cx - z + 1, 1, n - 2); D('#ffe29a', cx - z + 1, cx - z, 1, 1); D('#ffe29a', cx - z + 1, cx + z, 1, 1); }               // 震地：橘色的鎚紋
-      if (m.swift) { D('#e8f8ff', cx - z - 1, cx - 3, 2, 1); D('#e8f8ff', cx - z - 2, cx, 3, 1); D('#e8f8ff', cx - z - 1, cx + 3, 2, 1); }
-      for (let i = 0; i < L.t; i++) D(B[0], cx - 1 + i, cx);
+    const T = ['#262e40', '#4c566c', '#7e8aa2', '#b0bccf', '#dfe8f2', '#ffffff'], V = L.el === 'none' ? T : [B[4], B[3], B[3], B[2], B[1], B[0]], W = z * 2 + 3, H = z * 2 + 1, x0 = cx - (W >> 1), y0 = cx - z, tone = (Q, v) => Q[clamp(Math.round(v), 0, 5)]; void n;
+    const c = cv(15 + (m.heavy ? 4 : 0), 15, D => {          // 朝右的拳：金邊護腕、手背的甲片、四根彎起來的手指、壓在前面的拇指
+      for (let j = 0; j < H; j++) { const u = j / (H - 1), Y = y0 + j;
+        if (j && j < H - 1) D(j === 1 ? '#ffe9a8' : j < H - 2 ? '#dba23a' : '#8a5a1c', x0, Y); D(tone(T, 3.6 - u * 2.6), x0 + 1, Y);
+        for (let i = 2; i < W - 3; i++) D(tone(V, 4.7 - u * 3.6 - (i === 2 ? 0.7 : 0) - (i === W - 4 ? 0.8 : 0) + (j === 1 && i === 4 ? 0.8 : 0)), x0 + i, Y);
+        const up = !(j & 1); for (let i = W - 3; i < W - (up && j < H - 1 ? 0 : 1); i++) D(lit && up && L.el !== 'none' ? B[i === W - 1 ? 0 : 1] : tone(T, (up ? 4.9 : 2.2) - u * 1.7 - (i === W - 3 ? 0.9 : 0)), x0 + i, Y); }
+      const ty = y0 + H - 3; D(T[0], x0 + W - 6, ty - 1, 3, 1); D(tone(T, 4), x0 + W - 6, ty, 3, 1); D(T[2], x0 + W - 6, ty + 1, 3, 1); D(T[4], x0 + W - 4, ty);   // 拇指
+      const S1 = L.sp === 'none' ? ['#ffd0c0', '#f0504a', '#a01c28'] : [S[0], S[2], S[3]]; D(S1[1], x0 + 3, y0 + 1, 2, 2); D(S1[0], x0 + 3, y0 + 1); D(S1[2], x0 + 4, y0 + 2);   // 手背的寶石：特技祝福
+      if (m.heavy) for (const j of [0, 3, 6]) { D('#ffffff', x0 + W, y0 + 1 + j); D(T[3], x0 + W + 1, y0 + 1 + j); D(T[2], x0 + W, y0 + 2 + j); }                                     // 重拳：指節尖刺
+      if (m.leech) { D('#ff3a58', x0 + 5, y0 + 2, 1, 2); D('#c01834', x0 + 4, y0 + 4, 2, 1); D('#ff3a58', x0 + W - 2, y0 + H - 2); }
+      if (m.big) { D('#ffb347', x0 + 1, y0 + 1, 1, H - 2); D('#fff3c0', x0 + 1, y0 + z); D('#ffb347', x0 + 2, y0, 3, 1); }               // 震地：橘色的鎚紋
+      if (m.swift) { D('#e8f8ff', x0 - 1, y0, 2, 1); D('#a8d8f0', x0 - 2, y0 + 2, 2, 1); D('#e8f8ff', x0 - 2, y0 + 4, 2, 1); D('#a8d8f0', x0 - 1, y0 + H - 1, 2, 1); }
+      for (let i = 0; i < L.t; i++) D(B[0], x0 + 2 + i, y0 + H - 1);
     }); return WS[id] = { c, gx: cx, gy: cx, L: 6, hw: z };
   }
   /* 投石索的石頭（也是飛出去的彈體） */

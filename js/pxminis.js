@@ -226,20 +226,23 @@
 
   /* ================= 芬坦：化成巨鷹的長者 ================= */
   const EAG = mat(['#120a08', '#2a1810', '#48301c', '#6c4a2c', '#946c42', '#bc9666', '#e2c49a'], { rim: '#5a4a9a' }), BREAST = mat(['#5a4430', '#94785a', '#c8ac84', '#ecd6b0', '#fcf2dc', '#ffffff'], {}), BEAK = mat(['#4a2408', '#965414', '#dc921c', '#ffcc48', '#fff0a8'], {});
-  put('fintan', 1, 176, 132, (part, meta, f, pose, ph, p) => {
+  /* 芬坦的金褐色大鷹；普卡化成的黑鷹同一副骨架，換成夜色的羽毛與綠眼 */
+  const hawk = ({ EAG, BREAST, BEAK, band, bar, scale, iris, dust }) => (part, meta, f, pose, ph, p) => {
     const flap = p.fv ? p.fl : [-14, -4, 10, -4][f], w = wob(f), TP = ph ? M.gold : EAG;
     /* 翅膀：肩、腕、翼尖；三排羽毛由下往上疊 */
     const wing = (part, sd, m) => { const S0 = [sd * 6, -56], E = [sd * 24, -66 + flap * 0.42], W2 = [sd * 44, -68 + flap * 0.9], TT = [sd * 58, -62 + flap * 1.24], L = spline([[...S0, 5], [...E, 5.4], [...W2, 4.4], [...TT, 2.4]], 7), A = along(L);
       const row = (n, u0, u1, len, wd, q, tip, l) => { for (let i = n - 1; i >= 0; i--) { const u = u0 + (u1 - u0) * i / (n - 1), a = A.at(A.len * u), k = u > 0.62 ? (u - 0.62) / 0.38 : 0, ang = Math.PI / 2 - sd * (0.1 + k * 1.06) + (flap > 0 ? 0 : sd * flap * 0.004); g0.feather(a.x, a.y + 1, ang, len(u, k), wd, q, tip, sd * -0.2, l - (i & 1) * 0.06); } }; let g0;
       part(g => { g0 = g; row(12, 0.1, 1, (u, k) => 23 + 11 * k + 5 * Math.sin(u * 3), 7.4, m, m.h[1], -0.1); }); part(g => { g0 = g; row(11, 0.08, 0.95, (u, k) => 14 + 5 * k, 6.4, m, m.h[5], 0.04); }, { soft: 1 }); part(g => { g0 = g; row(10, 0.06, 0.92, () => 8, 5.6, m, ph ? '#ffe07a' : m.h[6], 0.14); g.tube(L, m, { gain: 0.9 }); if (ph) g.tube(L.map(v => [v[0], v[1] - 1, 1]), M.gold, {}); }, { soft: 1 }); };
     wing(part, -1, far(EAG, 0.2));
-    part(g => { for (let i = -3; i <= 3; i++) g.feather(i * 1.6, -30, Math.PI / 2 - i * 0.16, 24 - Math.abs(i) * 1.6, 7, EAG, i & 1 ? '#e2c49a' : '#48301c', 0, -Math.abs(i) * 0.02); });
+    part(g => { for (let i = -3; i <= 3; i++) g.feather(i * 1.6, -30, Math.PI / 2 - i * 0.16, 24 - Math.abs(i) * 1.6, 7, EAG, i & 1 ? band : bar, 0, -Math.abs(i) * 0.02); });
     part(g => { const T = p.tn; for (const s of [-1, 1]) { const x = 5 * s + T, y = -20 - Math.abs(T) * 0.2; g.tube([[4 * s, -34, 4.6], [4.4 * s + T * 0.5, -28, 3.4]], EAG, {}); g.tube([[4.4 * s + T * 0.5, -28, 2], [x, y, 1.7]], BEAK, {}); for (const a of T > 2 ? [-0.2, 0.3, 0.8, 2.6] : [2.4, 1.9, 1.2, 0.7]) g.spike(x, y, a, 7, 2.6, BEAK, a > 1.5 ? 0.6 : -0.6); } });
-    part(g => { g.tube(spline([[0, -32, 6], [0, -40, 10], [0.6, -50, 11.4], [1.6, -59, 8.6], [2.6, -66, 7.4]], 5), EAG, { gain: 0.7 }); }); part(g => { for (let j = 0; j < 5; j++) for (let i = -2 + (j & 1) * 0.5; i <= 2; i++) if (Math.abs(i * 3.8) < 9 - j) g.feather(1 + i * 3.8, -56 + j * 4.6, Math.PI / 2 - i * 0.07, 8, 4.8, BREAST, j & 1 ? '#94785a' : '#ffffff', 0, 0.06 - j * 0.02); }, { soft: 1 });
+    part(g => { g.tube(spline([[0, -32, 6], [0, -40, 10], [0.6, -50, 11.4], [1.6, -59, 8.6], [2.6, -66, 7.4]], 5), EAG, { gain: 0.7 }); }); part(g => { for (let j = 0; j < 5; j++) for (let i = -2 + (j & 1) * 0.5; i <= 2; i++) if (Math.abs(i * 3.8) < 9 - j) g.feather(1 + i * 3.8, -56 + j * 4.6, Math.PI / 2 - i * 0.07, 8, 4.8, BREAST, j & 1 ? scale[0] : scale[1], 0, 0.06 - j * 0.02); }, { soft: 1 });
     part(g => { g.blob(3.4, -68, 8, 7.4, 0, BREAST, { gain: 0.6, amb: 0.3 }); for (const [a, l] of [[-2.5, 10], [-2.9, 11], [2.95, 10], [2.5, 9]]) g.spike(-1, -68, a, l, 5, BREAST, 0.4); g.tube(spline([[8.6, -68, 4], [13, -68.6, 3.4], [16.6, -65.6, 2.2], [15.6, -61, 0.7]], 5), BEAK, { gain: 0.9 }); g.tube([[9, -64.8, 1.8], [13, -63.8, 1]], BEAK, {}); });
-    part(g => { g.l(2.6, -73, 10, -70.4, '#2a1810', 2); g.r(4.6, -71, 4, 3, '#1a0c08'); g.r(5.2, -70.6, 2.8, 2.2, ph ? '#fff6a0' : '#ffb42c'); g.r(6.4, -70.4, 1.2, 1.6, '#1a0c08'); g.d(5.4, -70.8, '#ffffff'); g.d(12, -68, '#4a2408'); g.l(9, -65.6, 14.6, -64.6, '#4a2408'); }, FLAT);
-    if (ph) part(g => { for (const s of [-1, 1]) g.spike(3.4 + s * 3, -74, -1.57 + s * 0.5, 9, 3, TP, s * 0.3); }); wing(part, 1, EAG); ember(part, ph ? 9 : 4, f, -46, 46, -34, 40, ph ? ['#fff0a0', '#ffc83c', '#d08a1c'] : ['#ffffff', '#e2c49a', '#946c42']); meta.hand = [14, -64];
-  });
+    part(g => { g.l(2.6, -73, 10, -70.4, '#2a1810', 2); g.r(4.6, -71, 4, 3, '#1a0c08'); g.r(5.2, -70.6, 2.8, 2.2, ph ? '#fff6a0' : iris); g.r(6.4, -70.4, 1.2, 1.6, '#1a0c08'); g.d(5.4, -70.8, '#ffffff'); g.d(12, -68, '#4a2408'); g.l(9, -65.6, 14.6, -64.6, '#4a2408'); }, FLAT);
+    if (ph) part(g => { for (const s of [-1, 1]) g.spike(3.4 + s * 3, -74, -1.57 + s * 0.5, 9, 3, TP, s * 0.3); }); wing(part, 1, EAG); ember(part, ph ? 9 : 4, f, -46, 46, -34, 40, ph ? ['#fff0a0', '#ffc83c', '#d08a1c'] : dust); meta.hand = [14, -64];
+  };
+  put('fintan', 1, 176, 132, hawk({ EAG, BREAST, BEAK, band: '#e2c49a', bar: '#48301c', scale: ['#94785a', '#ffffff'], iris: '#ffb42c', dust: ['#ffffff', '#e2c49a', '#946c42'] }));
+  put('pucaeagle', 1, 176, 132, hawk({ EAG: mat(['#06040c', '#100c1c', '#1e1832', '#2f274c', '#463b6e', '#645892', '#9488c0'], { rim: '#4a8a5a' }), BREAST: mat(['#141024', '#2a2346', '#48406c', '#6e6696', '#a098c4', '#dcd6f2'], {}), BEAK: mat(['#1c1a26', '#3c3a4c', '#6a6880', '#a09eb8', '#e4e2f4'], {}), band: '#645892', bar: '#100c1c', scale: ['#38305a', '#c4bce4'], iris: '#8dff5a', dust: ['#d8c8f8', '#7c66aa', '#3a2c5a'] }));
 
   /* ================= 費爾戈塔：長在荒年墳上的草 ================= */
   const HUNG = [mat(['#10140a', '#262e12', '#444e1c', '#6a7628', '#96a23c', '#c6cc62', '#f0f0aa'], {}), mat(['#1c1008', '#40280e', '#6e4814', '#a4701e', '#d49c34', '#f8cc62', '#fff4b8'], {})], ROOT = mat(['#0e0806', '#241710', '#3e2a1c', '#5e432c', '#846244', '#ae8a64'], {});

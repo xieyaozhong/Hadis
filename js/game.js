@@ -814,7 +814,7 @@ function enterRoom(d) {
   hazTips(room); if (d.nextBiome) interlude(run.biome); if (d.type === 'spring') openDoors();
   if (d.type === 'rest') { openDoors(); placeNpc('puca', room.W * 0.64, room.H * 0.3, true); }
   if (PX.on && !window.BT) { const wm = (room.waves || []).flat().find(w => w.mini); if (d.type === 'rest') { const bd = bossDef(); PX.warm({ kind: bd.id, boss: true }); } else if (run.biome === 3 && run.roomNo === 2) PX.warm({ kind: bossDef().id, boss: true }); else if (wm) PX.warm({ kind: wm.kind, mini: wm.mini }); }   // 先把等一下要出場的首領畫好，出招才不會頓
-  if (PX.on) { PX.heroPoses(); HFX.warm(); }
+  if (PX.on) { PX.heroPoses(); HFX.warm(); for (const w of (room.waves || []).flat()) if (w && !w.mini) PX.warmFoe(w.kind); }   // 主角與這一間會出場的小怪也先畫好
   rangerRoll(d, room); eventRoll(d, room);
   if (run.axe && d.type === 'combat') after(1.0, axeReturn); if (d.type === 'rest' && ksv('glaistig')) after(0.6, () => { healPlayer(P.maxHp * ksv('glaistig') / 100); notice('缺了口的牛奶碗', '#9be86b'); });
   if (d.type === 'npc') { const id = d.reward && d.reward.who || layerNpc(run.biome); (run.npcs = run.npcs || []).push(id); placeNpc(id, room.W / 2, room.H * 0.36); notice('邂逅　' + NPCS[id].name, NPCS[id].color); openDoors(); }

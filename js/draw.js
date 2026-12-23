@@ -249,6 +249,7 @@ function drawGround(t) {
   for (const d of room.doors) if (d.glow > 0.02) { c.globalCompositeOperation = 'lighter'; glow(c, d.ix, d.iy, 150, rewardColor(d.reward), 0.28 * d.glow); c.globalCompositeOperation = 'source-over'; }
   // 熔岩
   const lavaDraw = (l, a) => {
+    if (PX.on) return POOL.draw(c, l, a, l.ghost ? 'ghost' : 'lava');
     if (l.ghost) {                                           // 鬼火：地上一片暗綠，上面竄著幾簇火苗
       c.fillStyle = rgba('#14402a', 0.5 * a); circ(c, l.x, l.y, l.r); c.fillStyle = rgba('#3fae5a', 0.32 * a); circ(c, l.x, l.y, l.r * 0.72);
       for (let i = 0; i < 5; i++) { const an = i * 2.51 + l.x * 0.1, x = l.x + Math.cos(an) * l.r * 0.55, y = l.y + Math.sin(an) * l.r * 0.5 + 8, h = l.r * (0.62 + Math.sin(t * 11 + i * 2.3 + l.y) * 0.24), w = l.r * 0.17; for (const [k, col] of [[1, '#3fae5a'], [0.66, '#8dff9a'], [0.32, '#f0ffe8']]) { c.fillStyle = rgba(col, a); c.beginPath(); c.moveTo(x - w * k, y); c.quadraticCurveTo(x - w * k, y - h * k * 0.5, x + Math.sin(t * 9 + i) * 4, y - h * k); c.quadraticCurveTo(x + w * k, y - h * k * 0.5, x + w * k, y); c.fill(); } }
@@ -263,7 +264,7 @@ function drawGround(t) {
   for (const z of G.zones) {
     const a = Math.min(1, z.t * 4, (z.dur - z.t) * 2);
     if (z.kind === 'lava') lavaDraw(z, a);
-    else if (z.kind === 'bog') { if (z.hide) continue; c.fillStyle = rgba('#3a2a4a', 0.55 * a); circ(c, z.x, z.y, z.r); c.strokeStyle = rgba('#8a6ab0', 0.6 * a); c.lineWidth = 3; c.beginPath(); c.arc(z.x, z.y, z.r * 0.92, 0, TAU); c.stroke(); c.fillStyle = rgba('#b89ad8', 0.5 * a); for (let i = 0; i < 5; i++) { const k = (t * 0.6 + i * 0.21) % 1, an = i * 2.4 + z.x; circ(c, z.x + Math.cos(an) * z.r * 0.5, z.y + Math.sin(an) * z.r * 0.5, 4 + k * 6); } }   // 卡爾曼的枯萎之地：會讓人變慢
+    else if (z.kind === 'bog') { if (z.hide) continue; if (PX.on) { POOL.draw(c, z, a, 'bog'); continue; } c.fillStyle = rgba('#3a2a4a', 0.55 * a); circ(c, z.x, z.y, z.r); c.strokeStyle = rgba('#8a6ab0', 0.6 * a); c.lineWidth = 3; c.beginPath(); c.arc(z.x, z.y, z.r * 0.92, 0, TAU); c.stroke(); c.fillStyle = rgba('#b89ad8', 0.5 * a); for (let i = 0; i < 5; i++) { const k = (t * 0.6 + i * 0.21) % 1, an = i * 2.4 + z.x; circ(c, z.x + Math.cos(an) * z.r * 0.5, z.y + Math.sin(an) * z.r * 0.5, 4 + k * 6); } }   // 卡爾曼的枯萎之地：會讓人變慢
     else if (!PX.on) { c.save(); c.translate(z.x, z.y); c.rotate(t * 9); c.strokeStyle = rgba(GODS.morrigan.color, 0.8 * a); c.lineWidth = 4; for (let i = 0; i < 4; i++) { c.rotate(TAU / 4); c.beginPath(); c.arc(0, 0, z.r * 0.72, 0, 1.0); c.stroke(); } c.fillStyle = rgba(GODS.morrigan.color, 0.14 * a); circ(c, 0, 0, z.r); c.restore(); }
   }
   if (!PX.on) for (const p of G.projs) if (p.kind === 'rift') { c.save(); c.translate(p.x, p.y); c.rotate(t * 11); c.strokeStyle = rgba(p.color, 0.85); c.lineWidth = 5; for (let i = 0; i < 3; i++) { c.rotate(TAU / 3); c.beginPath(); c.arc(0, 0, p.r * 0.7, 0, 1.3); c.stroke(); } c.fillStyle = rgba(p.color, 0.16); circ(c, 0, 0, p.r); c.restore(); }

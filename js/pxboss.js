@@ -666,7 +666,7 @@ const PB = (function () {
     const id = e.form || e.mini.id, A = MA[id], kd = miniKd(id), jk = ghost ? ghost.z || 0 : 0, air = ghost ? jk > 0.05 : !!e.jump, stk = e.anim === 'strike', mv = e.moving || (stk && e.mode === 'dir'), T = PS[kd];
     let pid = air ? (!ghost && (e.t - e.jump.t0) / e.jump.dur > 0.6 ? 'plunge' : 'leap') : poseId(e, kd); if (!T[pid] || A.spin) pid = 'idle'; const w = A.npc ? { key: pid, p: poseP(kd, pid) } : tween(e, kd, pid); return { id, A, kd, pid, w, mv, air, walk: mv && pid === 'idle' && !air };
   }
-  MA.pucaeagle = Object.assign({}, MA.fintan, { frame: (f, pose, ph, p) => { const s = MA.fintan.frame(f, pose, ph, p), c = mk(s.width, s.height), x = c.getContext('2d'); x.drawImage(s, 0, 0); x.globalCompositeOperation = 'source-atop'; x.globalAlpha = 0.62; x.fillStyle = '#1e1630'; x.fillRect(0, 0, c.width, c.height); c.meta = s.meta; return c; } });   // 普卡化成的黑鷹
+  MA.pucaeagle = Object.assign({}, MA.fintan);                            // 普卡化成的黑鷹（造型在 pxminis.js）
   MINI_API.miniFrame = (id, f, pose) => get('mn' + id + f + pose + 0, () => MA[id].frame(f, pose, 0, poseP(miniKd(id), pose === 'move' ? 'idle' : pose)));
   const SINK = { afanc: 1, jasconius: 1 };                                 // 會沉進水裡的（消失時往下沉，不是變透明）
   MINI_API.drawMini = function (c, e, t, x, y, flip, fl, al, k, ghost) {
@@ -937,7 +937,7 @@ const PB = (function () {
     const k1 = e0.mini ? e0.mini.id : FORMS[e0.kind] ? e0.kind : null;
     if (k1 && (MA[k1] || FORMS[k1])) {                       // 小首領與 NPC：同樣把姿勢表與補間格先畫好
       for (const id of k1 === 'pucabeast' ? ['pucabeast', 'pucaeagle'] : FORMS[k1] || [k1]) { const A = MA[id], kd = miniKd(id), ids = Object.keys(PS[kd]).filter(q => q !== '_'), put = (f, key, pid, ph, p) => out.push(step('mn' + id + f + key + ph, () => A.frame(f, pid, parseInt(ph), p)));
-      for (const ph of A.phs || [0, 1]) { for (let f = 0; f < (A.npc && !A.quad ? 6 : 4); f++) put(f, 'move', 'move', ph, poseP(kd, 'idle')); for (const pid of ids) for (const f of pid === 'idle' || A.spin || (A.npc && A.quad) ? [0, 1, 2, 3] : A.npc ? [0, 1] : A.wings ? [0, 1, 2, 3] : [0, 2]) put(f, pid, pid, ph, poseP(kd, pid)); if (!A.npc && !A.spin) for (const q of pairsOf(kd)) { const [a, b] = q.split('>'); for (const n of [1, 2]) put(0, a + '>' + b + n, b, ph, mixP(poseP(kd, a), poseP(kd, b), n / 3)); } }
+      for (const ph of e0.phs || A.phs || [0, 1]) { for (let f = 0; f < (A.npc && !A.quad ? 6 : 4); f++) put(f, 'move', 'move', ph, poseP(kd, 'idle')); for (const pid of ids) for (const f of pid === 'idle' || A.spin || (A.npc && A.quad) ? [0, 1, 2, 3] : A.npc ? [0, 1] : A.wings ? [0, 1, 2, 3] : [0, 2]) put(f, pid, pid, ph, poseP(kd, pid)); if (!A.npc && !A.spin) for (const q of pairsOf(kd)) { const [a, b] = q.split('>'); for (const n of [1, 2]) put(0, a + '>' + b + n, b, ph, mixP(poseP(kd, a), poseP(kd, b), n / 3)); } }
         const ex = id === 'muirdris' ? ['c', { nc: 1 }, ['throwS', 'throwW>throwS', 'throwS>idle', 'throwS>tired'], [0, 1]] : id === 'greenknight' ? ['h', { nh: 1 }, ['tired', 'pick', 'roar>tired', 'idle>tired', 'tired>idle', 'tired>pick'], [1]] : null;   // 大鉗射出去、頭還在地上時的樣子
         if (ex) for (const ph of ex[3]) for (const k of ex[2]) { const [a, b] = k.split('>'); if (!b) for (const f of [0, 2]) put(f, k, k, ph + ex[0], Object.assign({}, poseP(kd, k), ex[1])); else if (pairsOf(kd).has(k)) for (const n of [1, 2]) put(0, k + n, b, ph + ex[0], Object.assign({}, mixP(poseP(kd, a), poseP(kd, b), n / 3), ex[1])); }
       } return out;
