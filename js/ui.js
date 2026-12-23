@@ -10,16 +10,23 @@ function itemArt(id, mode = '') {
   if (mode === 'small') return `<span class="relic-small" style="--c:${color}">${art}</span>`;
   return `<button class="relic-thumb" style="--c:${color}" data-act="inspect" data-id="${id}" aria-label="放大查看${name}">${art}</button>`;
 }
+function codexTabs(active, inRun = false) {
+  const tabs = [['characters', '人物誌'], ['boons', '祝福'], ['hammers', '武器強化']];
+  return `<nav class="pc-nav" aria-label="遊戲圖鑑分類">${tabs.slice(inRun ? 1 : 0).map(([id, label]) =>
+    `<button data-act="shelf" data-section="${id}" aria-pressed="${active === id}">${label}</button>`).join('')}</nav>`;
+}
+function powerArt(id, name, icon, color, mode) {
+  const img = `<img class="relic-img" src="assets/powers/${id}.webp" data-power="${id}" data-icon="${icon}" data-color="${color}" alt="${name}" draggable="false">`;
+  if (mode === 'large') return `<div class="relic-large" style="--c:${color}"><canvas width="800" height="800" aria-hidden="true"></canvas>${img}</div>`;
+  if (mode === 'index') return `<button data-act="inspect" data-id="${id}" aria-label="${name}">${img}<span>${name}</span></button>`;
+  return `<button class="relic-thumb power-thumb" style="--c:${color}" data-act="inspect" data-id="${id}" aria-label="放大查看${name}">${img}</button>`;
+}
 // 同名強化的圖案依使用的武器區分。選擇、升級與暫停共用這份資料。
 function powerEntry(cd) {
   const { boon, hammer } = cd.look;
   const id = boon || G.P.weapon + '-' + hammer;
   const source = boon ? GODS[BOON_BY_ID[boon].god].name : '戈布紐之鎚';
-  const art = mode => {
-    const img = `<img class="relic-img" src="assets/powers/${id}.webp" data-power="${id}" data-icon="${cd.icon}" data-color="${cd.color}" alt="${cd.name}" draggable="false">`;
-    if (mode === 'large') return `<div class="relic-large" style="--c:${cd.color}"><canvas width="800" height="800" aria-hidden="true"></canvas>${img}</div>`;
-    return `<button class="relic-thumb power-thumb" style="--c:${cd.color}" data-act="inspect" data-id="${id}" aria-label="放大查看${cd.name}">${img}</button>`;
-  };
+  const art = mode => powerArt(id, cd.name, cd.icon, cd.color, mode);
   const details = `<div class="relic-source">${source}　·　${cd.tag}</div><p>${cd.desc}</p>`;
   return { id, art, name: cd.name, color: cd.color, details };
 }
@@ -61,7 +68,7 @@ const UI = {
       <div class="res"><span>${this.img('dark', '#c08bff')}<b>${s.dark}</b> 歐甘石</span><span>${this.img('key', '#cfe6ff')}<b>${s.keys}</b> 銀枝</span><span>${this.img('rune', '#8fe0c8')}<b>${runeTotal(s.rune)}</b> 盧恩</span></div>
       ${cp ? `<button class="btn primary" data-act="resume">繼續歸途<small>${cp.text}　·　${cp.weapon}</small></button><button class="btn" data-act="start">重新出發<small>${w.name}${ks ? '　·　' + ks.name : ''}</small></button>` : `<button class="btn primary" data-act="start">踏上歸途<small>${w.name}${ks ? '　·　' + ks.name : ''}</small></button>`}
       <div class="row tight"><button class="btn" data-act="weapons">${this.img('attack', '#ffe9b0')}神器庫</button><button class="btn" data-act="mirror">${this.img('cauldron', '#c08bff')}大釜</button>${Story.seen('intro') ? `<button class="btn" data-act="ks">${this.img('rune', '#8fe0c8')}信物${ksCanGift() ? '<em class="dot"></em>' : ''}</button>` : ''}</div>
-      <div class="row tight">${talked ? `<button class="btn" data-act="talk">${portraitAvatar('dagda', 's')}達格達${Story.hubNext() ? '<em class="dot"></em>' : ''}</button>` : ''}<button class="btn" data-act="codex">${this.img('triskele', '#a8e8c0')}人物誌</button>${talked ? book : ''}</div>
+      <div class="row tight">${talked ? `<button class="btn" data-act="talk">${portraitAvatar('dagda', 's')}達格達${Story.hubNext() ? '<em class="dot"></em>' : ''}</button>` : ''}<button class="btn" data-act="codex">${this.img('triskele', '#a8e8c0')}遊戲圖鑑</button>${talked ? book : ''}</div>
       <div class="row">${wins > 0 ? `<button class="btn ghost" data-act="geasa">誓禁${gt ? '　' + gt : ''}</button>` : ''}<button class="btn ghost" data-act="settings">設定</button><button class="btn ghost" data-act="help">操作說明</button></div>
       <p class="stats">出征 ${s.stats.runs} 次　·　逃脫 ${wins} 次　·　最深抵達第 ${s.stats.best} 間　·　擊殺 ${s.stats.kills}</p>
       <p class="tip">${pick(TIPS)}</p>`, {
@@ -93,6 +100,114 @@ const UI = {
       <p class="tip">像素素材：0x72「DungeonTileset II」（CC0）</p>
       <button class="btn primary" data-act="ok">${thenStart ? '出發' : '返回'}</button>`, { ok: () => thenStart ? startRun() : this.menu() });
   },
+  /* 圖鑑只讀取遊戲資料。試算與瀏覽位置都留在這次開啟的畫面中。 */
+  powerCodex(section, { characters, god, origin = '主選單', restore, startId } = {}) {
+    const player = restore ? G.P : null;
+    const top = this.el.firstChild.scrollTop;
+    const back = () => {
+      if (!restore) return this.menu();
+      restore();
+      this.el.firstChild.scrollTop = top;
+      this.el.querySelector('[data-act=library]')?.focus({ preventScroll: true });
+    };
+    const books = {
+      boons: BOONS.map(def => ({ def, group: def.god, id: def.id })),
+      hammers: WEAPON_ORDER.flatMap(group => HAMMERS[group].map(def => ({ def, group, id: group + '-' + def.id })))
+    };
+    const defaults = { boons: god, hammers: player?.weapon || SAVE.weapon };
+    const current = { [section]: startId };
+    let list, groups, active, rarity, lv;
+    const move = step => select(list[(list.indexOf(active) + step + list.length) % list.length]);
+    const group = id => select(list.find(item => item.group === id));
+    const shelf = key => {
+      if (key === 'characters') return characters();
+      section = key;
+      list = books[section];
+      groups = [...new Set(list.map(item => item.group))];
+      const boons = section === 'boons';
+      screen.querySelector('.pc-total').textContent = list.length + (boons ? ' 項祝福' : ' 項強化');
+      for (const b of screen.querySelectorAll('[data-act=shelf]')) b.setAttribute('aria-pressed', b.dataset.section === section);
+      screen.querySelector('.pc-groups').innerHTML = groups.map(id => {
+        const src = boons ? GODS[id] : WEAPONS[id];
+        return `<button data-act="group" data-id="${id}" style="--c:${src.color}">${boons ? this.img(id, src.color) : itemArt(id, 'small')}${src.name}</button>`;
+      }).join('');
+      active = null;
+      select(list.find(item => item.id === current[section]) || list.find(item => item.group === defaults[section]) || list[0]);
+    };
+    this.show('archive', `
+      <div class="cx-bar"><button data-act="back">‹ ${origin}</button><h3>遊戲圖鑑</h3><span class="pc-total"></span></div>
+      ${codexTabs(section, !!player)}
+      <div class="pc-groups" role="group" aria-label="選擇神明或神器"></div>
+      <div class="pc-stage">
+        <div class="pc-art"></div>
+        <div class="pc-info">
+          <div class="cx-step">
+            <span></span>
+            <button data-act="prev" aria-label="上一項">‹</button>
+            <button data-act="next" aria-label="下一項">›</button>
+          </div>
+          <div class="pc-copy" aria-live="polite"><h2></h2><div class="pc-meta"></div><p></p></div>
+          <div class="pc-trial">
+            <div class="pc-rarity" role="group" aria-label="試算稀有度">${RARITY.map((r, i) => `<button data-act="rarity" data-i="${i}">${r.name}</button>`).join('')}</div>
+            <div class="pc-level" role="group" aria-label="試算等級">
+              <button data-act="lower" aria-label="降低等級">−</button><span></span><button data-act="raise" aria-label="提升等級">＋</button>
+            </div>
+            <small>${player ? '試算效果不會改變本輪能力' : '切換稀有度與等級，預覽祝福效果'}</small>
+          </div>
+        </div>
+      </div>
+      <div class="pc-tiles" role="group" aria-label="切換立繪"></div>`, {
+      back, resume: back,
+      shelf: d => { if (d.section !== section) shelf(d.section); },
+      group: d => group(d.id),
+      inspect: d => select(list.find(item => item.id === d.id)),
+      prev: () => move(-1), next: () => move(1),
+      rarity: d => { rarity = +d.i; effect(); },
+      lower: () => { if (lv > 1) { lv--; effect(); } },
+      raise: () => { lv++; effect(); },
+      key: code => {
+        if (code === 'ArrowLeft' || code === 'ArrowRight') move(code === 'ArrowLeft' ? -1 : 1);
+        else if (code === 'ArrowUp' || code === 'ArrowDown') group(groups[(groups.indexOf(active.group) + (code === 'ArrowUp' ? -1 : 1) + groups.length) % groups.length]);
+        else return false;
+        return true;
+      }
+    });
+    const screen = this.el.firstChild;
+    function effect() {
+      const { def } = active;
+      screen.querySelector('.pc-copy p').innerHTML = def.god ? def.desc(boonVal({ def, rarity, lv })) : def.desc;
+      screen.querySelector('.pc-trial').hidden = !def.god || !!def.fixed;
+      if (!def.god || def.fixed) return;
+      screen.querySelector('.pc-level span').textContent = 'Lv.' + lv;
+      screen.querySelector('[data-act=lower]').disabled = lv === 1;
+      for (const b of screen.querySelectorAll('[data-act=rarity]')) b.setAttribute('aria-pressed', +b.dataset.i === rarity);
+    }
+    function select(item) {
+      const { def, id, group } = item, src = def.god ? GODS[group] : WEAPONS[group];
+      const art = (entry, mode) => powerArt(entry.id, entry.def.name, def.god || 'hammer', src.color, mode);
+      if (active?.group !== group) {
+        screen.style.setProperty('--c', src.color);
+        for (const b of screen.querySelectorAll('[data-act=group]')) b.setAttribute('aria-pressed', b.dataset.id === group);
+        screen.querySelector('.pc-tiles').innerHTML = list.filter(entry => entry.group === group).map(entry => art(entry, 'index')).join('');
+      }
+      active = item;
+      current[section] = id;
+      const owned = def.god ? player?.boons[id] : player?.weapon === group && player.mods[def.id];
+      rarity = owned?.rarity ?? 0;
+      lv = owned?.lv ?? 1;
+      screen.querySelector('.pc-art').innerHTML = art(item, 'large');
+      itemHalo(screen, src.color);
+      screen.querySelector('.cx-step span').textContent = `${String(list.indexOf(item) + 1).padStart(2, '0')} / ${list.length}`;
+      screen.querySelector('.pc-copy h2').textContent = def.name;
+      const tag = def.god ? SLOT_NAME[def.slot] + (def.fixed ? '　·　固定效果' : '') : '武器強化';
+      const held = owned ? '本輪持有' + (def.god && !def.fixed ? `　${RARITY[rarity].name} Lv.${lv}` : '') : '';
+      screen.querySelector('.pc-meta').innerHTML = `${src.name}　·　${tag}${held ? `<span>${held}</span>` : ''}`;
+      for (const b of screen.querySelectorAll('.pc-tiles button')) b.setAttribute('aria-pressed', b.dataset.id === id);
+      effect();
+      screen.scrollTop = 0;
+    }
+    shelf(section);
+  },
   /* 人物誌：圖鑑與文字列表共用相遇條件，瀏覽不推進羈絆劇情。 */
   codex(start = 'cael', expression = 'n', listTop = null) {
     const known = CODEX_ORDER.filter(id => Story.met(id));
@@ -109,9 +224,10 @@ const UI = {
     this.show('codex', `
       <div class="cx-bar">
         <button data-act="back">‹ ${listTop === null ? '主選單' : '人物列表'}</button>
-        <h3>人物誌</h3>
+        <h3>遊戲圖鑑</h3>
         <button data-act="switch">${listTop === null ? '人物列表' : '主選單'}</button>
       </div>
+      ${codexTabs('characters')}
       <div class="cx-stage">
         <canvas width="800" height="1040" role="img"></canvas>
         <div class="cx-details">
@@ -127,6 +243,9 @@ const UI = {
       </div>
       <div class="cx-roster" role="group" aria-label="切換角色">${roster}</div>`, {
       back, resume: back, switch: listTop === null ? toList : () => this.menu(),
+      shelf: d => {
+        if (d.section !== 'characters') this.powerCodex(d.section, { god: id, characters: () => this.codex(id, ex, listTop) });
+      },
       see: d => select(d.id), prev: () => step(-1), next: () => step(1),
       face: d => changeFace(d.ex),
       replay: () => {
@@ -179,9 +298,15 @@ const UI = {
     }).join('');
     const back = () => this.codex(id, ex);
     this.show('list', `<div class="cx-bar"><button data-act="back">‹ 立繪圖鑑</button><h3>人物誌</h3><button data-act="menu">主選單</button></div>
+      ${codexTabs('characters')}
       <p class="para c">點選已相遇的角色，查看立繪、切換表情或重播台詞。</p>
       <div class="items">${rows}</div><button class="btn" data-act="back">返回立繪圖鑑</button>`, {
       back, resume: back, menu: () => this.menu(),
+      shelf: d => {
+        if (d.section === 'characters') return back();
+        const top = this.el.firstChild.scrollTop;
+        this.powerCodex(d.section, { god: id, characters: () => this.codexList(id, ex, top) });
+      },
       see: d => this.codex(d.id, ex, this.el.firstChild.scrollTop)
     });
     this.el.firstChild.scrollTop = scrollTop;
@@ -397,7 +522,10 @@ const UI = {
       </div>`;
     }).join('');
     const showLooks = () => HFX.live([...this.el.querySelectorAll('canvas.lk')].map(cv => ({ cv, lk: cards[+cv.dataset.i].look })));
-    this.show('choice', `${head}<div class="cards">${html}</div><p class="power-hint">點立繪放大　·　點卡片文字選取</p>${extra}`, {
+    this.show('choice', `${head}<div class="cards">${html}</div><div class="power-hint">點立繪放大　·　點卡片文字選取<button class="pc-link" data-act="library">查圖鑑 ›</button></div>${extra}`, {
+      library: () => this.powerCodex(cards[0]?.look.hammer ? 'hammers' : 'boons', {
+        origin: '返回選擇', startId: powers[0]?.id, restore: () => this.choice(head, cards, done, extra)
+      }),
       inspect: d => this.inspectPowers(d.id, powers, () => this.choice(head, cards, done, extra)),
       pick: d => { const cd = cards[+d.i]; Sfx.play('select'); this.hide(); G.paused = false; cd.pick(); done(); }
     }); showLooks();
@@ -453,13 +581,11 @@ const UI = {
       <button class="btn primary" data-act="resume">繼續</button>
       ${window.BT ? '' : '<button class="btn" data-act="leave">離開，下次再繼續<small>會從這間房的門口重新開始</small></button>'}
       <div class="row"><button class="btn ghost" data-act="settings">設定</button><button class="btn ghost danger" data-act="quit">放棄</button></div>
-      <h4>祝福與武器強化</h4><div class="items">${ksRow}${boons || mods ? mods + boons : '<p class="para c">尚未獲得祝福或強化。</p>'}</div>`, {
+      <h4 class="pc-owned">祝福與武器強化<button class="pc-link" data-act="library">完整圖鑑 ›</button></h4><div class="items">${ksRow}${boons || mods ? mods + boons : '<p class="para c">尚未獲得祝福或強化。</p>'}</div>`, {
+      library: () => this.powerCodex('boons', {
+        origin: '返回暫停', startId: Object.keys(P.boons)[0], restore: () => this.pause()
+      }),
       inspect: d => this.inspectPowers(d.id, powers, () => this.pause()),
-      key: code => {
-        const el = document.activeElement;
-        if ((code !== 'Enter' && code !== 'Space') || !el?.matches('.power-thumb')) return false;
-        el.click(); return true;
-      },
       resume: () => { this.hide(); G.paused = false; },
       leave: () => leaveRun(), settings: () => this.settings(() => this.pause()),
       quit: d => { if (d.sure) { this.hide(); G.paused = false; endRun(false); } else { const b = this.el.querySelector('[data-act=quit]'); b.dataset.sure = '1'; b.textContent = '確定放棄？'; } }

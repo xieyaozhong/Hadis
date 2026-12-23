@@ -68,7 +68,7 @@
       if (UI.on.key && !e.altKey && !e.ctrlKey && !e.metaKey && UI.on.key(e.code)) { e.preventDefault(); return; }
       if (e.code.startsWith('Digit')) { const c = UI.el.querySelectorAll('.card')[+e.code.slice(5) - 1]; if (c) c.click(); }
       else if (e.code === 'Escape' && UI.on.resume) UI.on.resume();
-      else if ((e.code === 'Enter' || e.code === 'Space') && UI.screen !== 'choice') { const p = UI.el.querySelector('.btn.primary'); if (p) { e.preventDefault(); p.click(); } }
+      else if ((e.code === 'Enter' || e.code === 'Space') && UI.screen !== 'choice' && !UI.el.contains(document.activeElement)) { const p = UI.el.querySelector('.btn.primary'); if (p) { e.preventDefault(); p.click(); } }
       return;
     }
     Input.keys[e.code] = true; if (e.repeat) return; Sfx.init();
