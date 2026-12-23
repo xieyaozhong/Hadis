@@ -605,7 +605,7 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     if (P.ctrT > 0 && !P.pv) { const s = tintS(fs.indexOf(spr), '#cfeaff'); c.globalAlpha = 0.55 + 0.35 * Math.sin(t * 22); for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1]]) { c.save(); c.translate(x + ox, 0); if (flip) c.scale(-1, 1); c.drawImage(s, -(s.width >> 1), y - s.height + oy); c.restore(); } c.globalAlpha = 1; }   // 看破之後：一圈藍白的光，提醒下一擊會加重
     if (P.boons.ep_dodge) { const i = fs.indexOf(spr); for (const o of [-1, 1]) { const s = tintS(i, '#9be86b'); c.globalAlpha = 0.2 + Math.sin(t * 4 + o) * 0.08; c.save(); c.translate(x + o * (3 + Math.sin(t * 2.3 + o) * 2), 0); if (flip) c.scale(-1, 1); c.drawImage(s, -(s.width >> 1), y - s.height); c.restore(); } c.globalAlpha = 1; }   // 幻影：身影左右晃
     const al = P.inv > 0 && P.dashT <= 0 && Math.sin(t * 40) > 0 ? 0.45 : 1, r = [0, 0, spr.width, spr.height], pi = fs.indexOf(spr), rest = pi === ANIM.rest, hd = fs.hands[pi], act = k >= 0 && k < 0.92, gk = P.gainT !== undefined && k < 0 && G.t - P.gainT < 0.95 && !P.moving && P.dashT <= 0, hx = gk ? x + (flip ? -3 : 3) : x + (flip ? -1 : 1) * (act && pi < 20 ? 5 : hd[0]), hy = gk ? y - 21 : y - (act && pi < 20 ? 9 : hd[1] - 1), back = Math.sin(a) < -0.3 && !rest, wob = P.moving ? Math.sin(P._st * 1.05) * 0.14 : Math.sin(t * 2) * 0.04;
-    const fist = (px, py, alpha, bare) => HFX.fist(c, P, px, py, a, alpha, bare, k >= 0); P._fi = pi; P._ff = flip;
+    const fist = (px, py, alpha, bare) => HFX.fist(c, P, px, py, a, alpha, bare, k >= 0); P._fi = pi; P._ff = flip; P._fx = x; P._fy = y; P._ft = t;
     const fistAt = (hand, q) => {                            // 拳頭的位置：hand＝-1 左手、1 右手、0 雙手；q＝這一招的進度
       const sx = -fy, sy = fx, cx = x, cy = y - 9, side = hand || 1;
       let f = 4, sd = 4 * side, up = 0;
@@ -775,8 +775,9 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     for (const z of G.zones) if (z.from === 'p' && z.kind === 'rift') list.push({ y: z.y, f: () => HFX.flock(c, z.x, z.y, z.r, t, Math.min(1, z.t * 5, (z.dur - z.t) * 3)) });
     for (const l of G.lobs) list.push({ y: l.y1, f: () => { const k = l.t / l.dur, [x, y] = P2(lerp(l.x0, l.x1, k), lerp(l.y0, l.y1, k), Math.sin(k * Math.PI) * (l.h || 190) + lerp(l.z0 || 20, 20, k)); if (l.draw) { const g = P2(lerp(l.x0, l.x1, k), lerp(l.y0, l.y1, k)); shadow(c, g[0], g[1], 9); l.draw(c, x, y, k); return; } glowPx(c, x, y, 7, l.color); c.fillStyle = OUT; c.fillRect(x - 3, y - 4, 7, 8); c.fillRect(x - 4, y - 3, 9, 6); c.fillStyle = l.color; c.fillRect(x - 3, y - 3, 7, 6); c.fillRect(x - 2, y - 4, 5, 8); c.fillStyle = '#ffffff'; c.fillRect(x - 1, y - 2, 2, 2); const tx = lerp(l.x0, l.x1, Math.max(0, k - 0.08)), ty = lerp(l.y0, l.y1, Math.max(0, k - 0.08)), [x2, y2] = P2(tx, ty, Math.sin(Math.max(0, k - 0.08) * Math.PI) * 190 + 20); c.globalAlpha = 0.45; c.fillStyle = l.color; c.fillRect(x2 - 2, y2 - 2, 4, 4); c.globalAlpha = 1; } });   // 拋射物：發光的彈體與一點殘影
     list.push({ y: P.y, f: () => { const hp = CL.heroPose(P, t); if (hp) { const [, Y] = P2(P.x, P.y); c.save(); c.transform(1, 0, -hp.ln, 1, hp.ln * Y, -hp.z); } drawPlayer(c, P, t); if (hp) c.restore(); CL.heroOver(c, P, t); CHG.over(c, P, t); } });   // 被打中時整個人往後仰、重擊會離地
-    if (warmQ.length) { const t0 = performance.now(); while (warmQ.length && performance.now() - t0 < 3) warmQ.shift()(); }
+    if (warmQ.length) { const t0 = performance.now(), T = G.enemies.some(e => !e.passive) ? 4 : 9; while (warmQ.length && performance.now() - t0 < T) if (warmQ[0]() !== 'more') warmQ.shift(); }
     DV.list(list, c, t); list.sort((p, q) => p.y - q.y); for (const it of list) { it.f(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
+    { const P = G.P, big = e => e && !e.dead && !e.hidden && e.anim !== 'vanish' && (e.z || 0) < 12 && bodyOf(e) && e.y > P.y && (e.y - P.y) * K < 118 && Math.abs(e.x - P.x) * K < 100; if (P._ft === t && !P.dead && (big(G.boss) || big(G.boss && G.boss.tw) || big(G.mini))) { const s = Q.cael[P._fi]; c.save(); c.globalAlpha = 0.6; c.translate(P._fx, 0); if (P._ff) c.scale(-1, 1); c.drawImage(s, -(s.width >> 1), P._fy - s.height); c.restore(); } }   // 站在巨龍身後時，隔著翅膀也看得見自己
     HFX.draw(c, t); PXS.over(c, t); PMV.over(c, t); JX.warn(c, t); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
   };
   PX.sheet = function (k) {                                  // 測試用：所有程式繪製的角色（站立與跑步各一格）
@@ -787,7 +788,7 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
   PX.outline = outline; PX.later = f => warmQ.push(f); PX.drawHero = drawPlayer; PX.dashPose = ANIM.dash; PX.heroMask = (i, col) => JX.mask(Q.cael[have('cael', i)], col); PX.heroSpr = i => Q.cael[have('cael', i)]; PX.heroPoses = () => { for (let i = 20; i < POSES.length; i++) warmQ.push(() => have('cael', i)); };
   PX.sprite = (k, f) => Q[k] && Q[k][f || 0];
   PX.kit = { human, quad, shadow, glowPx, outline, mk, stone, P2 };                                  // 給 pxboss.js 畫 NPC 用（跟主角同一套比例）
-  /* 閒著的時候先把接下來會出場的首領畫好：每幀最多花 3 毫秒 */
+  /* 閒著的時候先把接下來會出場的首領畫好：每幀只花幾毫秒，場上沒有敵人時多花一點；一件工作可以分好幾次做（回傳 'more'） */
   let warmQ = [];
   PX.warm = e => { warmQ = e && PB ? PB.warmList(e).concat(e.boss ? BFX.warm(e.kind) : []) : []; };
   PX.warmLeft = () => warmQ.length; PX.bossCache = () => PB.cacheSize();

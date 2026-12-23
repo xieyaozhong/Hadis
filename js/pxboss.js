@@ -9,7 +9,7 @@ const PB = (function () {
   let DS = 1; const small = (z, fn) => (...a) => { const o = DS; DS = o * z; try { return fn(...a); } finally { DS = o; } };
   /* 人型首領的大小：以前比主角高三、四倍，現在約兩倍，巴羅爾是巨人所以再大一點 */
   const BZ = { dullahan: 0.84, queen: 0.7, beowulf: 0.78, balor: 0.8, cethlenn: 0.7 };
-  function pen(w, h, dx, dy) { const z = DS; if (z === 1) return pen0(w, h, dx, dy); const q = pen0(Math.round(w * z), Math.round(h * z), Math.round((dx || 0) * z), Math.round((dy || 0) * z)), o = scl(q, z); o.c = q.c; return o; }
+  function pen(w, h, dx, dy) { const z = DS; if (z === 1) return pen0(w, h, dx, dy); const q = pen0(Math.round(w * z), Math.round(h * z), Math.round((dx || 0) * z), Math.round((dy || 0) * z)), o = scl(q, z); o.c = q.c; o.ox = q.ox; o.oy = q.oy; o.z = z; return o; }
   function scl(q, S) { const Z = v => v * S, o = {
       r(X, Y, W, H, c) { q.r(Z(X), Z(Y), Math.max(1, Math.round(W * S)), Math.max(1, Math.round(H * S)), c); return o; }, d(X, Y, c) { q.r(Z(X), Z(Y), 1, 1, c); return o; },
       e(cx, cy, rx, ry, c) { q.e(Z(cx), Z(cy), rx * S, ry * S, c); return o; }, p(pts, c) { q.p(pts.map(v => [Z(v[0]), Z(v[1])]), c); return o; },
@@ -17,7 +17,7 @@ const PB = (function () {
   function pen0(w, h, dx, dy) {
     const c = mk(w, h), x0 = c.getContext('2d', { willReadFrequently: true }), ox = (w >> 1) + (dx || 0), oy = h - 5 + (dy || 0), R = Math.round, bb = c.bb = [w, h, 0, 0];
     const x = { set fillStyle(v) { x0.fillStyle = v; }, fillRect(a, b, m, n) { x0.fillRect(a, b, m, n); if (a < bb[0]) bb[0] = a; if (b < bb[1]) bb[1] = b; if (a + m > bb[2]) bb[2] = a + m; if (b + n > bb[3]) bb[3] = b + n; }, clearRect(a, b, m, n) { x0.clearRect(a, b, m, n); } };   // 記下畫到的範圍，受光與描邊只處理那一塊
-    const p = { c,
+    const p = { c, ox, oy, z: 1,
       r(X, Y, W, H, col) { x.fillStyle = col; x.fillRect(ox + R(X), oy + R(Y), R(W), R(H)); return p; },
       d(X, Y, col) { return p.r(X, Y, 1, 1, col); },
       e(cx, cy, rx, ry, col) { x.fillStyle = col; for (let j = -Math.ceil(ry); j <= Math.ceil(ry); j++) { const q = 1 - j * j / (ry * ry + 0.01); if (q < 0) continue; const hw = R(rx * Math.sqrt(q)); x.fillRect(ox + R(cx) - hw, oy + R(cy) + j, hw * 2 + 1, 1); } return p; },
@@ -771,6 +771,7 @@ const PB = (function () {
   }
 
   /* ---------- 快取與繪製 ---------- */
+  const step = (key, make) => { let s = null, q = null; return () => { if (cache[key]) return 0; if (!q) q = DGA.later(() => { s = make(); }); else q.shift()(); if (q.length) return 'more'; cache[key] = s; s.w = null; return 0; }; };   // 預先畫一格：能拆開的（龍）一次只畫一個部位
   const cache = {}, get = (key, make) => { let v = cache[key]; if (!v) { v = cache[key] = make(); v.w = null; } return v; }, white = s => s.w || (s.w = mask(s));
   /* ---------- 動態層 ----------
      每名首領身上有兩根彈簧：lean（上半身往前後甩）與 sq（壓低／拉高），武器角度另有一根。姿勢切換時給彈簧一個衝量，
@@ -927,8 +928,8 @@ const TR = kd => ({ ids: Object.keys(PS[kd]).filter(k => k !== '_'), pairs: [...
     }
     const k1 = e0.mini ? e0.mini.id : FORMS[e0.kind] ? e0.kind : null;
     if (k1 && (MA[k1] || FORMS[k1])) {                       // 小首領與 NPC：同樣把姿勢表與補間格先畫好
-      for (const id of k1 === 'pucabeast' ? ['pucabeast', 'pucaeagle'] : FORMS[k1] || [k1]) { const A = MA[id], kd = miniKd(id), ids = Object.keys(PS[kd]).filter(q => q !== '_'), put = (f, key, pid, ph, p) => out.push(() => get('mn' + id + f + key + ph, () => A.frame(f, pid, parseInt(ph), p)));
-      for (const ph of [0, 1]) { for (let f = 0; f < (A.npc && !A.quad ? 6 : 4); f++) put(f, 'move', 'move', ph, poseP(kd, 'idle')); for (const pid of ids) for (const f of pid === 'idle' || A.spin || (A.npc && A.quad) ? [0, 1, 2, 3] : A.npc ? [0, 1] : A.wings ? [0, 1, 2, 3] : [0, 2]) put(f, pid, pid, ph, poseP(kd, pid)); if (!A.npc && !A.spin) for (const q of pairsOf(kd)) { const [a, b] = q.split('>'); for (const n of [1, 2]) put(0, a + '>' + b + n, b, ph, mixP(poseP(kd, a), poseP(kd, b), n / 3)); } }
+      for (const id of k1 === 'pucabeast' ? ['pucabeast', 'pucaeagle'] : FORMS[k1] || [k1]) { const A = MA[id], kd = miniKd(id), ids = Object.keys(PS[kd]).filter(q => q !== '_'), put = (f, key, pid, ph, p) => out.push(step('mn' + id + f + key + ph, () => A.frame(f, pid, parseInt(ph), p)));
+      for (const ph of A.phs || [0, 1]) { for (let f = 0; f < (A.npc && !A.quad ? 6 : 4); f++) put(f, 'move', 'move', ph, poseP(kd, 'idle')); for (const pid of ids) for (const f of pid === 'idle' || A.spin || (A.npc && A.quad) ? [0, 1, 2, 3] : A.npc ? [0, 1] : A.wings ? [0, 1, 2, 3] : [0, 2]) put(f, pid, pid, ph, poseP(kd, pid)); if (!A.npc && !A.spin) for (const q of pairsOf(kd)) { const [a, b] = q.split('>'); for (const n of [1, 2]) put(0, a + '>' + b + n, b, ph, mixP(poseP(kd, a), poseP(kd, b), n / 3)); } }
         const ex = id === 'muirdris' ? ['c', { nc: 1 }, ['throwS', 'throwW>throwS', 'throwS>idle', 'throwS>tired'], [0, 1]] : id === 'greenknight' ? ['h', { nh: 1 }, ['tired', 'pick', 'roar>tired', 'idle>tired', 'tired>idle', 'tired>pick'], [1]] : null;   // 大鉗射出去、頭還在地上時的樣子
         if (ex) for (const ph of ex[3]) for (const k of ex[2]) { const [a, b] = k.split('>'); if (!b) for (const f of [0, 2]) put(f, k, k, ph + ex[0], Object.assign({}, poseP(kd, k), ex[1])); else if (pairsOf(kd).has(k)) for (const n of [1, 2]) put(0, k + n, b, ph + ex[0], Object.assign({}, mixP(poseP(kd, a), poseP(kd, b), n / 3), ex[1])); }
       } return out;
@@ -941,7 +942,7 @@ const TR = kd => ({ ids: Object.keys(PS[kd]).filter(k => k !== '_'), pairs: [...
     return out;
   };
   const FORMS = {};                                         // 會換外形的首領：代號 → 牠的各種外形
-  api.kit = { mk, pen, stack, finish, sst, mp, arm2, wpn, bez, quadLeg, FLAT, INK, MA, SC, PS, FORMS, get, blit, wield, glow, white, small, shrink };
+  api.kit = { ds: () => DS, mk, pen, stack, finish, sst, mp, arm2, wpn, bez, quadLeg, FLAT, INK, MA, SC, PS, FORMS, get, blit, wield, glow, white, small, shrink };
   api.cacheSize = () => Object.keys(cache).length; api.cacheKeys = () => Object.keys(cache);
   const live = (e, k, ghost) => !ghost && k >= 1 && e.x !== undefined && !e.warm;
   const lay = (c, e, x, y, flip, fn) => {                  // 起跳往上移、後仰繞著後腳轉

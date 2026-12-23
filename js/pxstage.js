@@ -152,8 +152,7 @@ const PXS = (() => {
   }
 
   /* ---------- 龍的寢巢 ---------- */
-  if (kit.PS.m_ddraig) kit.PS.m_ddraig.nap = { hd: [50, -14], nk: [46, -30], op: 0, dn: 15, fl: -30, sw: 16, up: 0, tl: 26, st: 5 };
-  function napSpr(f, wake) { return memo('nap' + f + wake, () => { const A = kit.MA.ddraig, P = Object.assign({}, kit.PS.m_ddraig._, wake ? kit.PS.m_ddraig.roar : kit.PS.m_ddraig.nap), s = A.frame(f, wake ? 'roar' : 'idle', 0, P), c = mk(s.width, s.height), x = c.getContext('2d'); x.drawImage(s, 0, 0); x.globalCompositeOperation = 'source-atop'; x.globalAlpha = 0.42; x.fillStyle = '#c88a2a'; x.fillRect(0, 0, c.width, c.height); x.globalAlpha = 1; if (!wake) { const [hx, hy] = s.meta.hand; x.fillStyle = '#5a2410'; x.fillRect((c.width >> 1) + hx - 17, c.height - 5 + hy - 9, 5, 2); } return c; }); }
+  function napSpr(f, wake) { return memo('nap' + f + wake, () => { const T = kit.PS.m_ddraig; return PXW.hoard(f, wake ? 'roar' : 'nap', 0, Object.assign({}, T._, wake ? T.roar : T.nap)); }); }
   const pile = k => memo('pile' + k, () => stack(40, 28, part => { part(q => { q.e(0, -4, 14, 5, '#d8a02a').e(-3, -9, 8, 4, '#f2c14a'); for (let i = 0; i < 18; i++) q.r(-13 + hash(i, k) * 25, -11 + hash(i, k + 3) * 11, 3, 1, i % 3 ? '#ffe9a0' : '#a8741a'); if (k) q.e(5, -12, 3, 3, ['', '#d83a5a', '#3a9ae0'][k]).p([[-9, -8], [-6, -16], [-3, -8]], '#c8ccd8').l(-6, -15, -6, -9, '#ffffff'); }); }));
   const crown = () => memo('crown', () => stack(40, 40, part => { part(q => q.p([[-13, 0], [-11, -8], [11, -8], [13, 0]], '#8a1a2c').l(-11, -8, 11, -8, '#e05a6a', 2)); part(q => q.p([[-9, -9], [-11, -22], [-5, -15], [0, -25], [5, -15], [11, -22], [9, -9]], '#f2c14a').l(-8, -11, 8, -11, '#fff0b0', 2).d(-11, -23, '#ff5a6e').e(0, -14, 1.6, 1.6, '#7de0ff').d(11, -23, '#ff5a6e').d(0, -26, '#ffffff')); }));
   function hoardT(c, h, t, list) {
