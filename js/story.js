@@ -193,6 +193,8 @@ const Story = {
     if (this.auto || !lines || !lines.length) { if (done) done(); return; }
     if (this.active) { const prev = this.done; this.done = () => { if (prev) prev(); this.play(lines, done); }; return; }
     this.active = true; this.lines = lines; this.i = -1; this.done = done; this.wasPaused = G.paused; G.paused = true; Input.clear();
+    // 旁白播放時先載入接下來的說話者，切表情共用同一張圖。
+    for (const id of new Set(lines.map(ln => ln[0]))) portraitSheet(id);
     this.hideBark(); this.el.classList.add('on');
     this.next();
   },
@@ -200,7 +202,20 @@ const Story = {
     const who = ln[0], cs = CAST[who] || CAST.narr, narr = who === 'narr';
     this.el.classList.toggle('narr', narr); this.el.classList.toggle('right', who === 'cael'); this.el.style.setProperty('--c', cs.color);
     this.nameEl.innerHTML = narr ? '' : `<b>${cs.name}</b>${cs.title ? `<span>${cs.title}</span>` : ''}`;
-    if (!narr) { const c = this.cv.getContext('2d'); c.clearRect(0, 0, 800, 1040); c.drawImage(portraitCanvas(who, ln[1] || 'n'), 0, 0); this.ptEl.classList.remove('in'); void this.ptEl.offsetWidth; this.ptEl.classList.add('in'); }
+    if (!narr) {
+      const ex = ln[1] || 'n', img = portraitSheet(who);
+      const paint = () => {
+        // 連點跳過或換人時，晚到的圖片不可蓋過目前台詞。
+        if (this.active && this.lines[this.i] === ln) portraitCanvas(who, ex, img, this.cv);
+      };
+      if (!img || img.complete) paint();
+      else {
+        this.cv.getContext('2d').clearRect(0, 0, this.cv.width, this.cv.height);
+        img.decode().then(paint, paint);
+        setTimeout(() => { if (!img.complete) paint(); }, 220);
+      }
+      this.ptEl.classList.remove('in'); void this.ptEl.offsetWidth; this.ptEl.classList.add('in');
+    }
     this.full = ln[2]; this.shown = 0; this.typing = true; this.textEl.textContent = ''; this.who = who;
     clearInterval(this.timer); this.timer = setInterval(() => {
       this.shown++; this.textEl.textContent = this.full.slice(0, this.shown);
@@ -217,7 +232,7 @@ const Story = {
   /* 不中斷遊戲的短句（戰鬥中的喊話） */
   bark(who, text, ex = 'n') {
     if (this.auto || this.active || !text) return; const cs = CAST[who] || CAST.narr, b = this.barkEl;
-    b.style.setProperty('--c', cs.color); b.innerHTML = `<i style="background-image:url(${portraitURL(who, ex, 160)})"></i><div><b>${cs.name}</b><span></span></div>`; b.querySelector('span').textContent = text;
+    b.style.setProperty('--c', cs.color); b.innerHTML = `${portraitAvatar(who, ex, '')}<div><b>${cs.name}</b><span></span></div>`; b.querySelector('span').textContent = text;
     b.classList.remove('on'); void b.offsetWidth; b.classList.add('on'); clearTimeout(this.barkT); this.barkT = setTimeout(() => this.hideBark(), 2600 + text.length * 110);
   },
   hideBark() { clearTimeout(this.barkT); if (this.barkEl) this.barkEl.classList.remove('on'); },

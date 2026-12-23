@@ -22,7 +22,7 @@ const UI = {
       <div class="res"><span>${this.img('dark', '#c08bff')}<b>${s.dark}</b> 歐甘石</span><span>${this.img('key', '#cfe6ff')}<b>${s.keys}</b> 銀枝</span><span>${this.img('rune', '#8fe0c8')}<b>${runeTotal(s.rune)}</b> 盧恩</span></div>
       ${cp ? `<button class="btn primary" data-act="resume">繼續歸途<small>${cp.text}　·　${cp.weapon}</small></button><button class="btn" data-act="start">重新出發<small>${w.name}${ks ? '　·　' + ks.name : ''}</small></button>` : `<button class="btn primary" data-act="start">踏上歸途<small>${w.name}${ks ? '　·　' + ks.name : ''}</small></button>`}
       <div class="row tight"><button class="btn" data-act="weapons">${this.img('attack', '#ffe9b0')}神器庫</button><button class="btn" data-act="mirror">${this.img('cauldron', '#c08bff')}大釜</button>${Story.seen('intro') ? `<button class="btn" data-act="ks">${this.img('rune', '#8fe0c8')}信物${ksCanGift() ? '<em class="dot"></em>' : ''}</button>` : ''}</div>
-      <div class="row tight">${talked ? `<button class="btn" data-act="talk"><i class="av" style="background-image:url(${portraitURL('dagda', 's', 160)})"></i>達格達${Story.hubNext() ? '<em class="dot"></em>' : ''}</button>` : ''}<button class="btn" data-act="codex">${this.img('triskele', '#a8e8c0')}人物誌</button>${talked ? book : ''}</div>
+      <div class="row tight">${talked ? `<button class="btn" data-act="talk">${portraitAvatar('dagda', 's')}達格達${Story.hubNext() ? '<em class="dot"></em>' : ''}</button>` : ''}<button class="btn" data-act="codex">${this.img('triskele', '#a8e8c0')}人物誌</button>${talked ? book : ''}</div>
       <div class="row">${wins > 0 ? `<button class="btn ghost" data-act="geasa">誓禁${gt ? '　' + gt : ''}</button>` : ''}<button class="btn ghost" data-act="settings">設定</button><button class="btn ghost" data-act="help">操作說明</button></div>
       <p class="stats">出征 ${s.stats.runs} 次　·　逃脫 ${wins} 次　·　最深抵達第 ${s.stats.best} 間　·　擊殺 ${s.stats.kills}</p>
       <p class="tip">${pick(TIPS)}</p>`, {
@@ -56,7 +56,7 @@ const UI = {
   codex() {
     const rows = CODEX_ORDER.map(id => {
       const cs = CAST[id], met = Story.met(id);
-      return met ? `<button class="item cx" data-act="see" data-id="${id}" style="--c:${cs.color}"><i class="av big" style="background-image:url(${portraitURL(id, 'n', 200)})"></i><div class="info"><b>${cs.name}</b><span class="sub">${cs.title}${(bp => bp ? `　·　故事 ${bp[0]} / ${bp[1]}${bp[0] >= bp[1] ? ' 完' : ''}` : '')(Bonds.progress(id))}</span><p>${cs.bio}</p></div></button>`
+      return met ? `<button class="item cx" data-act="see" data-id="${id}" style="--c:${cs.color}">${portraitAvatar(id, 'n', 'av big')}<div class="info"><b>${cs.name}</b><span class="sub">${cs.title}${(bp => bp ? `　·　故事 ${bp[0]} / ${bp[1]}${bp[0] >= bp[1] ? ' 完' : ''}` : '')(Bonds.progress(id))}</span><p>${cs.bio}</p></div></button>`
         : `<div class="item cx unk"><i class="av big"></i><div class="info"><b>？？？</b><span class="sub">尚未相遇</span></div></div>`;
     }).join('');
     this.show('list', `<h3>人物誌</h3><p class="para c">在歸途上遇見的神祇、妖精與敵人。點選可以看立繪與他們的台詞。</p><div class="items">${rows}</div><button class="btn" data-act="back">返回</button>`, {
@@ -94,7 +94,7 @@ const UI = {
         const wear = !r ? '' : cur ? '<span class="pill on">佩戴中</span>' : `<button class="btn small" data-act="wear" data-id="${k.who}">佩戴</button>`;
         const txt = r ? `<b class="ksn">${k.name}</b>　${k.desc(k.v[r - 1])}` : `送一塊符石，換得「${k.name}」：${k.desc(k.v[0])}`;
         const next = r && r < 3 ? `<small class="nx">再送 ${cost} 塊升級：${k.desc(k.v[r])}</small>` : '';
-        return `<div class="item ks ${cur ? 'cur' : ''}" style="--c:${cs.color}"><i class="av big" style="background-image:url(${portraitURL(k.who, 's', 160)})"></i><div class="info"><b>${cs.name}</b><span class="sub">${cs.title}</span><span class="need">${ri}收「${rn.name}」符石（${rn.mean}）　持有 <b>${have}</b></span><p>${txt}</p>${next}<div class="pips">${pips}</div></div><div class="act">${gift}${wear}</div></div>`;
+        return `<div class="item ks ${cur ? 'cur' : ''}" style="--c:${cs.color}">${portraitAvatar(k.who, 's', 'av big')}<div class="info"><b>${cs.name}</b><span class="sub">${cs.title}</span><span class="need">${ri}收「${rn.name}」符石（${rn.mean}）　持有 <b>${have}</b></span><p>${txt}</p>${next}<div class="pips">${pips}</div></div><div class="act">${gift}${wear}</div></div>`;
       }).join('');
       return `<h4>${title}</h4><div class="items">${list}</div>`;
     }).join('');
@@ -206,7 +206,7 @@ const UI = {
       return { icon: god, color: g.color, cls: RARITY[o.rarity].cls, name: d.name, tag: `${d.fixed ? '特殊' : RARITY[o.rarity].name}　·　${SLOT_NAME[d.slot]}`, desc: d.desc(v), pick: () => addBoon(d.id, o.rarity) };
     });
     Sfx.play('boon');
-    this.choice(`<div class="god" style="--c:${g.color}"><i class="av god-av" style="background-image:url(${portraitURL(god, 's', 200)})"></i><h3>${g.name}的祝福</h3><span class="sub">${g.title}</span><p class="quote">「${line}」</p></div>`, cards, done);
+    this.choice(`<div class="god" style="--c:${g.color}">${portraitAvatar(god, 's', 'av god-av')}<h3>${g.name}的祝福</h3><span class="sub">${g.title}</span><p class="quote">「${line}」</p></div>`, cards, done);
   },
   pomChoice(opts, done) {
     const cards = opts.map(b => { const g = GODS[b.def.god], nv = boonVal({ def: b.def, rarity: b.rarity, lv: b.lv + 1 }); return { icon: b.def.god, color: g.color, cls: RARITY[b.rarity].cls, name: b.def.name, tag: `Lv.${b.lv} → Lv.${b.lv + 1}`, desc: b.def.desc(nv), pick: () => { b.lv++; } }; });
@@ -220,7 +220,7 @@ const UI = {
     if (!Story.seen('puca')) { Story.mark('puca'); G.paused = true; Story.play(SCRIPT.puca, () => this.shop()); return; }
     G.paused = true; const run = G.run, items = G.room.shop, line = this._shopLine || (this._shopLine = pick(SCRIPT.pucaLines));
     const html = items.map((it, i) => `<button class="card shopc ${it.sold ? 'sold' : run.gold < it.price ? 'poor' : ''}" data-act="buy" data-i="${i}" style="--c:${it.color}"><div class="cic">${this.img(it.icon, it.color)}</div><div class="ctx"><b>${it.name}</b><p>${it.desc}</p></div><div class="price">${it.sold ? '已售出' : this.img('gold', '#ffd76a') + it.price}</div></button>`).join('');
-    this.show('choice', `<div class="god" style="--c:#ffd76a"><i class="av god-av" style="background-image:url(${portraitURL('puca', 's', 200)})"></i><h3>普卡的營火</h3><p class="quote">「${line}」</p><div class="res"><span>${this.img('gold', '#ffd76a')}<b>${run.gold}</b> 環幣</span></div></div><div class="cards">${html}</div><button class="btn" data-act="leave">離開</button>`, {
+    this.show('choice', `<div class="god" style="--c:#ffd76a">${portraitAvatar('puca', 's', 'av god-av')}<h3>普卡的營火</h3><p class="quote">「${line}」</p><div class="res"><span>${this.img('gold', '#ffd76a')}<b>${run.gold}</b> 環幣</span></div></div><div class="cards">${html}</div><button class="btn" data-act="leave">離開</button>`, {
       leave: () => { this._shopLine = null; this.hide(); G.paused = false; },
       buy: d => { const it = items[+d.i]; this.hide(); G.paused = false; if (!buyItem(it, () => this.shop())) this.shop(); }
     });
@@ -228,7 +228,7 @@ const UI = {
   pause() {
     G.paused = true; const P = G.P, run = G.run;
     const boons = Object.values(P.boons).map(b => { const g = GODS[b.def.god]; return `<div class="item ${RARITY[b.rarity].cls}" style="--c:${g.color}"><div class="swatch">${this.img(b.def.god, g.color)}</div><div class="info"><b>${b.def.name}${b.lv > 1 ? ' <em>Lv.' + b.lv + '</em>' : ''}</b><span class="sub">${g.name}　·　${SLOT_NAME[b.def.slot]}</span><p>${b.def.desc(boonVal(b))}</p></div></div>`; }).join('');
-    const k = run.ks, kd = k && KS_BY[k.who], ksRow = kd ? `<div class="item ks" style="--c:${CAST[k.who].color}"><i class="av big" style="background-image:url(${portraitURL(k.who, 's', 160)})"></i><div class="info"><b class="ksn">${kd.name}</b><span class="sub">信物．${CAST[k.who].name}的回禮．第 ${k.rank} 級</span><p>${kd.desc(k.v)}</p></div></div>` : '';
+    const k = run.ks, kd = k && KS_BY[k.who], ksRow = kd ? `<div class="item ks" style="--c:${CAST[k.who].color}">${portraitAvatar(k.who, 's', 'av big')}<div class="info"><b class="ksn">${kd.name}</b><span class="sub">信物．${CAST[k.who].name}的回禮．第 ${k.rank} 級</span><p>${kd.desc(k.v)}</p></div></div>` : '';
     const mods = HAMMERS[P.weapon].filter(h => P.mods[h.id]).map(h => `<div class="item r1" style="--c:#ffb347"><div class="swatch">${this.img('hammer', '#ffb347')}</div><div class="info"><b>${h.name}</b><p>${h.desc}</p></div></div>`).join('');
     this.show('list', `<h3>暫停</h3><p class="para c">${BIOMES[run.biome].name}　第 ${run.roomNo} 間　·　${WEAPONS[P.weapon].name}</p>
       ${run.route ? `<div class="route">${routeNodes().map(n => `<span class="${n.cur ? 'cur' : ''} ${n.done ? 'done' : ''} ${n.elite ? 'el' : ''}" style="--c:${n.col}">${n.icon ? this.img(n.icon, n.col) : ''}</span>`).join('')}</div>` : ''}
@@ -251,7 +251,7 @@ const UI = {
       ${win ? '<p class="para c">可以到主選單的<b>誓禁（蓋許）</b>立下更重的禁制。</p>' : ''}
       ${!win && run.fell && run.hurtBy ? `<div class="fell"><span>倒在　<b>${run.hurtBy.name}</b>　手下</span>${HURT_TIP[run.hurtBy.tip] ? `<p>${HURT_TIP[run.hurtBy.tip]}</p>` : ''}</div>` : ''}
       ${!win && run.fell && !SAVE.aid && !SAVE.stats.wins && Story.st().deaths >= 4 ? '<p class="para c">一直倒在路上嗎？主選單的<b>設定</b>裡可以打開<b>達努的庇佑</b>，減少受到的傷害。</p>' : ''}
-      <div class="say" style="--c:${CAST.dagda.color}"><i class="av big" style="background-image:url(${portraitURL('dagda', 's', 200)})"></i><div><b>達格達</b><p>「${dl}」</p></div></div>
+      <div class="say" style="--c:${CAST.dagda.color}">${portraitAvatar('dagda', 's', 'av big')}<div><b>達格達</b><p>「${dl}」</p></div></div>
       <button class="btn primary" data-act="ok">回到妖精塚</button>`, { ok: () => { const h = Story.hubNext(); if (h) { this.hide(); Story.play(h.lines, () => { Story.mark(h.id); this.menu(); }); } else this.menu(); } });
   }
 };

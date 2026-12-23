@@ -1,8 +1,8 @@
 'use strict';
-/* ===== HADIS 彼世歸途 — 立繪（全向量程序繪製，無外部圖檔） =====
- * 風格取自凱爾特泥金手抄本與彩繪玻璃：粗墨線、平塗色塊、單側陰影、身後的光環紋樣。
+/* ===== HADIS 彼世歸途 — 立繪（透明圖集與備用向量圖） =====
+ * 圖集無法載入時，改用以下向量圖。風格取自凱爾特泥金手抄本與彩繪玻璃：粗墨線、平塗色塊、單側陰影、身後的光環紋樣。
  * 每張立繪以 400×520 的座標繪製，表情參數 ex：n 平常／s 微笑／a 嚴厲／o 張口。 */
-const PT = { W: 400, H: 520, INK: '#170e16', cache: {}, urls: {} };
+const PT = { W: 400, H: 520, INK: '#170e16', sheets: new Map(), urls: {} };
 function ptPath(c, pts, close = true) {
   const n = pts.length; c.beginPath();
   if (close) { c.moveTo((pts[n - 1][0] + pts[0][0]) / 2, (pts[n - 1][1] + pts[0][1]) / 2); for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n]; c.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); } c.closePath(); }
@@ -503,18 +503,113 @@ const PORTRAITS = {
     for (let i = 0; i < 7; i++) { const k = i - 3, x = 200 + k * 24; ptS(c, [[x - 12, 378 - Math.abs(k) * 7], [x - 5 + k * 2, 440], [x + k * 5, 500 - Math.abs(k) * 16], [x + 7 + k * 2, 440], [x + 12, 378 - Math.abs(k) * 7]], i % 2 ? '#2f4a3a' : '#3a5a46', 3); }
   }
 };
-function portraitCanvas(id, ex = 'n') {
-  const key = id + ex; if (PT.cache[key]) return PT.cache[key];
-  const S = 2, cv2 = document.createElement('canvas'); cv2.width = PT.W * S; cv2.height = PT.H * S;
-  const c = cv2.getContext('2d'); c.scale(S, S); c.lineJoin = 'round'; c.lineCap = 'round';
-  (PORTRAITS[id] || PORTRAITS.cael)(c, ex);
-  // 下緣淡出，讓立繪能融進對話框
-  c.globalCompositeOperation = 'destination-out'; const g = c.createLinearGradient(0, PT.H - 90, 0, PT.H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,1)'); c.fillStyle = g; c.fillRect(0, PT.H - 90, PT.W, 90);
-  return PT.cache[key] = cv2;
+/* 每列依序對應 faces.webp 的一位角色。調整人物誌的順序不影響圖集。 */
+const PT_ROWS = ['cael', 'dagda', 'taranis', 'manannan', 'morrigan', 'lugh', 'brigid', 'cailleach',
+  'epona', 'puca', 'bard', 'smith', 'pilgrim', 'ranger', 'seer', 'queen', 'beowulf', 'dullahan',
+  'crom', 'dragon', 'cethlenn', 'balor'];
+const PT_FRAMES = 'nsao';
+function ptFrame(ex) { return Math.max(0, PT_FRAMES.indexOf(ex)); }
+
+/* 大圖每人一張。只保留最近的四人，避免手機長時間遊玩時常駐所有圖檔。 */
+function portraitSheet(id) {
+  if (!PT_ROWS.includes(id)) return null;
+  let img = PT.sheets.get(id);
+  if (img) PT.sheets.delete(id);
+  else {
+    img = new Image();
+    img.onerror = () => { if (PT.sheets.get(id) === img) PT.sheets.delete(id); };
+    img.src = 'assets/portraits/' + id + '.webp';
+  }
+  PT.sheets.set(id, img);
+  if (PT.sheets.size > 4) PT.sheets.delete(PT.sheets.keys().next().value);
+  return img;
 }
-function portraitURL(id, ex = 'n', w = 200) {
-  const key = id + ex + w; if (PT.urls[key]) return PT.urls[key];
-  const src = portraitCanvas(id, ex), cv2 = document.createElement('canvas'); cv2.width = w; cv2.height = Math.round(w * PT.H / PT.W);
-  const c = cv2.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(src, 0, 0, cv2.width, cv2.height);
-  return PT.urls[key] = cv2.toDataURL('image/png');
+
+/* 疊在人物背後的雙絞繩，依角色代表色上光。 */
+function ptKnotHalo(c, color) {
+  c.save();
+  c.translate(200, 196);
+  const light = c.createRadialGradient(0, 0, 48, 0, 0, 198);
+  light.addColorStop(0, rgba(color, 0.54));
+  light.addColorStop(0.78, rgba(color, 0.18));
+  light.addColorStop(1, rgba(color, 0));
+  ptC(c, 0, 0, 198, light);
+  for (const r of [167, 185]) ptC(c, 0, 0, r, null, 1.25, rgba(color, 0.85));
+  for (const sign of [-1, 1]) {
+    c.beginPath();
+    for (let i = 0; i <= 480; i++) {
+      const a = TAU * i / 480, r = 176 + sign * 4.8 * Math.sin(24 * a);
+      c.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    ptFill(c, null, 1.65, rgba(color, 0.93));
+  }
+  for (let i = 0; i < 48; i++) {
+    if (i % 6 === 0) {
+      ptG(c, [[0, -195], [7, -176], [0, -157], [-7, -176]], '#13201d', 1.4, color);
+      ptG(c, [[0, -186], [3, -176], [0, -166], [-3, -176]], color, 0);
+    } else ptC(c, 0, -190, 1.25, rgba(color, 0.85));
+    c.rotate(TAU / 48);
+  }
+  ptC(c, 0, 0, 176, null, 14, 'rgba(5,15,16,0.78)');
+  c.restore();
+}
+
+function portraitCanvas(id, ex = 'n', sheet = PT.sheets.get(id), cv = document.createElement('canvas')) {
+  cv.width = PT.W * 2; cv.height = PT.H * 2;
+  const c = cv.getContext('2d');
+  c.scale(2, 2); c.lineJoin = 'round'; c.lineCap = 'round';
+  if (sheet && sheet.naturalWidth) {
+    const frame = ptFrame(ex), w = sheet.naturalWidth / 2, h = sheet.naturalHeight / 2;
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(sheet, (frame % 2) * w, (frame >> 1) * h, w, h, 0, 20, 400, 500);
+    // 讓髮絲、肩部和衣襬融入場景，保留臉部的清晰邊緣。
+    c.globalCompositeOperation = 'destination-in';
+    const side = c.createLinearGradient(0, 0, PT.W, 0);
+    side.addColorStop(0, 'transparent'); side.addColorStop(0.075, '#000');
+    side.addColorStop(0.925, '#000'); side.addColorStop(1, 'transparent');
+    c.fillStyle = side; c.fillRect(0, 0, PT.W, PT.H);
+    const fade = c.createLinearGradient(0, 20, 0, 520);
+    fade.addColorStop(0, 'transparent'); fade.addColorStop(0.035, '#000');
+    fade.addColorStop(0.73, '#000'); fade.addColorStop(0.96, 'transparent');
+    c.fillStyle = fade; c.fillRect(0, 0, PT.W, PT.H);
+    c.globalCompositeOperation = 'destination-over';
+    const color = id === 'cethlenn' && ex === 'a' ? '#c9a8ff' : id === 'balor' && ex === 'o' ? '#ff3a0a' : CAST[id].color;
+    ptKnotHalo(c, color);
+  } else {
+    (PORTRAITS[id] || PORTRAITS.cael)(c, ex);
+    c.globalCompositeOperation = 'destination-out';
+    const fade = c.createLinearGradient(0, PT.H - 90, 0, PT.H);
+    fade.addColorStop(0, 'transparent'); fade.addColorStop(1, '#000');
+    c.fillStyle = fade; c.fillRect(0, PT.H - 90, PT.W, 90);
+  }
+  return cv;
+}
+
+/* 頭像共用一張小圖，不必為了開人物誌解碼二十二張大圖。 */
+function portraitAvatar(id, ex, cls = 'av') {
+  if (!PT.faces) {
+    const img = PT.faces = new Image();
+    img.onerror = () => {
+      document.querySelectorAll('[data-face]').forEach(el => {
+        el.style.cssText = ptFallbackStyle(el.dataset.face, el.dataset.ex);
+      });
+    };
+    img.src = 'assets/portraits/faces.webp';
+  }
+  const row = PT_ROWS.indexOf(id), x = ptFrame(ex) * 100 / 3, y = row * 100 / (PT_ROWS.length - 1);
+  const style = row < 0 || (PT.faces.complete && !PT.faces.naturalWidth)
+    ? ptFallbackStyle(id, ex)
+    : `background-image:url(assets/portraits/faces.webp);background-size:400% ${PT_ROWS.length * 100}%;background-position:${x}% ${y}%`;
+  return `<i class="${cls}" aria-hidden="true" data-face="${id}" data-ex="${ex}" style="${style}"></i>`;
+}
+
+function ptFallbackStyle(id, ex) {
+  const key = id + ex;
+  if (!PT.urls[key]) {
+    const cv = document.createElement('canvas'); cv.width = 200; cv.height = 260;
+    const c = cv.getContext('2d'); c.imageSmoothingQuality = 'high';
+    c.drawImage(portraitCanvas(id, ex, null), 0, 0, cv.width, cv.height);
+    PT.urls[key] = cv.toDataURL();
+  }
+  return 'background-image:url(' + PT.urls[key] + ')';
 }
