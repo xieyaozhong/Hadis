@@ -67,7 +67,7 @@ const DGA = (function () {
       },
       blob(cx, cy, rx, ry, a, M, o) {                        // 橢圓的肌肉；sc 有給就長鱗片
         o = o || {}; const m = X(cx), n = Y(cy), A = rx * z, B = ry * z, cs = (o.sc || 0) * z, ca = Math.cos(a), sa = Math.sin(a), e = Math.max(A, B) + 1, amb = o.amb === undefined ? (M.amb === undefined ? 0.17 : M.amb) : o.amb, gain = o.gain === undefined ? 0.7 : o.gain; const i0 = Math.max(0, FL(m - e)), i1 = Math.min(w, Math.ceil(m + e)), j0 = Math.max(0, FL(n - e)), j1 = Math.min(h, Math.ceil(n + e));
-        for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) { const dx = i + 0.5 - m, dy = j + 0.5 - n, u = (dx * ca + dy * sa) / A, v = (-dx * sa + dy * ca) / B, q = u * u + v * v; if (q > 1) continue; const nz = Math.sqrt(1 - q), nx = u * ca - v * sa, ny = u * sa + v * ca; let l = amb + gain * (nx * L[0] + ny * L[1] + nz * L[2]); if (cs >= 2.4) l += scale(ASN[(u + 1) * 512 + 0.5 | 0] * A / cs, ASN[(v + 1) * 512 + 0.5 | 0] * B / (cs * 0.92), cs, l); C[j * w + i] = M.rim !== null && q > 0.8 && nx * RM[0] + ny * RM[1] > 0.78 * Math.sqrt(q) ? M.rim : tone(M, l, i, j); } gr(i0, j0, i1, j1); return g;
+        for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) { const dx = i + 0.5 - m, dy = j + 0.5 - n, u = (dx * ca + dy * sa) / A, v = (-dx * sa + dy * ca) / B, q = u * u + v * v; if (q > 1 || (o.cut && o.cut(u, v))) continue; const nz = Math.sqrt(1 - q), nx = u * ca - v * sa, ny = u * sa + v * ca; let l = amb + gain * (nx * L[0] + ny * L[1] + nz * L[2]); if (cs >= 2.4) l += scale(ASN[(u + 1) * 512 + 0.5 | 0] * A / cs, ASN[(v + 1) * 512 + 0.5 | 0] * B / (cs * 0.92), cs, l); C[j * w + i] = M.rim !== null && q > 0.8 && nx * RM[0] + ny * RM[1] > 0.78 * Math.sqrt(q) ? M.rim : tone(M, l, i, j); } gr(i0, j0, i1, j1); return g;
       },
       /* 骨板：邊緣有斜面；o.l 中間多亮、o.b 斜面多寬 */
       poly(P, M, o) {
@@ -96,6 +96,8 @@ const DGA = (function () {
       },
       /* 一條火舌：根部白熱、往尖端變暗變細；P 是走向，粗細照給的 */
       flame(P, M, o) { return g.tube(P, M, Object.assign({ amb: 1.02, gain: 0.12, grad: (s, L, v) => -0.78 * Math.pow(s / L, 0.9) - Math.abs(v) * 0.2 }, o)); },
+      /* 石頭、樹皮的斑駁：這個部位裡屬於材質 M 的點，一塊一塊地亮一階或暗一階；k 是佔多少、sx／sy 一塊多大 */
+      rough(M, k, sx, sy, sd) { const P = M.p, n = P.length, th = 0.5 - k / 2, vn = (x, y) => { const i = FL(x), j = FL(y), u = x - i, v = y - j, s = a => a * a * (3 - 2 * a), p = s(u), q = s(v), G = (a, b) => grain(a + sd * 31, b + sd * 17); return (G(i, j) * (1 - p) + G(i + 1, j) * p) * (1 - q) + (G(i, j + 1) * (1 - p) + G(i + 1, j + 1) * p) * q; }; for (let j = bb[1]; j < bb[3]; j++) for (let i = bb[0]; i < bb[2]; i++) { const id = j * w + i, c = C[id]; if (!c) continue; const a = P.indexOf(c); if (a < 0) continue; const q = vn((i - ox) / (sx * z) + 40, (j - oy) / (sy * z) + 40); if (q > 1 - th) C[id] = P[Math.min(n - 1, a + 1)]; else if (q < th) C[id] = P[Math.max(0, a - 1)]; } return g; },
       cut(x, y, W, H) { const a = R(X(x)), b = R(Y(y)); for (let j = Math.max(0, b); j < Math.min(h, b + R(H * z)); j++) for (let i = Math.max(0, a); i < Math.min(w, a + R(W * z)); i++) C[j * w + i] = 0; return g; }
     }; return g;
   }
