@@ -8,27 +8,27 @@
 const PET_XP = [0, 15, 40, 75, 120];                         // 累積到多少默契升到第幾級
 const PET_MUL = [1, 1.18, 1.3, 1.42, 1.55];
 const PETS = {
-  bran: { name: '布蘭', title: '芬恩的獵犬', color: '#8fd8b0', icon: 'hound', trait: '撲咬、拖住敵人',
+  bran: { name: '布蘭', title: '芬恩的獵犬', color: '#8fd8b0', trait: '撲咬、拖住敵人',
     info: '傳說裡芬恩最愛的兩隻獵犬之一：黃爪、黑脅、白腹，兩隻紅耳朵。',
     lv: ['撲上去咬住敵人，小怪會被拖住一下', '咬得更痛', '妹妹斯科蘭也來了，兩隻分頭咬', '長嚎：敵人聽見會嚇得停手，接下來 4 秒受到的傷害 +15%', '咬首領時架勢掉得更快；披上綠格子披巾'],
     need: () => true, hint: '' },
-  star: { name: '小信', title: '布蘭雯的椋鳥', color: '#b89aff', icon: 'bird', trait: '打斷出手、標記敵人',
+  star: { name: '小信', title: '布蘭雯的椋鳥', color: '#b89aff', trait: '打斷出手、標記敵人',
     info: '布蘭雯在揉麵槽邊養大的椋鳥，會說話，會送信。送完那一封之後，牠一直在找下一封。',
     lv: ['專挑正要出手的敵人啄眼睛，小怪會被打斷', '啄過的敵人 3 秒內受到的傷害 +10%', '椋鳥群：一大片椋鳥掃過戰場', '環幣多撿 15%', '椋鳥群多一倍；頭上戴著小金冠'],
     need: () => Object.keys(Story.st().met).filter(k => WANDERERS.includes(k) || k === 'ranger').length >= 3 || SAVE.stats.runs >= 6, hint: '在路上多認識幾個人，就會有信要送' },
-  pig: { name: '明天', title: '馬納南吃不完的小豬', color: '#ffb0a8', icon: 'pig', trait: '滾過去撞飛敵人、挖東西',
+  pig: { name: '明天', title: '馬納南吃不完的小豬', color: '#ffb0a8', trait: '滾過去撞飛敵人、挖東西',
     info: '海神馬納南的豬，今晚吃掉，明天早上又活過來。所以牠叫「明天」。',
     lv: ['縮成一團滾過去，把敵人撞飛', '清完房間有四成機會挖出東西：蘑菇、環幣、歐甘石', '會彈跳：一次撞三名敵人', '挖到東西的機會提高到六成半，偶爾挖出符石', '你快倒下的時候，牠會讓你吃一頓（每輪一次，回復 30% 生命；下一間房牠又活過來了）'],
     need: () => Story.st().deaths >= 5, hint: '餓著肚子醒來五次，馬納南會看不下去' },
-  cat: { name: '火絨', title: '守著黃金的小貓', color: '#ffb35a', icon: 'cat', trait: '變成火箭貫穿一排敵人',
+  cat: { name: '火絨', title: '守著黃金的小貓', color: '#ffb35a', trait: '變成火箭貫穿一排敵人',
     info: '梅爾敦的船停過一座島，屋裡堆滿黃金，只有一隻小貓看守。偷拿的人，被牠變成的火箭穿過去，剩一堆灰。',
     lv: ['變成一支火箭，貫穿一整排敵人', '燒得更旺', '飛過的地方留下一道火', '出手快四分之一', '尾巴分成三條，一次射出三支'],
     need: () => fc('vault') > 0 || fc('rich') > 0 || fc('lepre') > 0, hint: '身上有過很多黃金的人，牠才會跟回來' },
-  hind: { name: '薩布', title: '芬恩的白母鹿', color: '#ffc0d4', icon: 'deer', trait: '花圈纏住敵人、替你擋一下',
+  hind: { name: '薩布', title: '芬恩的白母鹿', color: '#ffc0d4', trait: '花圈纏住敵人、替你擋一下',
     info: '被黑德魯伊變成鹿的女子，詩人奧伊辛的母親。只有布蘭和斯科蘭認得出她。',
     lv: ['在你腳邊開出一圈花：踏進來的敵人會變慢、被刺傷', '花圈更大、刺得更痛', '花瓣繞著你轉，替你擋下一次傷害；30 秒後再聚起來', '站在花圈裡，每秒回復一點生命（每間房最多 4%）', '替你擋下致命的一擊（每輪一次）；額上長出金枝'],
     need: () => !!Story.st().kills.queen && PET.lvOf('bran') >= 2, hint: '打倒精靈女王之後，讓布蘭（二級）帶她回來' },
-  dragon: { name: '彤雪', title: '紅白雙龍的孩子', color: '#ff8a8a', icon: 'wyrm', trait: '一口火、一口雪',
+  dragon: { name: '彤雪', title: '紅白雙龍的孩子', color: '#ff8a8a', trait: '一口火、一口雪',
     info: '兩條龍打了兩千年，原來是在吵誰來孵蛋。左邊鼻孔冒火，右邊鼻孔飄雪。',
     lv: ['輪流吐火與吐雪：火會燒傷，雪會讓敵人變慢', '吐得更久', '長出力氣，會飛了：從空中掃過一整排', '火燒得更久、雪積得更厚', '長成小龍：收翅俯衝，冰火撞在一起炸成蒸汽'],
     need: () => !!Story.st().kills.ddraig, hint: '打倒紅白雙龍的人，會在後院撿到一顆蛋', egg: 3 }
@@ -87,6 +87,8 @@ const PET = (function () {
     if (window.BT) return []; const d = data(), out = []; for (const id of PET_ORDER) { if (d.got[id]) continue; let ok = false; try { ok = PETS[id].need(); } catch (e) { ok = false; } if (ok) { d.got[id] = { xp: 0, t: 0 }; if (PETS[id].egg) d.got[id].run0 = SAVE.stats.runs; out.push(id); } }
     const e = d.got.dragon; if (e && !e.born && e.told && SAVE.stats.runs - e.run0 >= PETS.dragon.egg) { e.born = true; out.push('dragon'); } if (out.length) saveGame(); return out;
   }
+  /* 還沒打過招呼的新夥伴（後院會跳一次提示） */
+  const fresh = () => PET_ORDER.filter(id => has(id) && !data().got[id].t && !data().got[id].nt);
   const eggLeft = () => { const e = data().got.dragon; return e && !e.born ? Math.max(0, PETS.dragon.egg - (SAVE.stats.runs - e.run0)) : 0; };
   /* 還有沒有想說的話：第一次見面、三級、五級 */
   const tale = id => { const g = data().got[id]; if (!g || !has(id)) return null; const t = g.t || 0, l = lvOf(id); return t === 0 ? 0 : t === 1 && l >= 3 ? 1 : t === 2 && l >= 5 ? 2 : null; };
@@ -329,5 +331,5 @@ const PET = (function () {
   /* 給選單用的動畫：一塊小畫布 */
   function show(cv, id, lv, poses) { const x = cv.getContext('2d'), P = poses || [['idle', 6], ['run', 12], ['sit', 6]]; let i = 0, n = 0; const run = () => { if (!cv.isConnected) return; x.imageSmoothingEnabled = false; x.clearRect(0, 0, cv.width, cv.height); const [p, len] = P[i % P.length], sp = p === 'run' || p === 'fly' || p === 'roll' || p === 'arrow' || p === 'breathF' ? 1 : p === 'sleep' ? 8 : 4, s = id === 'egg' ? PETART.egg(lv, n % 14 < 2 ? 1 + (n & 1) : 0) : PETART.get(id, lv, p, FL(n / sp)); x.drawImage(s, (cv.width >> 1) - (s.width >> 1), cv.height - s.height + 5 - 5); if (++n >= len * sp) { n = 0; i++; } setTimeout(run, 84); }; run(); }
 
-  return { data, has, xpOf, lvOf, lvFrom, cur, prog, check, eggLeft, tale, cry, gain, feedXp, feed, feedCost, feedGain, choose, enter, update, step, list, clear, guard, save, goldK, bonus, petting, lights, show, size, bed: bedAt, mk, collide, drawOne, frameOf, warm, chirp, mew, flies, hearts, go, get L() { return L; }, set L(v) { L = v; }, get guests() { return guests; }, set guests(v) { guests = v; }, get swarm() { return swarm; } };
+  return { data, has, xpOf, lvOf, lvFrom, cur, prog, check, fresh, eggLeft, tale, cry, gain, feedXp, feed, feedCost, feedGain, choose, enter, update, step, list, clear, guard, save, goldK, bonus, petting, lights, show, size, bed: bedAt, mk, collide, drawOne, frameOf, warm, chirp, mew, flies, hearts, go, get L() { return L; }, set L(v) { L = v; }, get guests() { return guests; }, set guests(v) { guests = v; }, get swarm() { return swarm; } };
 })();
