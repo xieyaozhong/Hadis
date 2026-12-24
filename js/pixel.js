@@ -268,9 +268,9 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     if (!ghost && !e.boss && !e.mini) { const dt = clamp(G.t - (e._lt === undefined ? G.t : e._lt), 0, 0.05), to = wu ? -0.09 : stk && e.mode !== 'dir' ? 0.13 : 0; e._lt = G.t; e._ln = (e._ln || 0) + (to - (e._ln || 0)) * (1 - Math.exp(-dt * (stk ? 26 : 9))); }   // 起手時重心慢慢往後、出手瞬間往前
     const lean = dn ? (flip ? -0.16 : 0.16) * dn : re && re.ln ? re.ln : !ghost && e.dashing ? (flip ? -0.22 : 0.22) : !ghost && !e.boss && !e.mini && Math.abs(e._ln || 0) > 0.02 ? e._ln * (flip ? -1 : 1) : 0, warp = (squash !== 1 || lean) && e.kind !== 'wisp' && e.kind !== 'ogham' && e.steedT === undefined;   // 衝刺時身體往前傾
     if (warp) { c.save(); c.transform(1 / Math.sqrt(squash), 0, -lean, squash, x - x / Math.sqrt(squash) + lean * y, y - squash * y); }
-    if (e.mini && e.mini.id === 'mimic') {                   // 寶箱怪：放大的寶箱怪貼圖，跳起來時嘴巴張開
-      const f = e.anim || e.moving || e.jump ? Math.floor(t * 10) % 3 : 0, r = T['chest_mimic_open_anim_f' + f]; if (r) { c.globalAlpha = al; c.save(); c.translate(x, y - lift); if (flip) c.scale(-1, 1); c.drawImage(img, r[0], r[1], r[2], r[3], -16, -30, 32, 32); if (fl) { c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.7 * al; c.drawImage(img, r[0], r[1], r[2], r[3], -16, -30, 32, 32); } c.restore(); c.globalAlpha = 1; }
-      if (warp) c.restore(); return;
+    if (e.mini && e.mini.id === 'mimic') {                   // 寶箱怪：蓄力時嘴巴越張越大，咬下去的瞬間闔上
+      const j = e.jump ? clamp((e.t - e.jump.t0) / e.jump.dur, 0, 1) : -1, f = ghost ? 2 : j >= 0 ? (j < 0.86 ? 3 : 0) : e.anim === 'windup' ? 2 + (Math.floor(t * 14) & 1) : e.anim ? 3 : e.moving ? 1 + (Math.floor(t * 9) & 1) : Math.sin(t * 2.6) > 0.3 ? 1 : 0, im = PROPS.mimic(f), hop = !ghost && !e.anim && e.moving && j < 0 ? Math.round(Math.abs(Math.sin(t * 9)) * 3) : 0;
+      c.save(); c.globalAlpha = al; c.translate(x, y - lift - hop); if (flip) c.scale(-1, 1); c.drawImage(fl ? burnOf(im) : im, -(im.width >> 1), -im.height + 5); c.restore(); c.globalAlpha = 1; if (warp) c.restore(); return;
     }
     if (e.golden && !ghost) glowPx(c, x, y - 8, 14, '#ffd76a');   // 黃金拉布列康發著金光
     if (PB.hasMini(e)) { PB.drawMini(c, e, t, x, y, flip, fl, al, k, ghost); if (warp) c.restore(); return; }   // 菁英小首領：專屬造型
@@ -294,7 +294,7 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     else if (cfg.w && k >= 1 && !ghost && !(e.noWep > G.t)) { const w0 = e._wrP; e._wrP = wrot; if (stk && w0 !== undefined && Math.abs(wrot - w0) > 0.22 && Math.abs(wrot - w0) < 3) for (const q of [0.15, 0.4, 0.68]) { c.globalAlpha = al * (0.12 + q * 0.4); weapon(c, cfg.w, x + dir * hnd[0] * s, y - hnd[1] * s - lift, lerp(w0, wrot, q), s, F && F.push ? F.push[1] * q : 0); } c.globalAlpha = al; weapon(c, cfg.w, x + dir * hnd[0] * s, y - hnd[1] * s - lift, wrot, s, F && F.push ? (wu ? F.push[0] : stk ? F.push[1] : 0) : 0); }   // 揮下去的那幾格，武器後面拖著殘影
     c.globalAlpha = 1; if (!ghost && k >= 1) tells(c, e, x + dir * (hnd ? hnd[0] : 4) * s, y - (cfg.w && !cfg.aim ? 18 : 12) * s - lift, x, y - r[3] * s - lift, t, wu);
     if (warp) c.restore();
-    if (cfg.coin && !ghost) { const cr = fr('coin_anim', Math.floor(t * 8) % 4); c.drawImage(img, cr[0], cr[1], cr[2], cr[3], x - 3, y - r[3] - 6 - Math.round(Math.sin(t * 5)), cr[2], cr[3]); }
+    if (cfg.coin && !ghost) { const cr = ROOM.coin(Math.floor(t * 8) & 3); c.drawImage(cr, x - (cr.width >> 1), y - r[3] - 6 - Math.round(Math.sin(t * 5))); }
     if (meta.eye && !ghost && k >= 1 && (wu || e.lasers || e.phase)) {   // 巴羅爾的邪眼睜開
       const z = s * 2, ex = x + dir * meta.eye[0] * s, ey = y - meta.eye[1] * s; c.fillStyle = INKC; c.fillRect(ex - z * 2.5 - 1, ey - z - 1, z * 5 + 2, z * 2 + 2); c.fillStyle = e.lasers ? '#fff8d8' : '#ffd0a0'; c.fillRect(ex - z * 2.5, ey - z, z * 5, z * 2); c.fillStyle = e.lasers ? '#ffffff' : '#ff3a0a'; c.fillRect(ex - z, ey - z, z * 2, z * 2); c.fillStyle = INKC; c.fillRect(ex - z / 2, ey - z / 2, z, z);
     }
@@ -338,12 +338,6 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
   }
   /* 隨機事件的道具（像素）：許願井、仙女環、寶箱、奧格姆石碑、血誓祭壇 */
   /* ---------- 機關 ---------- */
-  function ellPatch(h) {                                     // 淺水與薄冰：先畫好一片，之後只補反光
-    const w = Math.round(h.rx * 2 * K), hh = Math.round(h.ry * 2 * K), cv = mk(w + 4, hh + 4), x = cv.getContext('2d'), ice = h.k === 'ice', cols = ice ? ['#d8f0ff', '#9cc8ec', '#b8dcf6'] : G.room.scene.name === '泥炭沼地' ? ['#6a7230', '#3a401a', '#4a5222'] : ['#5aa8b8', '#1c4a5e', '#2a667a'];
-    for (let Y = 0; Y < hh + 4; Y++) for (let X = 0; X < w + 4; X++) { const dx = (X - w / 2 - 2) / (w / 2), dy = (Y - hh / 2 - 2) / (hh / 2), an = Math.atan2(dy, dx), d = (h.rx > h.ry * 3 ? Math.pow(Math.pow(Math.abs(dx), 6) + Math.pow(Math.abs(dy), 6), 1 / 6) + Math.sin(X * 0.35 + h.s) * 0.04 : Math.hypot(dx, dy)) + Math.sin(an * 3 + h.s) * 0.05 + Math.sin(an * 7 + h.s * 2) * 0.03; if (d > 1) continue; x.globalAlpha = ice ? 0.62 : 0.72; x.fillStyle = d > 0.92 ? cols[0] : d > 0.8 ? cols[1] : cols[2]; x.fillRect(X, Y, 1, 1); }
-    if (ice) { x.globalAlpha = 0.7; x.fillStyle = '#ffffff'; for (let i = 0; i < w * hh / 160; i++) { const a = Math.random() * TAU, q = Math.sqrt(Math.random()) * 0.72, X = w / 2 + Math.cos(a) * q * w / 2, Y = hh / 2 + Math.sin(a) * q * hh / 2, L = 3 + Math.random() * 5; for (let j = 0; j < L; j++) x.fillRect(X + j | 0, Y - j * 0.6 | 0, 1, 1); } }
-    return cv;
-  }
   function hazGround(c, t) {
     const room = G.room;
     for (const q of G.prints || []) { const [x, y] = P2(q.x, q.y); c.globalAlpha = 0.5 * Math.min(1, (3.2 - q.t) * 0.8); c.fillStyle = q.col; const w = q.big ? 4 : 2; if (Math.abs(Math.cos(q.a)) > 0.6) c.fillRect(x - 1, y, w + 1, q.big ? 2 : 1); else c.fillRect(x, y - 1, q.big ? 2 : 1, w + 1); } c.globalAlpha = 1;   // 腳印
@@ -355,9 +349,10 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
       let lx = 1e9, ly = 0; for (const tr of P.trail) { if (Math.hypot(tr.x - lx, tr.y - ly) < 34) continue; lx = tr.x; ly = tr.y; const [x, y] = P2(tr.x, tr.y), s = PX.dashC; c.globalAlpha = 0.55 * (1 - tr.t / 0.25); c.save(); c.translate(x, 0); if (P.dashDx < 0) c.scale(-1, 1); c.drawImage(s, -(s.width >> 1), y - s.height); c.restore(); } c.globalAlpha = 1; } }
     if (!room.haz) return; const on = room.hzOn === undefined ? 1 : room.hzOn;
     for (const h of room.haz) {
-      if (h.k === 'water' || h.k === 'ice') { if (!h.cv) h.cv = ellPatch(h); const [x, y] = P2(h.x, h.y); c.drawImage(h.cv, x - (h.cv.width >> 1), y - (h.cv.height >> 1)); if (h.k === 'water') { c.fillStyle = 'rgba(230,250,255,0.55)'; for (let i = 0; i < 7; i++) { const k = Math.sin(t * 1.3 + i * 2.1 + h.s), a = i * 2.4; if (k > 0) c.fillRect(Math.round(x + Math.cos(a) * h.rx * K * 0.6), Math.round(y + Math.sin(a) * h.ry * K * 0.6), 2 + Math.round(k * 4), 1); } } }
-      else if (h.k === 'spike') { const st = room.cleared && !room.special || on < 0.5 ? 0 : spikeState(h), cy = ((room.hzT || 0) + h.ph) % HAZ_SPIKE.per, f = st === 0 ? 0 : st === 1 ? (Math.sin(t * 26) > 0 ? 1 : 0) : cy - HAZ_SPIKE.up < 0.06 ? 2 : HAZ_SPIKE.per - cy < 0.1 ? 1 : 3, r = T['floor_spikes_anim_f' + f];
-        for (let X = h.x; X < h.x + h.w - 1; X += 45) for (let Y = h.y; Y < h.y + h.h - 1; Y += 45) { const [x, y] = P2(X, Y); c.drawImage(img, r[0], r[1], r[2], r[3], x, y, 16, 16); if (st === 1) { c.fillStyle = 'rgba(255,90,70,0.22)'; c.fillRect(x, y, 16, 16); } }
+      if (h.k === 'water') { if (!h.fr) h.fr = []; const f = Math.floor(t * 5 + h.s * 6) % 6, v = h.fr[f] || (h.fr[f] = ROOM.water(h, room, f)), [x, y] = P2(h.x, h.y); c.drawImage(v, x - (v.width >> 1), y - (v.height >> 1)); }
+      else if (h.k === 'ice') { const v = h.cv || (h.cv = ROOM.icePatch(h)), [x, y] = P2(h.x, h.y); c.drawImage(v, x - (v.width >> 1), y - (v.height >> 1)); }
+      else if (h.k === 'spike') { const st = room.cleared && !room.special || on < 0.5 ? 0 : spikeState(h), cy = ((room.hzT || 0) + h.ph) % HAZ_SPIKE.per, f = st === 0 ? 0 : st === 1 ? (Math.sin(t * 26) > 0 ? 1 : 0) : cy - HAZ_SPIKE.up < 0.06 ? 2 : HAZ_SPIKE.per - cy < 0.1 ? 1 : 3, sp = ROOM.spikes(f, ROOM.spikeC(room));
+        for (let X = h.x; X < h.x + h.w - 1; X += 45) for (let Y = h.y; Y < h.y + h.h - 1; Y += 45) { const [x, y] = P2(X, Y); PROPS.put(c, sp, x + 8, y + 16); if (st === 1) { c.fillStyle = 'rgba(255,90,70,0.22)'; c.fillRect(x, y, 16, 16); } }
         if (st === 1) { const [x, y] = P2(h.x, h.y); c.strokeStyle = 'rgba(255,110,90,0.8)'; c.lineWidth = 1; c.strokeRect(x + 0.5, y + 0.5, h.w / 45 * 16 - 1, h.h / 45 * 16 - 1); } }
       else if (h.k === 'geyser') { const [x, y] = P2(h.x, h.y), st = on < 0.5 ? 0 : geyState(h), cy = ((room.hzT || 0) + h.ph) % HAZ_GEY.per;
         PROPS.put(c, PROPS.vent(h.col), x, y + 3);
@@ -372,14 +367,14 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     for (const l of room.lamps || []) list.push({ y: l.y, f: () => { const [x, y] = P2(l.x, l.y), sr = 8; shadow(c, x, y, sr); if (!l.lit) { c.strokeStyle = l.on ? 'rgba(157,255,224,0.9)' : 'rgba(157,255,224,0.35)'; c.lineWidth = 1; c.beginPath(); c.arc(x, y, 100 * K, 0, TAU); c.stroke(); c.strokeStyle = '#e8fff6'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, 100 * K, -Math.PI / 2, -Math.PI / 2 + TAU * l.k); c.stroke(); }
       PROPS.put(c, PROPS.lamp(l.lit ? 2 : l.k > 0 ? 1 : 0, l.lit ? PROPS.fr(t, 2, 8) : 0), x, y);
       if (l.lit || l.k > 0) { const k = l.lit ? 1 : l.k; glowPx(c, x, y - 17, 10 + 16 * k + Math.sin(t * 9) * 1.5, '#9dffe0'); } } });
-    for (const q of G.coins || []) if (q.t > 0) list.push({ y: q.y + 2, f: () => { const [x, y] = P2(q.x, q.y, q.z), r = fr('coin_anim', Math.floor(t * 12 + q.vx) % 4); c.drawImage(img, r[0], r[1], r[2], r[3], x - (r[2] >> 1), y - r[3], r[2], r[3]); } });
+    for (const q of G.coins || []) if (q.t > 0) list.push({ y: q.y + 2, f: () => { const [x, y] = P2(q.x, q.y, q.z), s = ROOM.coin(Math.floor(t * 12 + q.vx) & 3); c.drawImage(s, x - (s.width >> 1), y - s.height); } });
   }
   function hazTall(c, t, list) {                             // 會和角色前後遮擋的部分：荊棘、噴柱、旋轉的火球
     const room = G.room; if (!room.haz) return; const on = room.hzOn === undefined ? 1 : room.hzOn;
     for (const h of room.haz) {
       if (h.k === 'bramble' && !h.cut) list.push({ y: h.y - 6, f: () => { const [X0, Y0] = P2(h.x, h.y); PROPS.put(c, PROPS.bramble(Math.floor(h.s * 2.99), h.s < 0.5 ? 0 : 1), X0, Y0); } });   // 荊棘不會動，畫一次就好
-      else if (h.k === 'geyser' && on > 0.5 && geyState(h) === 2) list.push({ y: h.y + 4, f: () => { const [x, y] = P2(h.x, h.y), q = (((room.hzT || 0) + h.ph) % HAZ_GEY.per - HAZ_GEY.up) / (HAZ_GEY.per - HAZ_GEY.up), H = Math.sin(Math.min(1, q * 1.6) * Math.PI * 0.62) * 44; glowPx(c, x, y - 12, 26, h.col); for (let j = 0; j < H; j++) { const w = 6 + (j > H - 9 ? (j - H + 9) * 1.1 : 0) + Math.sin(j * 0.7 - t * 30) * 1.6; c.fillStyle = h.col; c.fillRect(Math.round(x - w), y - j, Math.round(w * 2), 1); c.fillStyle = '#fff6dc'; c.fillRect(Math.round(x - w * 0.4), y - j, Math.max(1, Math.round(w * 0.8)), 1); } } });
-      else if (h.k === 'bar' && on > 0.05) for (let a = 0; a < h.arms; a++) for (let i = 0; i < h.n; i++) { const q = (54 + i * 34) * h.len * on, an = h.ang + a * TAU / h.arms, X = h.x + Math.cos(an) * q, Y = h.y + Math.sin(an) * q; if (h.len < 0.15) continue; list.push({ y: Y, f: () => { const [x, y] = P2(X, Y, 14), r = 4 + (Math.sin(t * 14 + i * 1.7) > 0 ? 1 : 0); c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(x - 3, y + 5, 6, 2); glowPx(c, x, y, 10, h.col); c.fillStyle = OUT; c.fillRect(x - r, y - r + 1, r * 2, r * 2 - 2); c.fillRect(x - r + 1, y - r, r * 2 - 2, r * 2); c.fillStyle = h.col; c.fillRect(x - r + 1, y - r + 1, r * 2 - 2, r * 2 - 2); c.fillStyle = '#fff6dc'; c.fillRect(x - 1, y - 1, 3, 2); } }); }
+      else if (h.k === 'geyser' && on > 0.5 && geyState(h) === 2) list.push({ y: h.y + 4, f: () => { const [x, y] = P2(h.x, h.y), q = (((room.hzT || 0) + h.ph) % HAZ_GEY.per - HAZ_GEY.up) / (HAZ_GEY.per - HAZ_GEY.up), H = Math.round(Math.sin(Math.min(1, q * 1.6) * Math.PI * 0.62) * 54); if (H < 3) return; const s = ROOM.jet(h.col, Math.floor(t * 14) % 4); glowPx(c, x, y - 12, 26, h.col); c.drawImage(s, 0, 0, 34, H, x - 17, y - H, 34, H); } });
+      else if (h.k === 'bar' && on > 0.05) for (let a = 0; a < h.arms; a++) for (let i = 0; i < h.n; i++) { const q = (54 + i * 34) * h.len * on, an = h.ang + a * TAU / h.arms, X = h.x + Math.cos(an) * q, Y = h.y + Math.sin(an) * q; if (h.len < 0.15) continue; list.push({ y: Y, f: () => { const [x, y] = P2(X, Y, 14), f = Math.floor(t * 12 + i + a) & 3; c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(x - 3, y + 5, 6, 2); glowPx(c, x, y, 10, h.col); PROPS.put(c, ROOM.ball(h.col, f), x, y + 4); } }); }
     }
   }
   function propPx(c, o, x, y, t) {
@@ -523,62 +518,21 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     if (P.dashT > 0) for (let i = 0; i < 3; i++) { c.fillStyle = 'rgba(255,240,210,0.5)'; const q = (t * 9 + i * 0.37) % 1; c.fillRect(Math.round(x - fx * (8 + q * 14) - fy * (i - 1) * 6), Math.round(y - 11 - fy * (8 + q * 14) + fx * (i - 1) * 6), Math.abs(fx) > 0.5 ? 5 : 1, Math.abs(fx) > 0.5 ? 1 : 5); }
   }
 
-  /* 深淵：看得見北側的斷面往下沒入黑暗，邊緣是碎裂的地磚 */
-  function pitPaint(x, room, mx, my, sc, pal, b) {
-    if (!room.pits || !room.pits.length) return; const cells = new Set(), key = (i, j) => i + ',' + j; for (const p of room.pits) for (let i = 0; i < p.w / 45; i++) for (let j = 0; j < p.h / 45; j++) cells.add(key(p.x / 45 + i, p.y / 45 + j));
-    const has = (i, j) => cells.has(key(i, j)), deep = ['#06100f', '#0e0403', '#081226', '#0c0610'][b], glowC = sc.pitGlow || ['#4fd8b0', '#ff5a1a', '#6aa8ff', '#ff8a4a'][b], hash = (i, j, k) => { const v = Math.sin(i * 12.9 + j * 78.2 + k * 37.7) * 43758.5; return v - Math.floor(v); };
-    for (const q of cells) { const [i, j] = q.split(',').map(Number), X = mx + i * 16, Y = my + j * 16; x.fillStyle = deep; x.fillRect(X, Y, 16, 16); }
-    for (const q of cells) {
-      const [i, j] = q.split(',').map(Number), X = mx + i * 16, Y = my + j * 16; let up = 0; while (up < 3 && has(i, j - up - 1)) up++;
-      if (up === 0) { for (let r = 0; r < 16; r++) { x.fillStyle = shade(pal.stone || '#5a6068', -0.2 - r * 0.02); x.fillRect(X, Y + r, 16, 1); } x.fillStyle = 'rgba(0,0,0,0.45)'; for (let k = 0; k < 3; k++) { x.fillRect(X, Y + 5 + k * 5, 16, 1); x.fillRect(X + (k % 2 ? 4 : 11), Y + k * 5, 1, 5); } x.fillStyle = 'rgba(255,255,255,0.14)'; x.fillRect(X, Y, 16, 1); }   // 斷面的石磚
-      if (up <= 1) { const g = x.createLinearGradient(0, Y - up * 16, 0, Y - up * 16 + 30); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, deep); x.fillStyle = g; x.fillRect(X, Y, 16, 16); }
-      if (!has(i, j + 1)) { const g = x.createLinearGradient(0, Y + 2, 0, Y + 16); g.addColorStop(0, rgba(glowC, 0)); g.addColorStop(1, rgba(glowC, 0.26)); x.fillStyle = g; x.fillRect(X, Y + 2, 16, 14); }
-      for (let k = 0; k < 16; k += 2) {                      // 參差的邊緣
-        const h1 = 1 + (hash(i, j, k) * 3 | 0); if (!has(i, j - 1)) { x.fillStyle = pal.floor || '#2a2a30'; x.fillRect(X + k, Y, 2, h1); x.fillStyle = 'rgba(255,255,255,0.22)'; x.fillRect(X + k, Y + h1 - 1, 2, 1); }
-        if (!has(i, j + 1)) { x.fillStyle = pal.floor || '#2a2a30'; x.fillRect(X + k, Y + 16 - h1, 2, h1); x.fillStyle = 'rgba(255,255,255,0.3)'; x.fillRect(X + k, Y + 16 - h1, 2, 1); }
-        if (!has(i - 1, j)) { x.fillStyle = pal.floor || '#2a2a30'; x.fillRect(X, Y + k, h1, 2); x.fillStyle = 'rgba(0,0,0,0.5)'; x.fillRect(X + h1, Y + k, 1, 2); }
-        if (!has(i + 1, j)) { x.fillStyle = pal.floor || '#2a2a30'; x.fillRect(X + 16 - h1, Y + k, h1, 2); x.fillStyle = 'rgba(255,255,255,0.16)'; x.fillRect(X + 16 - h1, Y + k, 1, 2); }
-      }
-      for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) if (!has(i + dx, j + dy) && hash(i + dx, j + dy, 9) < 0.5) { x.fillStyle = 'rgba(0,0,0,0.5)'; let cx = X + 8 + dx * 9, cy = Y + 8 + dy * 9; for (let k = 0; k < 7; k++) { x.fillRect(cx, cy, 1, 1); cx += dx || (hash(i, j, k) < 0.5 ? 1 : -1); cy += dy || (hash(i, j, k + 5) < 0.5 ? 1 : -1); } }   // 往外裂開的細紋
-    }
-  }
   /* ---------- 房間底圖 ---------- */
-  PX.buildRoom = function (room) {
-    const sc = room.scene || {}, rpal = roomPal(room);
-    const W = room.W, H = room.H, tw = Math.ceil(W / 45), th = Math.ceil(H / 45), mx = 16, my = 48, pw = Math.round(W * K), ph = Math.round(H * K), c = mk(pw + mx * 2, ph + my + 30), x = c.getContext('2d'), b = room.biome;
-    const tile = (n, X, Y) => { const r = T[n]; if (r) x.drawImage(img, r[0], r[1], r[2], r[3], X, Y, r[2], r[3]); };
-    x.save(); x.beginPath(); x.rect(mx, my, pw, ph); x.clip();
-    for (let j = 0; j < th; j++) for (let i = 0; i < tw; i++) tile(Math.random() < (sc.plain || 0.86) ? 'floor_1' : 'floor_' + (2 + Math.floor(Math.random() * 7)), mx + i * 16, my + j * 16);
-    x.restore();
-    // 地表變化：用雜訊在地板上長出一片片苔蘚／餘燼／霜，每個房間都不一樣，也打破圖塊的重複感
-    const gs = 13, gw = Math.ceil(pw / gs) + 2, grid = []; for (let i = 0; i < gw * (Math.ceil(ph / gs) + 2); i++) grid.push(Math.random());
-    const sm = q => q * q * (3 - 2 * q), nz = (X, Y) => { const fx = X / gs, fy = Y / gs, i = fx | 0, j = fy | 0, u = sm(fx - i), v = sm(fy - j), o = j * gw + i; return lerp(lerp(grid[o], grid[o + 1], u), lerp(grid[o + gw], grid[o + gw + 1], u), v); };
-    const acc = sc.acc || [rpal.moss, '#ff8a3a', '#eaf6ff', '#ffcf6a'][b];
-    for (let Y = 0; Y < ph; Y += 2) for (let X = 0; X < pw; X += 2) { const n = nz(X, Y); if (n > 0.66) { x.fillStyle = rgba(acc, Math.min(0.45, (n - 0.66) * 2)); x.fillRect(mx + X, my + Y, 2, 2); } else if (n < 0.3) { x.fillStyle = 'rgba(0,0,0,' + ((0.3 - n) * 0.9).toFixed(2) + ')'; x.fillRect(mx + X, my + Y, 2, 2); } }
-    pitPaint(x, room, mx, my, sc, rpal, b);
-    const doorsTop = room.doors.filter(d => d.wall === 'y').map(d => Math.round(d.p * K)), tor = room.torches.filter(q => q.wall === 'y').map(q => Math.round(q.p * K)), ban = ['wall_banner_green', 'wall_banner_red', 'wall_banner_blue', 'wall_banner_yellow'][b];
-    for (let i = -1; i <= tw; i++) { const X = mx + i * 16; tile('wall_top_mid', X, 0); tile('wall_mid', X, 16); tile('wall_mid', X, 32); const cx = i * 16 + 8, free = !doorsTop.some(p => Math.abs(p - cx) < 36) && !tor.some(p => Math.abs(p - cx) < 12); if (free && i >= 0 && i < tw) { const q = Math.random(); if (q < 0.16) tile(ban, X, 24); else if (q < 0.22) tile('wall_hole_' + (1 + (i & 1)), X, 32); else if (q < 0.27) tile('wall_goo', X, 32); } }
-    if (sc.wall && sc.wall !== 'cracks') for (let X = mx + 1; X < mx + pw - 2; X += 3) { if (Math.random() > 0.42) continue; const L = 2 + (Math.random() * 7 | 0);   // 牆腳垂下來的藤蔓、樹根或冰柱
-      if (sc.wall === 'icicles') { x.fillStyle = '#dff4ff'; x.fillRect(X, my - 1, 2, L >> 1); x.fillRect(X, my - 1 + (L >> 1), 1, (L >> 1) + 1); }
-      else { x.fillStyle = sc.wall === 'vines' ? '#4a9a5a' : '#5a4630'; x.fillRect(X, my - 2, 1, L + 2); if (L > 4) { x.fillStyle = sc.wall === 'vines' ? '#8ad89a' : '#7a6248'; x.fillRect(X + 1, my + L - 4, 1, 2); } } }
-    x.fillStyle = '#1c1520'; x.fillRect(mx - 7, 6, 7, ph + my); x.fillRect(mx + pw, 6, 7, ph + my); x.fillRect(mx - 7, my + ph, pw + 14, 7);
-    x.fillStyle = '#4a4458'; x.fillRect(mx - 2, my, 2, ph); x.fillRect(mx + pw, my, 2, ph); x.fillRect(mx - 2, my + ph, pw + 4, 2);
-    const g = x.createLinearGradient(0, my + ph + 7, 0, my + ph + 30); g.addColorStop(0, 'rgba(20,14,26,0.9)'); g.addColorStop(1, 'rgba(20,14,26,0)'); x.fillStyle = g; x.fillRect(mx - 7, my + ph + 7, pw + 14, 23);
+  PX.buildRoom = function (room) {                           // 地板、牆、矮牆與斷崖都在 pxroom.js；這裡把它們拼成一張
+    const sc = room.scene || {}, rpal = roomPal(room), W = room.W, H = room.H, mx = 16, my = 48, pw = Math.round(W * K), ph = Math.round(H * K), c = mk(pw + mx * 2, ph + my + 60), x = c.getContext('2d'), b = room.biome;
+    ROOM.seed(Math.random() * 1e9 | 0); x.drawImage(ROOM.floor(room, pw, ph, rpal), mx, my);
     for (const l of room.lava) { x.fillStyle = '#1a0805'; x.beginPath(); x.arc(mx + l.x * K, my + l.y * K, (l.r + 8) * K, 0, TAU); x.fill(); }
-    x.globalCompositeOperation = 'source-atop'; x.fillStyle = sc.tint || ['rgba(60,150,110,0.26)', 'rgba(200,90,40,0.3)', 'rgba(70,140,235,0.36)'][b]; x.fillRect(0, 0, c.width, c.height);   // 各區、各場景的色調
-    x.globalCompositeOperation = 'source-over';
     const decoAt = (z, kind, X, Y, r) => { const d = PROPS.deco(kind, r, rpal); if (!d) return DECO[kind](z, X, Y, r); z.globalAlpha = kind === 'coin' ? 0.55 : 0.86; z.drawImage(d, X - (d.width >> 1), Y - d.height + 7); z.globalAlpha = 1; };
     if (sc.deco) {                                         // 場景擺設：避開柱子與熔岩，數量跟著房間大小走
       const free = (X, Y) => !(room.pits || []).some(p => rectDist(p, X / K, Y / K) < 26) && !room.pillars.some(p => Math.hypot(X - p.x * K, Y - p.y * K) < p.r * K + 6) && !room.lava.some(l => Math.hypot(X - l.x * K, Y - l.y * K) < l.r * K + 5);
-      for (let i = 0, n = Math.round(pw * ph / 820); i < n; i++) { const X = 6 + Math.random() * (pw - 30), Y = 8 + Math.random() * (ph - 18), r = Math.random(); if (free(X, Y)) decoAt(x, sc.deco[i % sc.deco.length], mx + (X | 0), my + (Y | 0), r); }
+      for (let i = 0, n = Math.round(pw * ph / 1500); i < n; i++) { const X = 6 + Math.random() * (pw - 30), Y = 8 + Math.random() * (ph - 18), r = Math.random(); if (free(X, Y)) decoAt(x, sc.deco[i % sc.deco.length], mx + (X | 0), my + (Y | 0), r); }
       if (sc.ring) { const R0 = Math.min(pw, ph) * 0.2; for (let i = 0; i < 22; i++) { const a = i / 22 * TAU, X = pw / 2 + Math.cos(a) * R0, Y = ph / 2 + Math.sin(a) * R0 * 0.9; if (free(X, Y)) decoAt(x, 'shroom', mx + (X | 0), my + (Y | 0), i % 3 / 3); } }   // 房間中央的妖精環
-      if (sc.wall === 'cracks') for (let i = 0; i < tw; i++) if (Math.random() < 0.4) { x.fillStyle = '#ff8a2a'; x.fillRect(mx + i * 16 + (Math.random() * 14 | 0), 18 + (Math.random() * 18 | 0), 1, 3 + (Math.random() * 6 | 0)); }
     }
-    x.globalCompositeOperation = 'source-atop';
-    const v = x.createRadialGradient(mx + pw / 2, my + ph / 2, Math.min(pw, ph) * 0.3, mx + pw / 2, my + ph / 2, Math.max(pw, ph) * 0.8); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.5)'); x.fillStyle = v; x.fillRect(0, 0, c.width, c.height);
-    x.globalCompositeOperation = 'source-over';
+    { const v = x.createRadialGradient(mx + pw / 2, my + ph / 2, Math.min(pw, ph) * 0.34, mx + pw / 2, my + ph / 2, Math.max(pw, ph) * 0.84); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.34)'); x.fillStyle = v; x.fillRect(mx, my, pw, ph); }
+    ROOM.walls(x, room, mx, my, pw, ph, rpal);
     room.cv = c; room.cvRS = K; room.cvOx = mx / K; room.cvOy = my / K; room.cv3d = false; room.pxMx = mx; room.pxMy = my; DUEL.sow(room);
-    room.pillars.forEach((p, i) => { const w = Math.round(p.r * 2 * K), h = Math.round(p.r * K * 3.4) + (i % 3) * 3; p.px = p.hide ? null : PROPS.pillar(p.bar ? 'stone' : sc.prop, w, h, rpal, b, i); }); PROPS.warm(room);
+    room.pillars.forEach((p, i) => { const w = Math.round(p.r * 2 * K), h = Math.round(p.r * K * 3.4) + (i % 3) * 3; p.px = p.hide ? null : PROPS.pillar(p.bar ? 'stone' : sc.prop, w, h, rpal, b, i); }); PROPS.warm(room); ROOM.warm(room);
     return true;
   };
 
@@ -608,16 +562,8 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
   PX.world = function (t) {
     const c = ctxB, room = G.room, P = G.P, d = G.dprB, pal = roomPal(room);
     PX.ox = Math.round(d * (G.vw / 2 + G.shakeX - G.cam.x * G.Z)); PX.oy = Math.round(d * (G.vh / 2 + G.shakeY - G.cam.y * G.Z));
-    c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = false; c.drawImage(room.cv, PX.ox - room.pxMx, PX.oy - room.pxMy);
-    for (const dr of room.doors) {                          // 門：上牆用圖塊，左牆是一道開口
-      const col = dr.reward ? rewardColor(dr.reward) : pal.trim, gl = clamp(dr.glow, 0, 1);
-      if (dr.wall === 'y') { const [x, y] = P2(dr.p, 0), tl = (n, X, Y) => { const r = T[n]; c.drawImage(img, r[0], r[1], r[2], r[3], X, Y, r[2], r[3]); }; tl('doors_frame_top', x - 16, y - 48); tl('doors_frame_left', x - 32, y - 32); tl('doors_frame_right', x + 16, y - 32); tl(dr.open ? 'doors_leaf_open' : 'doors_leaf_closed', x - 16, y - 32); if (dr.open) { c.fillStyle = rgba(col, 0.25 + gl * (0.35 + Math.sin(t * 3) * 0.08)); c.fillRect(x - 12, y - 28, 24, 28); } }
-      else { const [x, y] = P2(0, dr.p); c.fillStyle = '#6a4a2e'; c.fillRect(x - 9, y - 16, 3, 32); c.fillStyle = dr.open ? rgba(col, 0.5 + gl * 0.4) : '#3a2616'; c.fillRect(x - 7, y - 14, 7, 28); c.fillStyle = '#8a6a3a'; c.fillRect(x - 8, y - 16, 9, 2); c.fillRect(x - 8, y + 14, 9, 2); }
-    }
-    for (const tc of room.torches) {                        // 壁火
-      const [x, y] = tc.wall === 'y' ? P2(tc.p, 0, 58) : P2(-6, tc.p, 10), f = Math.floor(t * 9 + tc.p) % 3; c.fillStyle = '#2a2026'; c.fillRect(x - 1, y + 2, 3, 5); c.fillStyle = pal.glow; c.fillRect(x - 2, y - 3 - (f === 1 ? 1 : 0), 5, 5); c.fillStyle = '#fff3c0'; c.fillRect(x - 1, y - 1, 3, 3); c.fillRect(x, y - 4 - (f === 2 ? 1 : 0), 1, 2);
-      if (!SK.lit()) { c.globalCompositeOperation = 'lighter'; c.fillStyle = rgba(pal.glow, 0.1 + 0.03 * f); c.beginPath(); c.arc(x, y + 4, 16, 0, TAU); c.fill(); c.globalCompositeOperation = 'source-over'; }   // 有光影時由 strike.js 照亮
-    }
+    c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = false; ROOM.abyss(c, room, t); c.drawImage(room.cv, PX.ox - room.pxMx, PX.oy - room.pxMy);
+    ROOM.doors(c, room, t); ROOM.torches(c, room, t);
     hazGround(c, t); PXS.ground(c, t); PMV.ground(c, t);
     drawGround(t);                                          // 預警圈、熔岩、召喚陣沿用向量畫法，畫在低解析度上自然成了像素
     c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = false; BFX.ground(c); DUEL.ground(c); SK.shade(c, t);
@@ -646,7 +592,7 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     for (const z of G.zones) if (z.from === 'p' && z.kind === 'rift') list.push({ y: z.y, f: () => HFX.flock(c, z.x, z.y, z.r, t, Math.min(1, z.t * 5, (z.dur - z.t) * 3)) });
     for (const l of G.lobs) list.push({ y: l.y1, f: () => { const k = l.t / l.dur, [x, y] = P2(lerp(l.x0, l.x1, k), lerp(l.y0, l.y1, k), Math.sin(k * Math.PI) * (l.h || 190) + lerp(l.z0 || 20, 20, k)); if (l.draw) { const g = P2(lerp(l.x0, l.x1, k), lerp(l.y0, l.y1, k)); shadow(c, g[0], g[1], 9); l.draw(c, x, y, k); return; } glowPx(c, x, y, 7, l.color); c.fillStyle = OUT; c.fillRect(x - 3, y - 4, 7, 8); c.fillRect(x - 4, y - 3, 9, 6); c.fillStyle = l.color; c.fillRect(x - 3, y - 3, 7, 6); c.fillRect(x - 2, y - 4, 5, 8); c.fillStyle = '#ffffff'; c.fillRect(x - 1, y - 2, 2, 2); const tx = lerp(l.x0, l.x1, Math.max(0, k - 0.08)), ty = lerp(l.y0, l.y1, Math.max(0, k - 0.08)), [x2, y2] = P2(tx, ty, Math.sin(Math.max(0, k - 0.08) * Math.PI) * 190 + 20); c.globalAlpha = 0.45; c.fillStyle = l.color; c.fillRect(x2 - 2, y2 - 2, 4, 4); c.globalAlpha = 1; } });   // 拋射物：發光的彈體與一點殘影
     list.push({ y: P.y, f: () => { const hp = CL.heroPose(P, t) || SK.body(P); P._air = hp && hp.z > 3; if (P._air) { const [X, Y] = P2(P.x, P.y); shadow(c, X, Y, Math.max(3, 6 - hp.z * 0.04)); } if (hp) { const [X, Y] = P2(P.x, P.y), q = hp.sq || 1, w = 1 / Math.sqrt(q); c.save(); c.transform(w, 0, -hp.ln, q, X - X * w + hp.ln * Y, Y - Y * q - hp.z); } drawPlayer(c, P, t); if (hp) c.restore(); CL.heroOver(c, P, t); CHG.over(c, P, t); } });   // 被打中時整個人往後仰、重擊會離地
-    if (warmQ.length) { const t0 = performance.now(), T = G.enemies.some(e => !e.passive) ? 4 : 9; while (warmQ.length && performance.now() - t0 < T) if (warmQ[0]() !== 'more') warmQ.shift(); }
+    PX.tick(G.enemies.some(e => !e.passive) ? 4 : 9);
     DV.list(list, c, t); list.sort((p, q) => p.y - q.y); for (const it of list) { it.f(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
     { const P = G.P, big = e => e && !e.dead && !e.hidden && e.anim !== 'vanish' && (e.z || 0) < 12 && bodyOf(e) && e.y > P.y && (e.y - P.y) * K < 118 && Math.abs(e.x - P.x) * K < 100; if (P._ft === t && !P.dead && (big(G.boss) || big(G.boss && G.boss.tw) || big(G.mini))) { const s = Q.cael[P._fi]; c.save(); c.globalAlpha = 0.6; c.translate(P._fx, 0); if (P._ff) c.scale(-1, 1); c.drawImage(s, -(s.width >> 1), P._fy - s.height); c.restore(); } }   // 站在巨龍身後時，隔著翅膀也看得見自己
     SK.light(c, t); DUEL.arcs(c); DUEL.mark(c, t); HFX.draw(c, t); SK.parts(c); PXS.over(c, t); PMV.over(c, t); JX.warn(c, t); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
@@ -661,7 +607,8 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
   PX.kit = { human, quad, shadow, glowPx, outline, mk, P2 };                                  // 給 pxboss.js 畫 NPC 用（跟主角同一套比例）
   /* 閒著的時候先把接下來會出場的首領畫好：每幀只花幾毫秒，場上沒有敵人時多花一點；一件工作可以分好幾次做（回傳 'more'） */
   let warmQ = [];
-  PX.warm = e => { warmQ = e && PB ? PB.warmList(e).concat(e.boss ? BFX.warm(e.kind) : []) : []; };
+  PX.tick = T => { if (!warmQ.length) return; const t0 = performance.now(); while (warmQ.length && performance.now() - t0 < T) if (warmQ[0]() !== 'more') warmQ.shift(); };
+  PX.warm = e => { warmQ = (e && PB ? PB.warmList(e).concat(e.boss ? BFX.warm(e.kind) : []) : []).concat(warmQ.slice(0, 1600)); };   // 首領的先畫，房間裡的東西排後面
   PX.warmLeft = () => warmQ.length; PX.bossCache = () => PB.cacheSize();
   PX.clear = () => { dying.length = 0; PX.prev = null; }; PX.dying = dying; PX.ANIM = ANIM;
 })();

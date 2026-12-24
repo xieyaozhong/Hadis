@@ -83,7 +83,7 @@ const EV_POST = {
       o.used = true; o.open = G.t;
       if (Math.random() < 0.68) { const g = Math.round((32 + Math.random() * 26) * (1 + 0.3 * G.run.biome)); G.run.gold += g; G.run.keys++; notice(`寶箱裡有 ${g} 環幣和 1 根銀枝`, '#ffd76a'); burst(o.x, o.y, 20, '#ffd76a', { s1: 160, vz1: 320 }); Sfx.play('coin'); if (Math.random() < 0.35) gainRune(wantedRune(), 1); }
       else {                                               // 寶箱怪：箱子張嘴跳起來
-        o.mimic = true; room.objs = room.objs.filter(x => x !== o); const M = MIMIC, e = spawnEnemy(M.kind, o.x, o.y, { elite: true, mini: M }); e.state = 'active'; e.mimicT = 0;
+        o.mimic = true; for (let i = 0; i < 4; i++) PX.later(() => { PROPS.mimic(i); }); room.objs = room.objs.filter(x => x !== o); const M = MIMIC, e = spawnEnemy(M.kind, o.x, o.y, { elite: true, mini: M }); e.state = 'active'; e.mimicT = 0;
         shake(8); Sfx.play('roar'); notice('是寶箱怪！', '#ff8a6a'); room.evFight = () => { const g = Math.round(75 * (1 + 0.3 * G.run.biome)); G.run.gold += g; G.run.keys += 2; notice(`寶箱怪吐出 ${g} 環幣和 2 根銀枝`, '#ffd76a'); gainRune(wantedRune(), 1); };
       }
     } });

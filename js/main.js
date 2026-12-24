@@ -23,7 +23,7 @@
   /* 畫風：像素（預設）或 3D。像素素材載入失敗時改用 3D；3D 也不行時由 gfx3d.js 退回 2.5D */
   if (SAVE.style === '3d') { SAVE.style = 'pixel'; saveGame(); }   // 只做像素畫風：舊存檔選了 3D 的也換回像素（3D／2.5D 只在像素素材載入失敗時當備用）
   window.applyStyle = function () { const px = SAVE.style !== '3d' && PX.ready; PX.on = px; TOPDOWN = px; GFX.setActive(!px && (SAVE.style === '3d' || PX.failed)); resize(); };
-  PX.onReady = () => { if (G.state !== 'play') applyStyle(); };
+  PX.onReady = () => { if (G.state !== 'play') applyStyle(); if (PX.on) { PX.heroPoses(); ROOM.ahead(0); } };   // 停在標題的時候先把主角與第一層畫好
   window.refit = resize; G.RS = 0; resize();
   window.addEventListener('resize', resize); window.addEventListener('orientationchange', () => setTimeout(resize, 200));
 

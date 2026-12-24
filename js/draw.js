@@ -672,7 +672,7 @@ function render() {
   const t = G.t, g3 = GFX.on || PX.on, play = G.state === 'play' && G.room;
   const toTop = () => { GFX.render(); ctx = ctxT; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); };
   ctxB.imageSmoothingEnabled = true;
-  ctx = g3 ? ctxB : ctxT; drawBackground();
+  ctx = g3 ? ctxB : ctxT; if (!(play && PX.on)) drawBackground();   // 像素風的房間外面由 pxroom.js 畫
   if (play) {
     const room = G.room, pal = roomPal(room); let c = ctx;
     if (PX.on) PX.world(t);   // 像素風：整個世界由 pixel.js 畫在低解析度的底層
@@ -694,7 +694,7 @@ function render() {
     if (hf > 0.01) { const h = c.createRadialGradient(G.vw / 2, G.vh / 2, Math.min(G.vw, G.vh) * 0.3, G.vw / 2, G.vh / 2, Math.max(G.vw, G.vh) * 0.7); h.addColorStop(0, 'rgba(255,0,0,0)'); h.addColorStop(1, `rgba(255,20,20,${hf})`); c.fillStyle = h; c.fillRect(0, 0, G.vw, G.vh); }
     if (G.hurtFlash > 0.02 && G.P.hurtA !== null && G.P.hurtA !== undefined) { const a = scrAng(G.P.hurtA), x = sX(G.P.x, G.P.y), y = sY(G.P.x, G.P.y, 24), r = Math.min(G.vw, G.vh) * 0.3; c.strokeStyle = `rgba(255,70,50,${Math.min(1, G.hurtFlash * 1.3)})`; c.lineCap = 'round'; for (const [w, q] of [[9, 0.34], [4, 0.52]]) { c.lineWidth = w; c.beginPath(); c.arc(x, y, r + (1 - G.hurtFlash) * 14, a - q, a + q); c.stroke(); } c.lineCap = 'butt'; }   // 被打的方向
     drawHUD(t);
-  } else if (g3) toTop();
+  } else if (g3) { if (PX.on) PX.tick(5); toTop(); }
   BFX.applyZoom(G.rawDt || 1 / 60);
   if (G.fade.a > 0) { setScreen(); ctx.fillStyle = `rgba(3,2,6,${G.fade.a})`; ctx.fillRect(0, 0, G.vw, G.vh); }
 }

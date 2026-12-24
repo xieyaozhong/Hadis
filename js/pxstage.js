@@ -8,28 +8,11 @@ const PXS = (() => {
   const biome = () => G.room.biome, SC = [['#7a8a80', '#a8b8a8', '#4e5c54', '#7df0c0'], ['#8a7466', '#b89c86', '#5a4a40', '#ff9a4a'], ['#7c92b4', '#b4cae8', '#506486', '#a8dcff'], ['#8c7468', '#bca090', '#5c4a42', '#ffb35a']];   // 每一層的石頭：中間、亮、暗、符文光
 
   /* ---------- 浮石 ---------- */
-  function slab(w, h, b) {
-    const [m, l, d] = SC[b], c = mk(w + 2, h + 16), x = c.getContext('2d'), r = (col, X, Y, W, H) => { x.fillStyle = col; x.fillRect(X, Y, W, H); };
-    for (let j = 0; j < 13; j++) { const s = Math.round(j * j * 0.16 + (j > 6 ? (j - 6) * 2 : 0)); if (w - s * 2 < 6) break; for (let i = s; i < w - s; i++) { const n = hash(i >> 2, 3) * 5; if (j > 6 + n) continue; r(j < 2 ? d : j < 6 ? '#3a3438' : '#241e26', 1 + i, h + j, 1, 1); } if (j % 4 === 1) for (let i = s + 3; i < w - s; i += 9) r('#1b1420', 1 + i + (j & 4), h + j, 1, 3); }
-    r(m, 1, 1, w, h); for (let i = 0; i < w * h / 26; i++) { const X = 2 + hash(i, 1) * (w - 4) | 0, Y = 2 + hash(i, 2) * (h - 4) | 0; r(hash(i, 4) < 0.5 ? l : d, X, Y, 1 + (hash(i, 5) * 2 | 0), 1); }
-    r(l, 1, 1, w, 2); r(l, 1, 1, 2, h); r(d, 1, h - 1, w, 2); r(d, w - 1, 1, 2, h); for (let i = 16; i < w; i += 16) r(d, i, 3, 1, h - 5); r(d, 3, h >> 1, w - 6, 1); for (const [X, Y] of [[1, 1], [w - 2, 1], [1, h - 1], [w - 2, h - 1]]) x.clearRect(X, Y, 3, 2);
-    return outline(c);
-  }
   function rune3(c, x, y, r, col, a) { c.fillStyle = col; for (let k = 0; k < 3; k++) for (let i = 0; i < 9; i++) { const u = i / 8, q = a + k * TAU / 3 + u * 2.6, d = r * (0.12 + u * 0.88); c.fillRect(R0(x + Math.cos(q) * d), R0(y + Math.sin(q) * d * 0.8), u < 0.7 ? 2 : 1, 1); } }   // 三曲旋紋
-  function ferry(c, h, t) { const w = R0(h.w * K), hh = R0(h.h * K), s = memo('slab' + w + '_' + hh + '_' + biome(), () => slab(w, hh, biome())), [x, y0] = P2(h.x, h.y), y = y0 + R0(Math.sin(t * 1.7 + h.ph * 6) * 0.8), g = SC[biome()][3], cx = x + (w >> 1), cy = y + (hh >> 1); glowPx(c, cx, y + hh + 6, w * 0.5, g); c.drawImage(s, x - 1, y - 1); c.globalAlpha = 0.55 + 0.35 * Math.sin(t * 2.4); rune3(c, cx, cy, Math.min(w, hh) * 0.34, g, t * 0.5); c.globalAlpha = 1; }
+  function ferry(c, h, t) { const w = R0(h.w * K), hh = R0(h.h * K), s = ROOM.slab(G.room, w, hh), [x, y0] = P2(h.x, h.y), y = y0 + R0(Math.sin(t * 1.7 + h.ph * 6) * 0.8), g = SC[biome()][3], cx = x + (w >> 1), cy = y + (hh >> 1); glowPx(c, cx, y + hh + 6, w * 0.5, g); c.drawImage(s, x, y); c.globalAlpha = 0.55 + 0.35 * Math.sin(t * 2.4); rune3(c, cx, cy, Math.min(w, hh) * 0.34, g, t * 0.5); c.globalAlpha = 1; }
 
   /* ---------- 碎石地 ---------- */
-  function crumbSpr(v, st) {
-    return memo('cr' + v + st + biome(), () => {
-      const [m, l, d] = SC[biome()], c = mk(32, 32), x = c.getContext('2d'), r = (col, X, Y, W, H) => { x.fillStyle = col; x.fillRect(X, Y, W, H); };
-      if (st === 'hole') {
-        const deep = ['#06100f', '#0e0403', '#081226', '#0c0610'][biome()]; r(deep, 0, 0, 32, 32); for (let j = 0; j < 12; j++) { x.globalAlpha = 1 - j / 13; r(d, 0, j, 32, 1); } x.globalAlpha = 1; for (let k = 0; k < 3; k++) { r('rgba(0,0,0,0.5)', 0, 3 + k * 4, 32, 1); r('rgba(0,0,0,0.5)', k % 2 ? 9 : 21, k * 4, 1, 4); }
-        for (let i = 0; i < 32; i++) { const a = 1 + (hash(i, v) * 3 | 0), b = 1 + (hash(i, v + 9) * 3 | 0); r(m, i, 0, 1, a); r(l, i, a - 1, 1, 1); r(m, i, 32 - b, 1, b); r(l, i, 32 - b, 1, 1); r(m, 0, i, a, 1); r(m, 32 - b, i, b, 1); } return c;
-      }
-      r(m, 0, 0, 32, 32); for (let i = 0; i < 60; i++) r(hash(i, v) < 0.5 ? l : d, hash(i, v + 1) * 31 | 0, hash(i, v + 2) * 31 | 0, 1 + (hash(i, 7) * 2 | 0), 1); r(l, 0, 0, 32, 1); r(l, 0, 0, 1, 32); r(d, 0, 31, 32, 1); r(d, 31, 0, 1, 32); r('#1b1420', 15, 0, 1, 32); r('#1b1420', 0, 15, 32, 1); r(l, 16, 0, 1, 32); r(l, 0, 16, 32, 1);
-      const n = st === 'bad' ? 7 : 4; for (let k = 0; k < n; k++) { let X = 16 + (hash(k, v) - 0.5) * 10, Y = 16 + (hash(k, v + 5) - 0.5) * 10; const a = k / n * TAU + hash(k, v + 3); for (let i = 0; i < (st === 'bad' ? 20 : 13); i++) { r('#120c14', X | 0, Y | 0, st === 'bad' && i < 9 ? 2 : 1, 1); X += Math.cos(a) + (hash(i, k + v) - 0.5) * 1.6; Y += Math.sin(a) + (hash(i, k + v + 4) - 0.5) * 1.6; if (X < 0 || Y < 0 || X > 31 || Y > 31) break; } } return c;
-    });
-  }
+  const crumbSpr = (v, st) => ROOM.crumb(G.room, v, st);
   function crumb(c, h, t) {
     const [x, y] = P2(h.x, h.y), v = h.s * 3 | 0; if (h.st === 0) { c.globalAlpha = 0.82; c.drawImage(crumbSpr(v, 'ok'), x, y); c.globalAlpha = 1; return; }
     if (h.st === 1) { const k = h.t / MVT.crack, j = R0(Math.sin(t * 60) * (0.6 + k)); c.drawImage(crumbSpr(v, 'bad'), x + j, y + (k > 0.6 ? 1 : 0)); if (Math.floor(t * 14) & 1) { c.fillStyle = 'rgba(255,120,80,' + (0.12 + 0.25 * k) + ')'; c.fillRect(x, y, 32, 32); } return; }
@@ -39,8 +22,8 @@ const PXS = (() => {
 
   /* ---------- 傳送石門 ---------- */
   function portal(c, h, t) {
-    const [x, y] = P2(h.x, h.y), col = PORTAL_COL[h.i % 2], q = h.i % 2 ? '#fff0d0' : '#e8f0ff'; shadow(c, x, y, 20); glowPx(c, x, y - 16, 24 + Math.sin(t * 3) * 2, col);
-    for (let j = -15; j <= 15; j++) { const w = 10 * Math.sqrt(1 - j * j / 256), s = Math.sin(j * 0.55 + t * 5) * 2; c.globalAlpha = 0.75; c.fillStyle = col; c.fillRect(R0(x - w), y - 17 + j, R0(w * 2), 1); c.globalAlpha = 0.9; c.fillStyle = q; c.fillRect(R0(x + s - 2 - Math.abs(j) * 0.1), y - 17 + j, 3, 1); if ((j + 30) % 5 === Math.floor(t * 12) % 5) c.fillRect(R0(x + Math.sin(j * 1.9 + t) * w * 0.8), y - 17 + j, 2, 1); } c.globalAlpha = 1; put(c, PROPS.dolmen(biome()), x, y + 1);
+    const [x, y] = P2(h.x, h.y), col = PORTAL_COL[h.i % 2], q = h.i % 2 ? '#fff0d0' : '#e8f0ff'; void q; shadow(c, x, y, 20); glowPx(c, x, y - 16, 24 + Math.sin(t * 3) * 2, col);
+    c.drawImage(ROOM.veil(col, Math.floor(t * 9) % 8), x - 11, y - 33); put(c, PROPS.dolmen(biome()), x, y + 1);
     c.fillStyle = col; for (let i = 0; i < 4; i++) c.fillRect(x - 12 + i * 7, y - 40, 2, i & 1 ? 2 : 4);
   }
 
@@ -53,7 +36,7 @@ const PXS = (() => {
   }
   function groove(c, h, t) {
     const L = R0((h.v ? G.room.H : G.room.W) * K), [x, y] = h.v ? P2(h.c, 0) : P2(0, h.c), W = 13, r = (col, a, b, w, z) => { c.fillStyle = col; if (h.v) c.fillRect(x + b, y + a, z, w); else c.fillRect(x + a, y + b, w, z); };
-    r('rgba(10,6,12,0.42)', 0, -W, L, W * 2); r('rgba(0,0,0,0.5)', 0, -W, L, 2); r('rgba(255,255,255,0.14)', 0, W - 1, L, 1); for (let i = 5; i < L; i += 13) r('rgba(0,0,0,0.3)', i, -W + 4 + hash(i, 1) * 6, 6, 1 + (i & 1)), r('rgba(255,255,255,0.08)', i + 4, 2 + hash(i, 2) * 6, 5, 1);
+    const tk = ROOM.track(G.room, L, W, 'stone'); if (h.v) { c.save(); c.translate(x + W, y); c.rotate(Math.PI / 2); c.drawImage(tk, 0, 0); c.restore(); } else c.drawImage(tk, x, y - W);
     if (h.warn) { const a = 0.16 + 0.3 * h.warn, on = Math.floor(t * 10) & 1; r('rgba(255,100,60,' + a.toFixed(2) + ')', 0, -W, L, W * 2); r(on ? '#ffd0a0' : '#ff7a4a', 0, -W, L, 1); r(on ? '#ffd0a0' : '#ff7a4a', 0, W, L, 1); for (let i = 0; i < L; i += 22) { const p = (i + t * 90) % L, q = h.dir > 0 ? p : L - p; for (let k = 0; k < 6; k++) r('#ffe0c0', q - h.dir * k, -k, 2, 1), r('#ffe0c0', q - h.dir * k, k, 2, 1); } }
   }
   function roll(c, h, t) { const [x, y] = P2(h.x, h.y), f = ((Math.floor(h.spin / TAU * 8) * h.dir) % 8 + 8) % 8, b = R0(Math.abs(Math.sin(h.spin * 1.3)) * 2); shadow(c, x, y + 10, 16); const s = PROPS.boulder(biome(), f); if (h.v) { c.save(); c.translate(x, y - 4 - b); c.rotate(Math.PI / 2); c.drawImage(s, -18, -18); c.restore(); } else c.drawImage(s, x - 18, y - 22 - b); }
@@ -111,7 +94,7 @@ const PXS = (() => {
 
   /* ---------- 奪牛之路 ---------- */
   const RUNF = [2, 4, 5, 3, 6, 7], blitQ = (c, s, x, y, fl) => { if (fl) { c.save(); c.translate(x, 0); c.scale(-1, 1); c.drawImage(s, -(s.width >> 1), y - s.height + 1); c.restore(); } else c.drawImage(s, x - (s.width >> 1), y - s.height + 1); };
-  function herdG(c, h, t, room) { const [x0] = P2(0, 0), W = R0(room.W * K); for (const l of h.lanes) { const [, y] = P2(0, l.y), hh = l.bull ? 24 : 18; c.fillStyle = 'rgba(70,44,24,0.55)'; c.fillRect(x0, y - hh, W, hh * 2 - 4); c.fillStyle = 'rgba(30,16,8,0.5)'; c.fillRect(x0, y - hh, W, 1); c.fillRect(x0, y + hh - 5, W, 1); for (let i = 0; i < W; i += 9) { c.fillRect(x0 + i + (hash(i, l.y) * 6 | 0), y - hh + 4 + (hash(i, 2) * (hh * 2 - 12) | 0), 2, 2); } if (l.bull) { const k = l.run ? 1 : clamp(1 - l.t / 1.1, 0, 1); if (k > 0 && !(h.off > 0)) { c.fillStyle = `rgba(255,90,50,${(0.12 + 0.26 * k).toFixed(2)})`; c.fillRect(x0, y - hh, W, hh * 2 - 4); if (Math.floor(t * 10) & 1) { c.fillStyle = '#ffb08a'; c.fillRect(x0, y - hh, W, 1); c.fillRect(x0, y + hh - 5, W, 1); } } } else { c.fillStyle = 'rgba(255,230,190,0.16)'; for (let i = 0; i < W; i += 30) for (let k = 0; k < 4; k++) { const X = x0 + i + l.dir * k + ((t * 14 * l.dir) % 30); c.fillRect(R0(X), y - 3 - 3 + k, 1, 1); c.fillRect(R0(X), y - 3 + 3 - k, 1, 1); } } } }
+  function herdG(c, h, t, room) { const [x0] = P2(0, 0), W = R0(room.W * K); for (const l of h.lanes) { const [, y] = P2(0, l.y), hh = l.bull ? 24 : 18; c.drawImage(ROOM.track(room, W, hh - 2, 'mud'), x0, y - hh); if (l.bull) { const k = l.run ? 1 : clamp(1 - l.t / 1.1, 0, 1); if (k > 0 && !(h.off > 0)) { c.fillStyle = `rgba(255,90,50,${(0.12 + 0.26 * k).toFixed(2)})`; c.fillRect(x0, y - hh, W, hh * 2 - 4); if (Math.floor(t * 10) & 1) { c.fillStyle = '#ffb08a'; c.fillRect(x0, y - hh, W, 1); c.fillRect(x0, y + hh - 5, W, 1); } } } else { c.fillStyle = 'rgba(255,230,190,0.16)'; for (let i = 0; i < W; i += 30) for (let k = 0; k < 4; k++) { const X = x0 + i + l.dir * k + ((t * 14 * l.dir) % 30); c.fillRect(R0(X), y - 3 - 3 + k, 1, 1); c.fillRect(R0(X), y - 3 + 3 - k, 1, 1); } } } }
   function herdT(c, h, t, list, room) {
     for (const l of h.lanes) { if (h.off >= 1) break; if (l.bull) { if (l.run) list.push({ y: l.y + 20, f: () => { const [x, y] = P2(l.x, l.y + 24), s = PROPS.donn(Math.floor(t * 15) % 6); c.globalAlpha = 1 - (h.off || 0); shadow(c, x, y, 34); glowPx(c, x, y - 24, 44, '#ff7a3a'); put(c, s, x, y + 2, l.dir < 0); c.globalAlpha = 1; } }); }
       else for (const o of l.cows) if (o.wx > -90 && o.wx < room.W + 90) list.push({ y: l.y + 14, f: () => { const [x, y] = P2(o.wx, l.y + 16), s = PROPS.cow(o.k)[RUNF[Math.floor(t * (7 + l.v / 40) + o.s * 6) % 6]]; if (x < P2(0, 0)[0] - 4 || x > P2(room.W, 0)[0] + 4) return; c.globalAlpha = 1 - (h.off || 0); shadow(c, x, y, 13); blitQ(c, s, x, y, l.dir < 0); c.globalAlpha = 1; } }); }
