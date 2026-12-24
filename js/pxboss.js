@@ -913,7 +913,7 @@ const PB = (function () {
   /* 給 bossfx.js 用的零件：飛出去的武器、跑過去的馬、臨時要畫的小東西 */
   api.wep = { SWORD, MAUL, GSWORD, JAVELIN, STAFF, GAE: MA.scathach.wep, AXEG: MA.greenknight.wep };
   let CLAW = null, GKH = null;
-  api.clawSpr = () => CLAW || (CLAW = stack(34, 44, part => { part(q => { q.p([[-3, 14], [3, 14], [5, 4], [-5, 4]], '#2f6a7a').p([[-6, 6], [-13, -6], [-11, -17], [-4, -20], [-5, -8], [-1, 2]], '#e86a5a').p([[6, 6], [13, -6], [11, -17], [4, -20], [5, -8], [1, 2]], '#c84a42').l(-11, -7, -9, -15, '#ff9a88').d(-4, -18, '#ffe0d8').d(4, -18, '#ffe0d8'); }); }));   // 穆爾德里斯射出去的大鉗
+  api.clawSpr = () => SHOT.claw();   // 穆爾德里斯射出去的大鉗
   api.gkHead = () => GKH || (GKH = small(0.62, stack)(34, 40, part => { part(q => { const x = 0, y = -20; q.e(x, y, 7, 7.5, '#9ad08a').p([[x - 7, y + 2], [x + 8, y + 2], [x + 6, y + 14], [x + 1, y + 19], [x - 5, y + 12]], '#2e6a2a').l(x - 1, y + 6, x, y + 16, '#5aa04a').r(x + 1, y + 3, 5, 2, '#1a3a1a').p([[x - 8, y + 3], [x - 8, y - 5], [x - 3, y - 9], [x + 4, y - 9], [x + 8, y - 4], [x + 4, y - 6], [x - 3, y - 4]], '#2e6a2a').r(x + 1, y - 2, 2, 2, '#ffe060').r(x + 5, y - 2, 2, 2, '#ffe060'); }); }));   // 綠騎士的頭
   api.horseSpr = (f, stand) => get('hs' + f + (stand ? 0 : 1), () => small(BZ.dullahan, stack)(112, 104, part => { horse(part, f, !stand); }));
   api.make = (w, h, ...fns) => stack(w, h, part => { for (const fn of fns) part(fn); });

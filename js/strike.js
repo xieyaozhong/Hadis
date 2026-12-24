@@ -96,7 +96,7 @@ const SK = (function () {
   function shade(c, t) { if (!F) return; const u = (t - F.t) / F.dur; if (u >= 1 || u < 0) { F = null; return; } const k = Math.min(1, F.on ? 1 : u * 9, (1 - u) * 4); c.globalAlpha = F.a * k; c.fillStyle = '#08060e'; c.fillRect(0, 0, c.canvas.width, c.canvas.height); c.globalAlpha = 1; }
 
   /* 一般的粒子：跟角色同樣大小的方格，剛噴出來是白熱的，之後才變成自己的顏色 */
-  function parts(c) { const w = c.canvas.width, h = c.canvas.height; for (const p of G.parts) { const k = p.t / p.life, [X, Y] = P2(p.x, p.y, p.z), s = Math.max(1, R(p.size * (1 - k * 0.6) * K * 1.55)); if (X < -4 || Y < -4 || X > w + 4 || Y > h + 4) continue; c.globalCompositeOperation = p.glow ? 'lighter' : 'source-over'; c.globalAlpha = 1 - k * k; c.fillStyle = p.glow && k < 0.16 ? '#ffffff' : p.color; c.fillRect(X - (s >> 1), Y - (s >> 1), s, s); } c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
+  function parts(c) { const w = c.canvas.width, h = c.canvas.height; for (const p of G.parts) { const k = p.t / p.life, [X, Y] = P2(p.x, p.y, p.z), s = Math.max(1, R(p.size * (1 - k * 0.6) * K * 1.55)); if (X < -4 || Y < -4 || X > w + 4 || Y > h + 4) continue; c.globalCompositeOperation = p.glow ? 'lighter' : 'source-over'; c.globalAlpha = 1 - k * k; c.fillStyle = p.glow && k < 0.16 ? '#ffffff' : p.color; const x = X - (s >> 1), y = Y - (s >> 1); if (s < 3) c.fillRect(x, y, s, s); else { c.fillRect(x + 1, y, s - 2, s); c.fillRect(x, y + 1, s, s - 2); if (!p.glow) { c.fillStyle = 'rgba(255,255,255,0.4)'; c.fillRect(x + 1, y + 1, 1, 1); } } } c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
 
   /* ================= 光影：場景本身暗一點，火把、熔岩、彈體、刀光、爆炸把周圍照亮 =================
      光的底圖是畫面的一半大小，格子釘在地上（鏡頭移動時不會閃），用「相乘」蓋上去；預警圈自己會發光，不會被壓暗 */
