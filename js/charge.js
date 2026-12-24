@@ -13,7 +13,7 @@ const CHG = (function () {
   const R = Math.round, K = PX.K, OUT = '#15101c', GOLD = '#ffd76a', P2 = (x, y, z) => [PX.ox + R(x * K), PX.oy + R((y - (z || 0)) * K)], px = (c, x, y, w, h, col) => { c.fillStyle = col; c.fillRect(R(x), R(y), Math.max(1, R(w)), Math.max(1, R(h))); };
   const add = c => { c.globalCompositeOperation = 'lighter'; }, nor = c => { c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; }, easeO = k => 1 - (1 - k) * (1 - k);
   const TAP = 0.17, MIN = 0.35, FULL = { sword: 0.75, bow: 0.7, spear: 0.75, fists: 0.6, shield: 1.05 }, NAME = { sword: '日輪斬', bow: '碎眼巨石', spear: '倒鉤綻放', fists: '銀臂貫星', shield: '歐恆的尖叫' }, HALF = 1.25;
-  const el = P => P.slots.special ? P.slots.special.def.god : 'none', col = P => P.slots.special ? GODS[P.slots.special.def.god].color : WEAPONS[P.weapon].color, haste = P => 1 + bv('ep_haste') / 200 + (P.mods.swift ? 0.2 : 0);
+  const el = P => P.slots.special ? P.slots.special.def.god : 'none', col = P => P.slots.special ? GODS[P.slots.special.def.god].color : WEAPONS[P.weapon].color, haste = P => 1 + bv('ep_haste') / 200 + (P.mods.swift ? 0.2 : 0) + (window.BT ? 0 : 0.1 * (SAVE.mirror.focus || 0));
 
   /* ================= 按鍵 ================= */
   function input(dt) {
@@ -54,7 +54,7 @@ const CHG = (function () {
         paint(c, p, t) { const [X, Y] = P2(p.x, p.y, 30), [gx, gy] = P2(p.x, p.y), q = R(r * K) + 2; c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(gx, gy, q, q * 0.4, 0, 0, TAU); c.fill(); for (let i = 1; i < 5; i++) { c.globalAlpha = 0.3 * (1 - i / 5); c.fillStyle = B[2]; c.beginPath(); c.arc(X - Math.cos(a) * i * 5, Y - Math.sin(a) * i * 5, q - i * 0.5, 0, TAU); c.fill(); } c.globalAlpha = 1; c.fillStyle = OUT; c.beginPath(); c.arc(X, Y, q + 1, 0, TAU); c.fill(); c.fillStyle = '#8a8276'; c.beginPath(); c.arc(X, Y, q, 0, TAU); c.fill(); c.fillStyle = '#b8b0a0'; c.beginPath(); c.arc(X - 1.5, Y - 2, q * 0.66, 0, TAU); c.fill(); for (let i = 0; i < 5; i++) { const w = t * 13 + i * 1.3; px(c, X + Math.cos(w) * q * 0.55 - 1, Y + Math.sin(w) * q * 0.55 - 1, 2, 2, i % 2 ? B[2] : '#5a5248'); } px(c, X - 3, Y - q * 0.6, 3, 1, '#ffffff'); } });
     },
     spear(P, a, pow, full, big, cl) {                        // 倒鉤綻放
-      P.move = 'rush'; P.swingDir = 1; P.finAt = G.t; const L = (full ? 440 : 320) * (P.mods.wide ? 1.2 : 1), cs = Math.cos(a), sn = Math.sin(a), B = HFX.PAL[el(P)], x0 = P.x, y0 = P.y, got = G.enemies.filter(e => !e.dead && !e.passive && e.state !== 'spawn' && !(e.inv > 0) && hitCircles(e).some(c => inLine(x0, y0, a, L, 62, c))); P.px = cs * 520; P.py = sn * 520;
+      P.move = 'rush'; P.swingDir = 1; P.finAt = G.t; const L = (full ? 440 : 320) * (P.mods.wide ? 1.2 : 1), cs = Math.cos(a), sn = Math.sin(a), B = HFX.PAL[el(P)], x0 = P.x, y0 = P.y, got = G.enemies.filter(e => !e.dead && (!e.passive || e.dummy) && e.state !== 'spawn' && !(e.inv > 0) && hitCircles(e).some(c => inLine(x0, y0, a, L, 62, c))); P.px = cs * 520; P.py = sn * 520;
       thrust(a, L, 62, 56 * pow, 'special', opt(a, { fx: 'rush', cut: 'ray', stop: 0.08, shake: 9, kick: 11, sfx: 'swC', kb: 90 })); Sfx.at('spear', P, 1.1); if (PX.on) for (let i = 1; i < 7; i++) BFX.dustWave(x0 + cs * L * i / 7, y0 + sn * L * i / 7, 34, { dust: B[1] }, 0.2 + i * 0.03);
       after(0.3, () => { for (const e of got) { if (e.dead && !e.boss) continue; const x = e.x, y = e.y, r = (full ? 112 : 84) * (big ? 1.4 : 1); for (const o of G.enemies) if (!o.dead && Math.hypot(o.x - x, o.y - y) < r + o.r) hitEnemy(o, (o === e ? 52 : 17) * pow, 'special', opt(Math.atan2(o.y - y, o.x - x) || 0, { cut: 'ray', kb: o === e ? 0 : 260 })); Sfx.at('barbs', e, 1.3); Sfx.at('thorn', e, 0.8); shake(8); hitstop(0.05); barbs(x, y, r, B); } });
     },
@@ -97,7 +97,7 @@ const CHG = (function () {
   /* 點一下：把盾擲出去，在敵人之間彈，再飛回手上；盾不在手上時不能格檔 */
   function toss(P, sp, big) {
     const n = sp.bounce + (big ? 2 : 0), d = sp.dmg * (big ? 1.6 : 1), a = P.aim, V = 1050, q = { x: P.x, y: P.y }, seen = new Set(), S = shieldSpr(HFX.look(P)); P.shOut = G.t + 3; P.shRm = G.room; P.move = 'bash'; Sfx.play('swB'); Sfx.at('spinaxe', P, 0.8); let left = n, tg = nearestEnemy(P, 640), back = false, ex = P.x + Math.cos(a) * 380, ey = P.y + Math.sin(a) * 380;
-    const next = () => { let b = null, bd = 380; for (const e of G.enemies) { if (e.dead || e.passive || e.state === 'spawn' || e.inv > 0 || seen.has(e)) continue; const v = Math.hypot(e.x - q.x, e.y - q.y); if (v < bd) { bd = v; b = e; } } return b; };
+    const next = () => { let b = null, bd = 380; for (const e of G.enemies) { if (e.dead || e.passive && !e.dummy || e.state === 'spawn' || e.inv > 0 || seen.has(e)) continue; const v = Math.hypot(e.x - q.x, e.y - q.y); if (v < bd) { bd = v; b = e; } } return b; };
     BFX.act({ x: q.x, y: q.y, dur: 3, upd(A, dt) {
       if (P.dead || G.P !== P) { A.dur = A.t; return; } const o = back ? P : tg && !tg.dead ? tg : { x: ex, y: ey }, D = Math.hypot(o.x - q.x, o.y - q.y) || 1, v = Math.min(D, V * (back ? 1.15 : 1) * dt); q.x += (o.x - q.x) / D * v; q.y += (o.y - q.y) / D * v; A.x = q.x; A.y = q.y; const an = Math.atan2(o.y - q.y, o.x - q.x); if (Math.random() < 0.6 && PX.on) BFX.bit({ k: 'streak', x: q.x, y: q.y, z: 26, vx: 0, vy: 0, g: 0, dr: 1, s: 2, col: pick(HFX.PAL[el(P)].slice(0, 3)), l: 0.22, p: 1 });
       for (const e of G.enemies) if (!e.dead && !seen.has(e) && hitCircles(e).some(c => Math.hypot(c.x - q.x, c.y - q.y) < c.r + 20)) { if (!hitEnemy(e, d * (back ? 0.6 : 1), 'special', { mv: 'spc', ang: an, kb: 190, final: true, cut: 'ray' })) continue; seen.add(e); Sfx.at('shellhit', e, 1); hitstop(0.045); shake(4); if (!back && e === tg || !back && !tg) { left--; const nx = left > 0 ? next() : null; if (nx) tg = nx; else { back = true; seen.clear(); seen.add(e); after(0.12, () => seen.delete(e)); } } }
@@ -108,12 +108,14 @@ const CHG = (function () {
   /* ================= 盾的樣子：四道金邊；攻擊祝福換盾緣、特技祝福換中央的石頭 ================= */
   const SP = {};
   function shieldSpr(L) {
-    const id = L.el + L.t + L.sp + L.md; if (SP[id]) return SP[id]; const m = L.m, r = m.wide ? 10 : 8, W = r * 2 + 9, c = document.createElement('canvas'); c.width = c.height = W; const x = c.getContext('2d'), o = W >> 1, B = L.el === 'none' ? ['#ffffff', '#f2dca0', '#d8a848', '#9a6a24', '#5a3a14'] : HFX.PAL[L.el], S = HFX.PAL[L.sp], D = (col, X, Y, w, h) => { x.fillStyle = col; x.fillRect(X, Y, w || 1, h || 1); };
+    const id = L.el + L.t + L.sp + L.md + (L.tp || 0) + (L.aw || 0); if (SP[id]) return SP[id]; const m = L.m, r = m.wide ? 10 : 8, W = r * 2 + 9, c = document.createElement('canvas'); c.width = c.height = W; const x = c.getContext('2d'), o = W >> 1, B = L.el === 'none' ? ['#ffffff', '#f2dca0', '#d8a848', '#9a6a24', '#5a3a14'] : HFX.PAL[L.el], S = HFX.PAL[L.sp], D = (col, X, Y, w, h) => { x.fillStyle = col; x.fillRect(X, Y, w || 1, h || 1); };
     for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const d = Math.hypot(i, j); if (d > r + 0.35) continue; const lt = (-i - j) / (r * 1.4); if (d > r - 1.6) D(lt > 0.45 ? B[1] : lt > -0.35 ? B[2] : B[3], o + i, o + j); else if (d > r - 2.6) D('#3a2414', o + i, o + j); else D(lt > 0.4 ? '#a8683a' : lt > -0.3 ? '#8a4e28' : '#6a381c', o + i, o + j); }
     for (const [i, j] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { D('#ffe29a', o + i * (r - 1) - (j ? 1 : 0), o + j * (r - 1) - (i ? 1 : 0), j ? 3 : 1, i ? 3 : 1); D('#c9973a', o + i * (r - 2) - (j ? 1 : 0), o + j * (r - 2) - (i ? 1 : 0), j ? 3 : 1, i ? 3 : 1); D('#fff6d0', o + i * r, o + j * r); if (m.wide) { D('#ffe29a', o + i * (r + 1) - (j ? 1 : 0), o + j * (r + 1) - (i ? 1 : 0), j ? 3 : 1, i ? 3 : 1); } }   // 四道金邊
     for (let k = 0; k < 3; k++) for (let q = 0; q < 6; q++) { const a = k * TAU / 3 + q * 0.42, d = 2 + q * (r - 5) / 6; D(q < 3 ? '#e8b85a' : '#ffe29a', o + R(Math.cos(a) * d), o + R(Math.sin(a) * d)); }   // 三曲旋紋
     D(L.sp === 'none' ? '#d8dfe8' : S[2], o - 1, o - 1, 3, 3); D(L.sp === 'none' ? '#ffffff' : S[0], o - 1, o - 1); D(L.sp === 'none' ? '#8a96a8' : S[3], o + 1, o + 1); for (let i = 0; i < L.t; i++) { const a = -Math.PI / 4 + i * Math.PI / 2; D(B[0], o + R(Math.cos(a) * (r - 1)), o + R(Math.sin(a) * (r - 1))); }
     if (m.leech) for (let i = 0; i < 12; i++) { const a = i / 12 * TAU + 0.13; D(i % 2 ? '#ff3a58' : '#c01834', o + R(Math.cos(a) * (r + 1)), o + R(Math.sin(a) * (r + 1))); } if (m.big) for (let k = 0; k < 3; k++) { const y = o - 3 + k * 3; for (let i = -3; i <= 3; i++) D('#bfeaff', o + i, y + R(Math.sin(i * 1.4 + k))); } if (m.swift) for (const s of [-1, 1]) { D('#e8f8ff', o + s * (r + 1), o - 3, 1, 2); D('#e8f8ff', o + s * (r + 2), o - 1, 1, 3); D('#e8f8ff', o + s * (r + 1), o + 3, 1, 2); }
+    if (L.tp) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const d = Math.hypot(i, j); if (L.el === 'none' ? d > r + 0.35 || d <= r - 1.6 : d > r - 1.6 || d <= r - 2.6) continue; let q = Math.atan2(i, -j) / TAU; if (q < 0) q++; if (q < L.tp / 5) D((-i - j) / (r * 1.4) > 0.2 ? '#fffbe0' : (-i - j) / (r * 1.4) > -0.5 ? '#ffe070' : '#e8a838', o + i, o + j); }   // 淬鍊：盾緣從上方開始，一級亮起五分之一圈
+    if (L.aw) { D('#ffffff', o - 1, o - 1, 3, 3); for (const [i, j] of [[0, -3], [3, 0], [0, 3], [-3, 0]]) D('#fff3a0', o + i, o + j); }                                             // 覺醒：盾心亮起來
     return SP[id] = PX.outline ? PX.outline(c, OUT) : c;
   }
   const pul = (q, a, b) => q < a || q > b ? 0 : Math.sin((q - a) / (b - a) * Math.PI);
@@ -139,5 +141,5 @@ const CHG = (function () {
   }
   /* 蓄力時武器往後拉：回傳武器的角度 */
   const hold = (P, a, flip) => { const u = Math.min(1, P.chg.k * 2.2), s = flip ? -1 : 1, sh = Math.sin(G.t * 46) * 0.05 * P.chg.k; return P.weapon === 'spear' ? [a + Math.PI / 2 + sh, -9 * u] : [a + Math.PI / 2 - s * 2.5 * u + sh, 0]; };
-  return { input, slow, guard, toss, over, hold, hands, shieldSpr, NAME, FULL, MIN, fire };
+  return { input, slow, guard, toss, over, hold, hands, shieldSpr, barbs, NAME, FULL, MIN, fire };
 })();

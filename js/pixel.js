@@ -553,10 +553,11 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     hazTall(c, t, list); terrainTall(c, t, list); PXS.tall(c, t, list); PMV.tall(c, t, list);
     for (const o of room.objs) list.push({ y: o.y, f: () => {
       const [x, y] = P2(o.x, o.y);
-      if (o.kind === 'npctalk') return;
+      if (o.kind === 'npctalk' || o.kind === 'hall') return;
       if (o.kind === 'merchant') { shadow(c, x, y + 1, 30); const f = PROPS.fr(t, 2, 6), s = Q.puca[Math.floor(t * 2.5) % 2]; PROPS.put(c, PROPS.stallB(f), x, y - 4); glowPx(c, x + 27, y - 30, 15, '#ffcf6a'); blit(c, s, [0, 0, s.width, s.height], x, y, 1, false, 1, 1); PROPS.put(c, PROPS.stallF(f), x, y + 3); }   // 棚子和貨架在牠後面、商品擺在前面
       else propPx(c, o, x, y, t);
     } });
+    for (const o of room.decor || []) list.push({ y: o.y, f: () => { const [x, y] = P2(o.x, o.y); o.paint(c, x, y, t, o); } });   // 大廳的擺設（hall.js）
     for (const e of G.enemies) {
       if (e.hidden || e.pmh) { if (e.pmh) now.add(e); continue; }   // 普卡在攤子上時由攤子畫
       now.add(e); e._px = { form: e.form, def: e.def, hitAng: e.hitAng, hitCol: e.hitCol, phase: e.phase, mounted: e.mounted, last: e.last, fled: e.fled || e.passive, fell: e.fell, _wr: e._wr, kind: e.kind, x: e.x, y: e.y, r: e.r, t: e.t, facing: e.facing, elite: e.elite, mini: e.mini, boss: e.boss, moving: false, state: 'active', alpha: 1, flash: 0 };
@@ -569,11 +570,11 @@ sluagh: { H: 24, bw: 8, hw: 8, hh: 7, leg: 6, up: 5, belt: 0, outlineCol: '#1230
     for (const p of G.projs) list.push({ y: p.y, f: () => p.paint ? p.paint(c, p, t) : p.from === 'p' ? p.kind === 'rift' ? HFX.flock(c, p.x, p.y, p.r, t, Math.min(1, p.life * 3)) : HFX.proj(c, p, t) : SHOT.enemy(c, p, t) });
     for (const z of G.zones) if (z.from === 'p' && z.kind === 'rift') list.push({ y: z.y, f: () => HFX.flock(c, z.x, z.y, z.r, t, Math.min(1, z.t * 5, (z.dur - z.t) * 3)) });
     for (const l of G.lobs) list.push({ y: l.y1, f: () => { const k = l.t / l.dur, [x, y] = P2(lerp(l.x0, l.x1, k), lerp(l.y0, l.y1, k), Math.sin(k * Math.PI) * (l.h || 190) + lerp(l.z0 || 20, 20, k)); if (l.draw) { const g = P2(lerp(l.x0, l.x1, k), lerp(l.y0, l.y1, k)); shadow(c, g[0], g[1], 9); l.draw(c, x, y, k); return; } const q = Math.max(0, k - 0.06), [x2, y2] = P2(lerp(l.x0, l.x1, q), lerp(l.y0, l.y1, q), Math.sin(q * Math.PI) * (l.h || 190) + lerp(l.z0 || 20, 20, q)); SHOT.lob(c, x, y, l, k, x2, y2); } });   // 拋射物：發光的彈體，沿著拋物線拖一道尾巴
-    list.push({ y: P.y, f: () => { const hp = CL.heroPose(P, t) || SK.body(P); P._air = hp && hp.z > 3; if (P._air) { const [X, Y] = P2(P.x, P.y); shadow(c, X, Y, Math.max(3, 6 - hp.z * 0.04)); } if (hp) { const [X, Y] = P2(P.x, P.y), q = hp.sq || 1, w = 1 / Math.sqrt(q); c.save(); c.transform(w, 0, -hp.ln, q, X - X * w + hp.ln * Y, Y - Y * q - hp.z); } drawPlayer(c, P, t); if (hp) c.restore(); CL.heroOver(c, P, t); CHG.over(c, P, t); } });   // 被打中時整個人往後仰、重擊會離地
+    if (!P.gone) list.push({ y: P.y, f: () => { const hp = CL.heroPose(P, t) || SK.body(P); P._air = hp && hp.z > 3; if (P._air) { const [X, Y] = P2(P.x, P.y); shadow(c, X, Y, Math.max(3, 6 - hp.z * 0.04)); } if (hp) { const [X, Y] = P2(P.x, P.y), q = hp.sq || 1, w = 1 / Math.sqrt(q); c.save(); c.transform(w, 0, -hp.ln, q, X - X * w + hp.ln * Y, Y - Y * q - hp.z); } drawPlayer(c, P, t); if (hp) c.restore(); CL.heroOver(c, P, t); CHG.over(c, P, t); } });   // 被打中時整個人往後仰、重擊會離地
     PX.tick(G.enemies.some(e => !e.passive) ? 4 : 9);
     DV.list(list, c, t); list.sort((p, q) => p.y - q.y); for (const it of list) { it.f(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
     { const P = G.P, big = e => e && !e.dead && !e.hidden && e.anim !== 'vanish' && (e.z || 0) < 12 && bodyOf(e) && e.y > P.y && (e.y - P.y) * K < 118 && Math.abs(e.x - P.x) * K < 100; if (P._ft === t && !P.dead && (big(G.boss) || big(G.boss && G.boss.tw) || big(G.mini))) { const s = Q.cael[P._fi]; c.save(); c.globalAlpha = 0.6; c.translate(P._fx, 0); if (P._ff) c.scale(-1, 1); c.drawImage(s, -(s.width >> 1), P._fy - s.height); c.restore(); } }   // 站在巨龍身後時，隔著翅膀也看得見自己
-    SK.light(c, t); DUEL.arcs(c); DUEL.mark(c, t); HFX.draw(c, t); SK.parts(c); PXS.over(c, t); PMV.over(c, t); JX.warn(c, t); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+    SK.light(c, t); DUEL.arcs(c); DUEL.mark(c, t); HFX.draw(c, t); SK.parts(c); PXS.over(c, t); PMV.over(c, t); JX.warn(c, t); if (room.hub) HALL.over(c, t); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
   };
   PX.sheet = function (k) {                                  // 測試用：所有程式繪製的角色（站立與跑步各一格）
     const names = Object.keys(Q), c = mk(names.length * 44 * k / 2 | 0, 2 * 62 * k), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.fillStyle = '#2a3a34'; x.fillRect(0, 0, c.width, c.height);

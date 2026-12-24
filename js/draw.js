@@ -72,6 +72,10 @@ function drawIcon(c, type, x, y, s, col) {
     case 'door': c.lineWidth = 3; c.beginPath(); c.moveTo(-7, 11); c.lineTo(-7, -6); c.moveTo(7, 11); c.lineTo(7, -6); c.moveTo(-10, -8); c.lineTo(10, -8); c.stroke(); break;
     case 'dash': c.lineWidth = 3; c.beginPath(); c.moveTo(-9, -8); c.lineTo(-1, 0); c.lineTo(-9, 8); c.moveTo(1, -8); c.lineTo(9, 0); c.lineTo(1, 8); c.stroke(); break;
     case 'hand': c.lineWidth = 3; c.beginPath(); c.moveTo(0, 10); c.lineTo(0, -8); c.moveTo(-7, -1); c.lineTo(0, -9); c.lineTo(7, -1); c.stroke(); break;
+    case 'talk': c.beginPath(); c.roundRect(-11.5, -10.5, 23, 15.5, 5.5); c.fill(); poly(c, [[-5, 3.5], [3, 3.5], [-7, 12]]); c.fillStyle = dk; for (const q of [-5.4, 0, 5.4]) circ(c, q, -2.8, 1.9); break;
+    case 'book': poly(c, [[-0.8, -6], [-12, -9.5], [-12, 7.5], [-0.8, 11]]); poly(c, [[0.8, -6], [12, -9.5], [12, 7.5], [0.8, 11]]); c.strokeStyle = dk; c.lineWidth = 1.5; c.beginPath(); for (const s of [-1, 1]) for (const q of [-3.4, 0.6, 4.6]) { c.moveTo(s * 3.4, q + 0.6); c.lineTo(s * 9.4, q - 1.4); } c.stroke(); break;
+    case 'anvil': poly(c, [[-12.5, -8.5], [8, -8.5], [13, -6.5], [8, -1.5], [3.4, 0], [3.4, 4.5], [8.5, 10.5], [-8.5, 10.5], [-3.4, 4.5], [-3.4, 0], [-9, -2.5]]); break;
+    case 'stone': poly(c, [[-7.5, 12], [-8.5, -3], [-4, -11], [3, -12.5], [8.5, -5], [8, 12]]); c.strokeStyle = dk; c.lineWidth = 1.7; c.beginPath(); spiralPath(c, 0, -3.4, 5, 0.8, 1.5, 0.4, 1); c.stroke(); c.beginPath(); c.moveTo(-5.4, 6); c.lineTo(5.4, 4.4); c.moveTo(-5.4, 9); c.lineTo(5.4, 7.6); c.stroke(); break;
     case 'pause': c.fillRect(-6, -8, 4, 16); c.fillRect(2, -8, 4, 16); break;
     case 'cauldron': c.beginPath(); c.moveTo(-10, -2); c.bezierCurveTo(-11, 12, 11, 12, 10, -2); c.closePath(); c.fill(); c.fillRect(-11.5, -5, 23, 3.4); c.fillRect(-8, 8, 2.6, 4.5); c.fillRect(5.4, 8, 2.6, 4.5); c.lineWidth = 1.7; c.beginPath(); spiralPath(c, 0, -9.5, 3.2, 0.5, 1, 0, 1); c.stroke(); break;
   }
@@ -555,10 +559,11 @@ function bar(c, x, y, w, h, k, col, back = 'rgba(0,0,0,0.6)', g = 0, st = 'mini'
 function text(c, s, x, y, size, col, align = 'left', weight = 700) { c.font = `${weight} ${size}px ${FONT}`; c.textAlign = align; c.textBaseline = 'middle'; c.lineWidth = Math.max(3, size * 0.18); c.strokeStyle = 'rgba(0,0,0,0.75)'; c.strokeText(s, x, y); c.fillStyle = col; c.fillText(s, x, y); }
 function drawHUD(t) {
   const c = ctx, P = G.P, run = G.run, vw = G.vw, vh = G.vh, u = clamp(Math.min(vw, vh) / 420, 0.85, 1.25), top = G.safeTop + 12 * u, L = 14 * u + G.safeLeft;
-  setScreen();
+  setScreen(); const px2 = PX.on;
+  bars: { if (HALL.on()) { HALL.hud(c, t, u, top, L); break bars; }   // 大廳：不看血條，看帶回來的東西
   // 生命
   const hw = Math.min(210 * u, vw * 0.46);
-  const px2 = PX.on, low = P.hp / P.maxHp < 0.3, hx = px2 ? L + 17 * u : L; if (!px2) bar(c, L, top, hw, 15 * u, P.hp / P.maxHp, low ? '#ff3a3a' : '#e0453f'); P.hpG = P.hp >= (P.hpG === undefined ? P.hp : P.hpG) ? P.hp : G.hurtFlash > 0.25 ? P.hpG : Math.max(P.hp, P.hpG - P.maxHp * 0.012);
+  const low = P.hp / P.maxHp < 0.3, hx = px2 ? L + 17 * u : L; if (!px2) bar(c, L, top, hw, 15 * u, P.hp / P.maxHp, low ? '#ff3a3a' : '#e0453f'); P.hpG = P.hp >= (P.hpG === undefined ? P.hp : P.hpG) ? P.hp : G.hurtFlash > 0.25 ? P.hpG : Math.max(P.hp, P.hpG - P.maxHp * 0.012);
   if (px2) { const beat = low ? 0.5 + 0.5 * Math.sin(t * 7) : 0; HUD.bar(c, hx, top + u, L + hw - hx, 14 * u, P.hp / P.maxHp, low ? (beat > 0.5 ? '#ff5a4a' : '#e02a2a') : '#d83a36', { s: 'hero', g: P.hpG / P.maxHp, nt: 25 / P.maxHp }); HUD.badge(c, L + 10 * u, top + 8 * u, 14 * u, null, HUD.BRZ, { w: 3, rope: 9, fill: low ? '#5a1018' : '#123026', a: 1 }); HUD.put(c, HUD.heart(), L + 10 * u, top + 8.6 * u - (beat > 0.6 ? 1 : 0)); }
   else if (P.hpG > P.hp) { c.fillStyle = '#ffe9b0'; c.fillRect(L + hw * clamp(P.hp / P.maxHp, 0, 1), top, hw * clamp((P.hpG - P.hp) / P.maxHp, 0, 1), 15 * u); }
   if (P.sh > 0) { const w = hw * Math.min(1, P.sh / P.maxHp); c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(L, top - 5 * u, Math.max(w, hw * DV.cap() / P.maxHp), 4 * u); c.fillStyle = G.t - (P.shH || -9) < 0.15 ? '#ffffff' : '#c2ccda'; c.fillRect(L, top - 5 * u, w, 4 * u); c.fillStyle = '#ffffff'; c.fillRect(L, top - 5 * u, w, 1.4 * u); text(c, '盾 ' + Math.ceil(P.sh), L + hw + 6 * u, top + 8 * u, 11 * u, '#d4deea', 'left'); }   // 銀盾
@@ -596,6 +601,7 @@ function drawHUD(t) {
     text(c, boss.def.name, vw / 2, by - 13 * u, 15 * u, '#ffe9d0', 'center', 900);
     BFX.drawName(c, vw / 2, by + 30 * u, u);             // 正在出的招式
   }
+  }
   // 小首領頭上的台詞泡泡
   for (const s of G.says || []) {
     const e = s.e; if (!e.dead) { s.x = e.x; s.y = e.y; } if (s.t > s.dur) continue;
@@ -619,7 +625,7 @@ function drawHUD(t) {
   for (const n of G.notices) { c.globalAlpha = n.t < 0.2 ? n.t * 5 : n.t > 2 ? 1 - (n.t - 2) / 0.6 : 1; text(c, n.text, vw / 2, ny - Math.min(1, n.t * 4) * 8, 17 * u, n.color, 'center', 900); ny += 26 * u; }
   c.globalAlpha = 1;
   // 互動提示
-  if (G.interact && !G.paused) {
+  if (G.interact && !G.paused && !HALL.card(c, u, t)) {
     const lab = (Input.touch ? '' : '［E］ ') + G.interact.label; c.font = `700 ${15 * u}px ${FONT}`; const cut = lab.indexOf('（'), two = cut > 0 && c.measureText(lab).width + 30 * u > vw - 16, L = two ? [lab.slice(0, cut), lab.slice(cut + 1).replace(/）$/, '')] : [lab], yy = vh * 0.72, h = two ? 54 : 34;   // 太長就把括號裡的說明放到第二行
     let s2 = 13; if (two) { c.font = `700 ${13 * u}px ${FONT}`; s2 = Math.min(13, 13 * (vw - 40 * u) / c.measureText(L[1]).width); } c.font = `700 ${15 * u}px ${FONT}`; const w = Math.min(vw - 8, Math.max(...L.map((q, i) => c.measureText(q).width * (i ? s2 / 15 : 1))) + 30 * u);
     if (px2) HUD.panel(c, vw / 2 - w / 2, yy - h / 2 * u, w, h * u, '#d8a94a'); else { c.fillStyle = 'rgba(8,5,14,0.84)'; c.beginPath(); c.roundRect(vw / 2 - w / 2, yy - h / 2 * u, w, h * u, 17 * u); c.fill(); c.strokeStyle = 'rgba(255,215,106,0.7)'; c.lineWidth = 1.5; c.stroke(); }

@@ -58,18 +58,23 @@ const UI = {
   hide() { this.el.classList.remove('on'); this.el.innerHTML = ''; this.open = false; this.on = {}; this.screen = ''; Input.clear(); },
   img(type, col, cls = 'ic') { return `<img class="${cls}" alt="" src="${iconURL(type, col)}">`; },
 
+  /* 各個畫面的「返回」：人在大廳就回大廳，否則回標題 */
+  home() { if (HALL.on()) HALL.back(); else this.menu(); },
+  homeName: () => HALL.on() ? '大廳' : '主選單',
+
   /* ----- 主選單 ----- */
   menu() {
     fixRunes(); const s = SAVE, w = WEAPONS[s.weapon], wins = s.stats.wins, ks = s.keepsake && s.gifts[s.keepsake] ? KS_BY[s.keepsake] : null;
     const cp = cpInfo(); fixGeasa(); fateCheck(); const fu = fateUnclaimed(), gt = geisTotal(s.geis);
-    const talked = Story.seen('intro'), book = `<button class="btn" data-act="fates">${this.img('triskele', '#c9a8ff')}預言之書${fu ? '<em class="dot"></em>' : ''}</button>`;
+    const talked = Story.seen('intro'), hall = talked && s.stats.runs > 0 && !PX.failed, book = `<button class="btn" data-act="fates">${this.img('triskele', '#c9a8ff')}預言之書${fu ? '<em class="dot"></em>' : ''}</button>`;
     this.show('menu', `
       <div class="logo"><div class="crest">${this.img('triskele', '#f2c14a', 'crest-ic')}</div><h1>HADIS</h1><h2>彼世歸途</h2></div><div class="art"></div><p class="tag">倒在戰場上的你，在妖精塚深處醒來。<br>穿過迷霧與佛摩爾的黑塔，殺回人間。</p><div class="knot"></div>
       <div class="res"><span>${this.img('dark', '#c08bff')}<b>${s.dark}</b> 歐甘石</span><span>${this.img('key', '#cfe6ff')}<b>${s.keys}</b> 銀枝</span><span>${this.img('rune', '#8fe0c8')}<b>${runeTotal(s.rune)}</b> 盧恩</span></div>
-      ${cp ? `<button class="btn primary" data-act="resume">繼續歸途<small>${cp.text}　·　${cp.weapon}</small></button><button class="btn" data-act="start">重新出發<small>${w.name}${ks ? '　·　' + ks.name : ''}</small></button>` : `<button class="btn primary" data-act="start">踏上歸途<small>${w.name}${ks ? '　·　' + ks.name : ''}</small></button>`}
+      ${hall ? `${cp ? `<button class="btn primary" data-act="resume">繼續歸途<small>${cp.text}　·　${cp.weapon}</small></button>` : ''}<button class="btn ${cp ? '' : 'primary'}" data-act="hall">走進大廳${HALL.news() ? '<em class="dot"></em>' : ''}<small>升級、換武器、找人聊聊，再從大門出發</small></button><button class="btn" data-act="start">直接出發<small>${w.name}${ks ? '　·　' + ks.name : ''}</small></button>
+      <div class="row tight"><button class="btn ghost" data-act="codex">圖鑑</button><button class="btn ghost" data-act="settings">設定</button><button class="btn ghost" data-act="help">操作說明</button></div>` : `${cp ? `<button class="btn primary" data-act="resume">繼續歸途<small>${cp.text}　·　${cp.weapon}</small></button><button class="btn" data-act="start">重新出發<small>${w.name}${ks ? '　·　' + ks.name : ''}</small></button>` : `<button class="btn primary" data-act="start">踏上歸途<small>${w.name}${ks ? '　·　' + ks.name : ''}</small></button>`}
       <div class="row tight"><button class="btn" data-act="weapons">${this.img('attack', '#ffe9b0')}神器庫</button><button class="btn" data-act="mirror">${this.img('cauldron', '#c08bff')}大釜</button>${Story.seen('intro') ? `<button class="btn" data-act="ks">${this.img('rune', '#8fe0c8')}信物${ksCanGift() ? '<em class="dot"></em>' : ''}</button>` : ''}</div>
       <div class="row tight">${talked ? `<button class="btn" data-act="talk">${portraitAvatar('dagda', 's')}達格達${Story.hubNext() ? '<em class="dot"></em>' : ''}</button>` : ''}<button class="btn" data-act="codex">${this.img('triskele', '#a8e8c0')}遊戲圖鑑</button>${talked ? book : ''}</div>
-      <div class="row">${wins > 0 ? `<button class="btn ghost" data-act="geasa">誓禁${gt ? '　' + gt : ''}</button>` : ''}<button class="btn ghost" data-act="settings">設定</button><button class="btn ghost" data-act="help">操作說明</button></div>
+      <div class="row">${wins > 0 ? `<button class="btn ghost" data-act="geasa">誓禁${gt ? '　' + gt : ''}</button>` : ''}<button class="btn ghost" data-act="settings">設定</button><button class="btn ghost" data-act="help">操作說明</button></div>`}
       <p class="stats">出征 ${s.stats.runs} 次　·　逃脫 ${wins} 次　·　最深抵達第 ${s.stats.best} 間　·　擊殺 ${s.stats.kills}</p>
       <p class="tip">${pick(TIPS)}</p>`, {
       resume: () => { const go = () => { Sfx.init(); Sfx.play('boon'); if (!cpResume()) this.menu(); }; if (PX.ready || PX.failed) go(); else { this.show('load', '<h2>彼世歸途</h2><p class="tip">正在載入像素素材……</p>'); PX.wait(go); } },
@@ -79,6 +84,7 @@ const UI = {
         const go = () => { if (!SAVE.seenHelp) { SAVE.seenHelp = true; saveGame(); this.help(true); } else startRun(); };
         if (!Story.seen('intro')) { this.hide(); Story.play(SCRIPT.intro, () => { Story.mark('intro'); go(); }); } else go();
       },
+      hall: () => { Sfx.init(); Sfx.play('door'); HALL.enter('walk'); },
       talk: () => { Sfx.init(); this.hide(); Story.talkDagda(() => this.menu()); },
       codex: () => this.codex(), ks: () => this.keepsakes(),
       settings: () => this.settings(() => this.menu()),
@@ -96,16 +102,18 @@ const UI = {
       <h4>戰鬥技巧</h4>
       <ul class="tips"><li><b>蓄力攻擊</b>　按住特技，腳下的圈縮到底就是蓄滿；閃光的那一瞬間放開，傷害再 +30%</li><li><b>格檔</b>　拿盾時按住特技舉盾，擋得住正面的攻擊（地上的火與陷阱擋不住）；剛舉起就擋到，會把攻擊彈開</li><li><b>突進攻擊</b>　衝刺途中或剛衝完時按攻擊，每把武器都有一招</li><li><b>看破</b>　衝刺剛好穿過敵人的攻擊，時間會變慢，下一擊傷害 +50%</li><li><b>取消收招</b>　攻擊後不必等動作做完，隨時可以衝刺</li><li><b>撞牆與撞人</b>　把敵人打飛到牆上或別的敵人身上，會再受傷並暈住</li><li><b>打斷</b>　敵人起手時打中就能中斷牠；身體亮橘邊的招式打不斷，要閃</li><li><b>破綻</b>　敵人出完招喘氣時，受到的傷害 +25%</li><li><b>破勢與處決</b>　首領血條下的金色細條打滿，牠會跪倒；這時靠近按攻擊，發動處決</li><li><b>拼刀</b>　敵人揮下來的瞬間出手，兩把武器會互相彈開，不會受傷</li><li><b>斬落</b>　近身武器揮到飛來的箭與飛刀，會把它斬成兩截</li></ul>
       <h4>流程</h4>
-      <p class="para">清空房間裡的敵人 → 領取獎勵 → 從門上的圖示挑選下一間的獎勵。每一層有 ${ROOMS_PER_BIOME} 個房間：第 4 間是岔路（試煉、機關長廊、聖泉、邂逅），倒數第二間是營火，最後一間是首領。倒下後會回到這裡，但<b>歐甘石</b>與<b>銀枝</b>會保留：歐甘石可在達格達的大釜換取永久強化，銀枝能喚醒新的神器。</p>
+      <p class="para">清空房間裡的敵人 → 領取獎勵 → 從門上的圖示挑選下一間的獎勵。每一層有 ${ROOMS_PER_BIOME} 個房間：第 4 間是岔路（試煉、機關長廊、聖泉、邂逅），倒數第二間是營火，最後一間是首領。倒下後會在達格達的大廳醒來，<b>歐甘石</b>與<b>銀枝</b>都會保留。</p>
+      <h4>達格達的大廳</h4>
+      <ul class="tips"><li><b>大釜</b>　用歐甘石換永久強化</li><li><b>石座</b>　走過去就能換神器，沒喚醒的要用銀枝</li><li><b>爐子</b>　替神器淬鍊，每一級武器都會多長一截金邊；到第三級可以覺醒</li><li><b>信物架、預言之書、誓禁石</b>　送禮、領賞、加難度</li><li><b>木人</b>　試招，會算每秒傷害</li><li>頭上有<b>金色驚嘆號</b>的可以升級或領賞，<b>三個點</b>的有話想說；從<b>大門</b>出發</li></ul>
       <p class="tip">像素素材：0x72「DungeonTileset II」（CC0）</p>
-      <button class="btn primary" data-act="ok">${thenStart ? '出發' : '返回'}</button>`, { ok: () => thenStart ? startRun() : this.menu() });
+      <button class="btn primary" data-act="ok">${thenStart ? '出發' : '返回'}</button>`, { ok: () => thenStart ? startRun() : this.home() });
   },
   /* 圖鑑只讀取遊戲資料。試算與瀏覽位置都留在這次開啟的畫面中。 */
-  powerCodex(section, { characters, god, origin = '主選單', restore, startId } = {}) {
+  powerCodex(section, { characters, god, origin = UI.homeName(), restore, startId } = {}) {
     const player = restore ? G.P : null;
     const top = this.el.firstChild.scrollTop;
     const back = () => {
-      if (!restore) return this.menu();
+      if (!restore) return this.home();
       restore();
       this.el.firstChild.scrollTop = top;
       this.el.querySelector('[data-act=library]')?.focus({ preventScroll: true });
@@ -218,14 +226,14 @@ const UI = {
       : '<span class="cx-lock" role="img" aria-label="尚未相遇" title="尚未相遇"></span>').join('');
     const faces = [...PT_FRAMES].map(key => `<button data-act="face" data-ex="${key}"><span></span>${labels[key]}</button>`).join('');
     const toList = () => this.codexList(id, ex, listTop || 0);
-    const back = listTop === null ? () => this.menu() : toList;
+    const back = listTop === null ? () => this.home() : toList;
     const step = amount => select(known[(known.indexOf(id) + amount + known.length) % known.length]);
     const single = known.length === 1 ? 'disabled' : '';
     this.show('codex', `
       <div class="cx-bar">
-        <button data-act="back">‹ ${listTop === null ? '主選單' : '人物列表'}</button>
+        <button data-act="back">‹ ${listTop === null ? UI.homeName() : '人物列表'}</button>
         <h3>遊戲圖鑑</h3>
-        <button data-act="switch">${listTop === null ? '人物列表' : '主選單'}</button>
+        <button data-act="switch">${listTop === null ? '人物列表' : UI.homeName()}</button>
       </div>
       ${codexTabs('characters')}
       <div class="cx-stage">
@@ -242,7 +250,7 @@ const UI = {
         </div>
       </div>
       <div class="cx-roster" role="group" aria-label="切換角色">${roster}</div>`, {
-      back, resume: back, switch: listTop === null ? toList : () => this.menu(),
+      back, resume: back, switch: listTop === null ? toList : () => this.home(),
       shelf: d => {
         if (d.section !== 'characters') this.powerCodex(d.section, { god: id, characters: () => this.codex(id, ex, listTop) });
       },
@@ -297,11 +305,11 @@ const UI = {
       return `<button class="item cx" data-act="see" data-id="${who}" style="--c:${cs.color}">${portraitAvatar(who, 'n', 'av big')}<div class="info"><b>${cs.name}</b><span class="sub">${cs.title}${progress}</span><p>${cs.bio}</p></div></button>`;
     }).join('');
     const back = () => this.codex(id, ex);
-    this.show('list', `<div class="cx-bar"><button data-act="back">‹ 立繪圖鑑</button><h3>人物誌</h3><button data-act="menu">主選單</button></div>
+    this.show('list', `<div class="cx-bar"><button data-act="back">‹ 立繪圖鑑</button><h3>人物誌</h3><button data-act="menu">${UI.homeName()}</button></div>
       ${codexTabs('characters')}
       <p class="para c">點選已相遇的角色，查看立繪、切換表情或重播台詞。</p>
       <div class="items">${rows}</div><button class="btn" data-act="back">返回立繪圖鑑</button>`, {
-      back, resume: back, menu: () => this.menu(),
+      back, resume: back, menu: () => this.home(),
       shelf: d => {
         if (d.section === 'characters') return back();
         const top = this.el.firstChild.scrollTop;
@@ -329,12 +337,12 @@ const UI = {
     });
   },
   /* 從列表點開立繪，左右切換只瀏覽、不變更裝備或消耗符石。 */
-  inspectItem(start) {
-    const weapon = !!WEAPONS[start], top = this.el.firstChild.scrollTop;
+  inspectItem(start, leave) {
+    const weapon = !!WEAPONS[start], top = this.el.firstChild ? this.el.firstChild.scrollTop : 0;
     const order = weapon ? WEAPON_ORDER : KEEPSAKES.filter(k => Story.met(k.who)).map(k => k.who);
     if (!order.includes(start)) return;
     const back = () => {
-      if (weapon) this.weapons(); else this.keepsakes();
+      if (leave) return leave(); if (weapon) this.weapons(); else this.keepsakes();
       this.el.firstChild.scrollTop = top;
       this.el.querySelector(`.relic-thumb[data-id="${start}"]`)?.focus({ preventScroll: true });
     };
@@ -343,7 +351,7 @@ const UI = {
       let info;
       if (w) {
         const state = SAVE.weapon === id ? '已裝備' : SAVE.weapons[id] ? '已喚醒' : `喚醒需 ${w.cost} 銀枝`;
-        info = `<div class="relic-source">${w.tag}</div><p>${w.info}</p><small>${state}</small>`;
+        const f = FORGE.get(id); info = `<div class="relic-source">${w.tag}</div><p>${w.info}</p>${f.t || f.a ? `<p>淬鍊 ＋${f.t}：攻擊與特技傷害 +${f.t * TEMPER.per}%${f.a ? `<br>覺醒．${AWK[id].name}：${AWK[id].desc}` : ''}</p>` : ''}<small>${state}</small>`;
       } else {
         const level = SAVE.gifts[id] || 0, rn = RUNES[k.rune];
         const ranks = k.v.map((v, i) => `<li class="${level === i + 1 ? 'current' : ''}"><b>第 ${i + 1} 級</b>${k.desc(v)}</li>`).join('');
@@ -422,8 +430,8 @@ const UI = {
     const chips = KEEPSAKES.filter(k => bag[k.rune]).map(k => `<span style="--c:${CAST[k.who].color}">${img('rune:' + k.rune, CAST[k.who].color)}<b>${bag[k.rune]}</b> ${RUNES[k.rune].name}</span>`).join('');
     this.show('keepsakes', `<h3>盧恩信物</h3><p class="para c">贈送符石換取信物，出發前可佩戴一件。<br>點選插畫可放大查看各級效果。</p>
       <div class="res bag">${chips || '<span>手上還沒有符石</span>'}</div>${groups}<button class="btn" data-act="back">返回</button>`, {
-      back: () => this.menu(),
-      inspect: d => this.inspectItem(d.id), resume: () => this.menu(),
+      back: () => this.home(),
+      inspect: d => this.inspectItem(d.id), resume: () => this.home(),
       wear: d => { SAVE.keepsake = d.id; saveGame(); Sfx.play('select'); back(); },
       gift: d => {
         const k = KS_BY[d.id], r = SAVE.gifts[d.id] || 0, cost = RUNE_COST[r]; if (r >= 3 || (SAVE.rune[k.rune] || 0) < cost) { Sfx.play('deny'); return; }
@@ -442,8 +450,8 @@ const UI = {
       return `<div class="item weapon-card ${cur ? 'cur' : ''} ${own ? '' : 'locked'}" style="--c:${w.color}">${itemArt(id)}<div class="info"><b>${w.name}</b><span class="sub">${w.tag}</span><p>${w.info}</p></div><div class="act">${act}</div></div>`;
     }).join('');
     this.show('armory', `<h3>神器庫</h3><p class="para c">以銀枝喚醒武具，點選插畫放大查看。</p><div class="res"><span>${this.img('key', '#cfe6ff')}<b>${SAVE.keys}</b> 銀枝</span></div><div class="items">${cards}</div><button class="btn" data-act="back">返回</button>`, {
-      back: () => this.menu(),
-      inspect: d => this.inspectItem(d.id), resume: () => this.menu(),
+      back: () => this.home(),
+      inspect: d => this.inspectItem(d.id), resume: () => this.home(),
       equip: d => { SAVE.weapon = d.id; saveGame(); Sfx.play('select'); this.weapons(); },
       unlock: d => { const w = WEAPONS[d.id]; if (SAVE.keys < w.cost) { Sfx.play('deny'); return; } SAVE.keys -= w.cost; SAVE.weapons[d.id] = true; SAVE.weapon = d.id; saveGame(); Sfx.play('boon'); this.weapons(); }
     });
@@ -477,7 +485,7 @@ const UI = {
     this.show('list', `<h3>誓禁（蓋許）</h3><p class="para c">凱爾特的英雄都背著禁制。立下的禁制越重，路越難走——但神族也更看得起你。</p>
       <div class="heat"><span>禁制值</span><b>${tot}</b><small>歐甘石 +${15 * tot}%　·　逃脫時另得 ${100 + 20 * tot} 歐甘石${fc('geisWin') ? `　·　最高紀錄：背著 ${fc('geisWin')} 點逃脫` : ''}</small></div>
       <div class="items">${rows}</div><div class="row"><button class="btn ghost" data-act="clear">全部解除</button><button class="btn" data-act="back">返回</button></div>`, {
-      back: () => this.menu(), up: d => set(d.id, 1), dn: d => set(d.id, -1),
+      back: () => this.home(), up: d => set(d.id, 1), dn: d => set(d.id, -1),
       clear: () => { SAVE.geis = {}; SAVE.heat = 0; saveGame(); Sfx.play('select'); this.geasa(); }
     });
   },
@@ -492,20 +500,59 @@ const UI = {
     this.show('list', `<h3>預言之書</h3><p class="para c">莫伊拉留在大釜邊的書。她說，裡面寫的都是你會做的事。做到了，渡鴉就會把賞金叼來。</p>
       <div class="res"><span>${this.img('triskele', '#c9a8ff')}<b>${n}</b> / ${FATES.length} 應驗</span><span>${this.img('dark', '#c08bff')}<b>${SAVE.dark}</b></span><span>${this.img('key', '#cfe6ff')}<b>${SAVE.keys}</b></span></div>
       ${msg ? `<p class="para c got">${msg}</p>` : ''}<div class="items">${rows}</div><button class="btn" data-act="back">返回</button>`, {
-      back: () => this.menu(),
+      back: () => this.home(),
       claim: d => { const r = fateClaim(d.id); if (!r) { Sfx.play('deny'); return; } Sfx.play('boon'); const p = FATES.find(x => x.id === d.id), sc = this.el.firstChild.scrollTop;
         this.fates(`渡鴉叼來了「${p.name}」的賞金：${fateRewardText(p.reward)}${r.length ? '（' + r.map(k => RUNES[k].name).join('、') + '）' : ''}`); this.el.firstChild.scrollTop = sc; }
     });
   },
   mirror() {
-    const rows = MIRROR.map(m => {
-      const l = SAVE.mirror[m.id] || 0, max = l >= m.max, cost = max ? 0 : m.cost(l);
+    const mv = SAVE.mirror, row = m => {
+      const l = mv[m.id] || 0, max = l >= m.max, cost = max ? 0 : m.cost(l);
       const pips = Array.from({ length: m.max }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('');
-      return `<div class="item"><div class="info"><b>${m.name}</b><span class="sub">${m.per}</span><p>${l ? '目前：' + m.desc(l) : '尚未強化'}</p><div class="pips">${pips}</div></div><div class="act">${max ? '<span class="pill on">已滿</span>' : `<button class="btn small ${SAVE.dark >= cost ? '' : 'dis'}" data-act="buy" data-id="${m.id}">${this.img('dark', '#c08bff')}${cost}</button>`}</div></div>`;
+      return `<div class="item ${!max && SAVE.dark >= cost ? 'can' : ''}"><div class="info"><b>${m.name}</b><span class="sub">${m.per}</span><p>${l ? '目前：' + m.desc(l) : '尚未強化'}</p><div class="pips">${pips}</div></div><div class="act">${max ? '<span class="pill on">已滿</span>' : `<button class="btn small ${SAVE.dark >= cost ? '' : 'dis'}" data-act="buy" data-id="${m.id}">${this.img('dark', '#c08bff')}${cost}</button>`}</div></div>`;
+    }, groups = Object.keys(MIRROR_G).map(g => `<h4>${MIRROR_G[g]}</h4><div class="items">${MIRROR.filter(m => m.g === g).map(row).join('')}</div>`).join('');
+    const v = id => mv[id] || 0, live = PX.on && G.P, stat = [['生命上限', 60 + 5 * v('hp')], ['大釜重生', v('defy') + ' 次'], ['衝刺', 1 + v('dash') + ' 段'], ['施法', 2 + v('cast') + ' 發'], ['承受傷害', v('guard') ? `${100 - 4 * v('guard')}%` : '100%'], ['移動速度', `${100 + 3 * v('pace')}%`]];
+    this.show('list', `<h3>達格達的大釜</h3><p class="para c">「沒有人會空著肚子離開我的大釜。」<br>投入歐甘石，換取永久的力量。</p>
+      <div class="herocard">${live ? '<div class="lkb big"><canvas class="lk" width="56" height="54"></canvas></div>' : ''}<div class="hs"><b>凱爾</b>${stat.map(([k, x]) => `<span>${k}<i>${x}</i></span>`).join('')}</div></div>
+      <div class="res stick"><span>${this.img('dark', '#c08bff')}<b>${SAVE.dark}</b> 歐甘石</span></div>${groups}<button class="btn" data-act="back">返回</button>`, {
+      back: () => this.home(), resume: () => this.home(),
+      buy: d => { const m = MIRROR.find(x => x.id === d.id), l = mv[m.id] || 0; if (l >= m.max || SAVE.dark < m.cost(l)) { Sfx.play('deny'); return; } SAVE.dark -= m.cost(l); mv[m.id] = l + 1; saveGame(); Sfx.play('dark'); this.keep(() => this.mirror(), d.id); }
+    }); if (live) HFX.live([...this.el.querySelectorAll('canvas.lk')].map(cv => ({ cv, lk: null })));
+  },
+  /* 重畫同一個畫面：捲動的位置不變，剛買的那一格閃一下 */
+  keep(fn, id) { const y = this.el.firstChild.scrollTop; fn(); this.el.firstChild.scrollTop = y; const b = id && this.el.querySelector(`[data-id="${id}"]`), it = b ? b.closest('.item') : id && this.el.querySelector(`.item[data-w="${id}"]`); if (it) it.classList.add('flash'); },
+  /* 鍛爐：淬鍊與覺醒 */
+  forge() {
+    const price = c => `${this.img('dark', '#c08bff')}${c.dark}${c.keys ? '　' + this.img('key', '#cfe6ff') + c.keys : ''}`;
+    const rows = WEAPON_ORDER.map(id => {
+      const w = WEAPONS[id], own = SAVE.weapons[id], f = FORGE.get(id), c = FORGE.cost(id), cur = SAVE.weapon === id, pips = Array.from({ length: TEMPER.max }, (_, i) => `<i class="${i < f.t ? 'on' : ''}"></i>`).join('');
+      if (!own) return `<div class="item weapon-card forge locked" style="--c:${w.color}">${itemArt(id)}<div class="info"><b>${w.name}</b><span class="sub">還沒喚醒。先到大門旁的石座用銀枝喚醒它。</span></div></div>`;
+      return `<div class="item weapon-card forge ${cur ? 'cur' : ''}" data-w="${id}" style="--c:${w.color}">${itemArt(id)}<div class="info"><b>${w.name}${f.t ? ` <em>＋${f.t}</em>` : ''}</b>${cur ? '<span class="pill on">拿在手上</span>' : ''}<span class="sub">攻擊與特技傷害 ${f.t ? `<b>+${f.t * TEMPER.per}%</b>` : '尚未淬鍊'}${c ? `　→　+${(f.t + 1) * TEMPER.per}%` : ''}</span><div class="pips">${pips}</div>
+        <p class="awk ${f.a ? 'on' : ''}"><b>覺醒．${AWK[id].name}</b>${AWK[id].desc}</p></div>
+        <div class="act">${c ? `<button class="btn small ${FORGE.canTemper(id) ? '' : 'dis'}" data-act="temper" data-id="${id}">淬鍊<small>${price(c)}</small></button>` : '<span class="pill on">淬鍊已滿</span>'}${f.a ? '<span class="pill on">已覺醒</span>' : f.t >= AWAKE.need ? `<button class="btn small awake ${FORGE.canAwake(id) ? '' : 'dis'}" data-act="awake" data-id="${id}">覺醒<small>${price(AWAKE)}</small></button>` : `<span class="pill">＋${AWAKE.need} 可覺醒</span>`}</div></div>`;
     }).join('');
-    this.show('list', `<h3>達格達的大釜</h3><p class="para c">「沒有人會空著肚子離開我的大釜。」投入歐甘石，換取永久的力量。</p><div class="res"><span>${this.img('dark', '#c08bff')}<b>${SAVE.dark}</b> 歐甘石</span></div><div class="items">${rows}</div><button class="btn" data-act="back">返回</button>`, {
-      back: () => this.menu(),
-      buy: d => { const m = MIRROR.find(x => x.id === d.id), l = SAVE.mirror[m.id] || 0; if (l >= m.max || SAVE.dark < m.cost(l)) { Sfx.play('deny'); return; } SAVE.dark -= m.cost(l); SAVE.mirror[m.id] = l + 1; saveGame(); Sfx.play('dark'); const sc = this.el.firstChild.scrollTop; this.mirror(); this.el.firstChild.scrollTop = sc; }
+    this.show('armory', `<h3>戈布紐的爐子</h3><div class="say" style="--c:${CAST.smith.color}">${portraitAvatar('smith', 's', 'av big')}<div><b>格倫</b><p>「${this._forgeSay || pick(GUEST.smith.say)}」</p></div></div>
+      <div class="res stick"><span>${this.img('dark', '#c08bff')}<b>${SAVE.dark}</b> 歐甘石</span><span>${this.img('key', '#cfe6ff')}<b>${SAVE.keys}</b> 銀枝</span></div><div class="items">${rows}</div><button class="btn" data-act="back">返回</button>`, {
+      back: () => { this._forgeSay = null; this.home(); }, resume: () => { this._forgeSay = null; this.home(); }, inspect: d => this.inspectItem(d.id, () => this.forge()),
+      temper: d => { if (!FORGE.buy(d.id, 'temper')) { Sfx.play('deny'); return; } Sfx.at('clang', null, 1); setTimeout(() => Sfx.at('clang', null, 0.7), 150); buzz(24); this._forgeSay = pick(['叮——好，這一下對了。', '再利一點，風都會怕它。', '回火，等一下……可以了。']); this.keep(() => this.forge(), d.id); },
+      awake: d => { if (!FORGE.buy(d.id, 'awake')) { Sfx.play('deny'); return; } Sfx.play('boon'); Sfx.at('clang', null, 1); buzz(40); this._forgeSay = '它醒了。……你聽見了嗎？它剛剛嘆了一口氣。'; this.keep(() => this.forge(), d.id); }
+    });
+  },
+  /* 普卡的攤子：歐甘石、銀枝、符石互換 */
+  trade(msg) {
+    const T = [{ id: 'k', name: '一枝銀枝', sub: '從某位德魯伊的頭髮上撿來的', give: ['dark', 45], icon: ['key', '#cfe6ff'], fn: () => { SAVE.keys++; return '一枝銀枝'; } }, { id: 'd', name: '三十塊歐甘石', sub: '有幾塊還在唸字，別介意', give: ['key', 1], icon: ['dark', '#c08bff'], fn: () => { SAVE.dark += 30; return '三十塊歐甘石'; } }, { id: 'r', name: '一塊盧恩符石', sub: '會是你還缺的那種，妖精不騙人（這次）', give: ['key', 1], icon: ['rune', '#8fe0c8'], fn: () => { const r = wantedRune(); SAVE.rune[r] = (SAVE.rune[r] || 0) + 1; return `「${RUNES[r].name}」符石`; } }];
+    const have = k => k === 'dark' ? SAVE.dark : SAVE.keys, rows = T.map(q => `<div class="item" style="--c:${q.icon[1]}">${this.img(q.icon[0], q.icon[1], 'ic big')}<div class="info"><b>${q.name}</b><p>${q.sub}</p></div><div class="act"><button class="btn small ${have(q.give[0]) >= q.give[1] ? '' : 'dis'}" data-act="swap" data-id="${q.id}">${this.img(q.give[0], q.give[0] === 'dark' ? '#c08bff' : '#cfe6ff')}${q.give[1]}</button></div></div>`).join('');
+    this.show('list', `<h3>普卡的攤子</h3><div class="say" style="--c:${CAST.puca.color}">${portraitAvatar('puca', 's', 'av big')}<div><b>普卡</b><p>「${msg || pick(GUEST.puca.say)}」</p></div></div><div class="res"><span>${this.img('dark', '#c08bff')}<b>${SAVE.dark}</b> 歐甘石</span><span>${this.img('key', '#cfe6ff')}<b>${SAVE.keys}</b> 銀枝</span><span>${this.img('rune', '#8fe0c8')}<b>${runeTotal(SAVE.rune)}</b> 盧恩</span></div><div class="items">${rows}</div><button class="btn" data-act="back">返回</button>`, {
+      back: () => this.home(), resume: () => this.home(),
+      swap: d => { const q = T.find(x => x.id === d.id); if (have(q.give[0]) < q.give[1]) { Sfx.play('deny'); return; } if (q.give[0] === 'dark') SAVE.dark -= q.give[1]; else SAVE.keys -= q.give[1]; const got = q.fn(); saveGame(); Sfx.play('coin'); this.keep(() => this.trade(`成交！${got}，拿好。`), d.id); }
+    });
+  },
+  /* 大門：還有一輪沒走完的時候，問要接著走還是重新出發 */
+  gate() {
+    const cp = cpInfo(), w = WEAPONS[SAVE.weapon], ks = SAVE.keepsake && SAVE.gifts[SAVE.keepsake] ? KS_BY[SAVE.keepsake] : null;
+    this.show('list', `<h3>大門</h3><p class="para c">霧裡還留著你上次的腳印。</p><button class="btn primary" data-act="cont">繼續歸途<small>${cp.text}　·　${cp.weapon}</small></button><button class="btn" data-act="anew">重新出發<small>${w.name}${ks ? '　·　' + ks.name : ''}</small></button><button class="btn ghost" data-act="back">再坐一下</button>`, {
+      back: () => this.home(), resume: () => this.home(), cont: () => HALL.go(true),
+      anew: d => { if (d.sure) { HALL.go(); return; } const b = this.el.querySelector('[data-act=anew]'); b.dataset.sure = '1'; b.innerHTML = '確定放棄上一輪？<small>已撿到的歐甘石、銀枝與符石會帶回來</small>'; }
     });
   },
 
@@ -565,6 +612,7 @@ const UI = {
     });
   },
   pause() {
+    if (HALL.on()) return HALL.pause();
     G.paused = true; const P = G.P, run = G.run;
     const powers = [];
     const mods = HAMMERS[P.weapon].filter(h => P.mods[h.id]).map(h => {
@@ -602,11 +650,11 @@ const UI = {
       <p class="tag">${win ? (SCRIPT.winTag[run.endBoss] || SCRIPT.winTag.ddraig) + '迷霧散開，你聞到了人間青草的氣味。但彼世不會忘記你——下一次，立下禁制再來。' : '迷霧再次合攏。但你每倒下一次，達格達的大釜就多添一把柴。'}</p></div>
       <div class="sum"><div><span>抵達</span><b>${BIOMES[Math.min(BIOMES.length - 1, run.biome)].name}　第 ${run.roomNo} 間</b></div><div><span>擊殺</span><b>${run.kills}</b></div>${run.cbMax > 3 ? `<div><span>最高連擊</span><b>${run.cbMax}</b></div>` : ''}${run.exN ? `<div><span>處決</span><b>${run.exN} 次</b></div>` : ''}<div><span>時間</span><b>${m}:${String(s).padStart(2, '0')}</b></div>
       <div><span>帶回歐甘石</span><b class="dk">+${run.dark}${win ? '（含逃脫獎勵 ' + run.winBonus + '）' : ''}${run.seerBonus ? '（渡鴉的頭骨 +' + run.seerBonus + '）' : ''}</b></div><div><span>帶回銀枝</span><b class="ky">+${run.keys}</b></div>${runeTotal(run.runes) ? `<div><span>帶回盧恩符石</span><b class="rn">${Object.keys(run.runes).map(k => this.img('rune:' + k, runeColor(k), 'ic rn') + RUNES[k].name + ' ×' + run.runes[k]).join('　')}</b></div>` : ''}</div>
-      ${win ? '<p class="para c">可以到主選單的<b>誓禁（蓋許）</b>立下更重的禁制。</p>' : ''}
+      ${win ? '<p class="para c">大廳裡的<b>誓禁石</b>亮了，可以去立下更重的禁制。</p>' : ''}
       ${!win && run.fell && run.hurtBy ? `<div class="fell"><span>倒在　<b>${run.hurtBy.name}</b>　手下</span>${HURT_TIP[run.hurtBy.tip] ? `<p>${HURT_TIP[run.hurtBy.tip]}</p>` : ''}</div>` : ''}
-      ${!win && run.fell && !SAVE.aid && !SAVE.stats.wins && Story.st().deaths >= 4 ? '<p class="para c">一直倒在路上嗎？主選單的<b>設定</b>裡可以打開<b>達努的庇佑</b>，減少受到的傷害。</p>' : ''}
+      ${!win && run.fell && !SAVE.aid && !SAVE.stats.wins && Story.st().deaths >= 4 ? '<p class="para c">一直倒在路上嗎？<b>設定</b>裡可以打開<b>達努的庇佑</b>，減少受到的傷害。</p>' : ''}
       <div class="say" style="--c:${CAST.dagda.color}">${portraitAvatar('dagda', 's', 'av big')}<div><b>達格達</b><p>「${dl}」</p></div></div>
-      <button class="btn primary" data-act="ok">回到妖精塚</button>`, { ok: () => { const h = Story.hubNext(); if (h) { this.hide(); Story.play(h.lines, () => { Story.mark(h.id); this.menu(); }); } else this.menu(); } });
+      <button class="btn primary" data-act="ok">回到大廳</button>`, { ok: () => { if (!PX.failed) return HALL.enter('wake'); const h = Story.hubNext(); if (h) { this.hide(); Story.play(h.lines, () => { Story.mark(h.id); this.menu(); }); } else this.menu(); } });
   }
 };
 UI.el.addEventListener('click', e => {

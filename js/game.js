@@ -54,6 +54,7 @@ function axeReturn() {
 }
 function npcHit(e, slot, o) {                               // 被主角打：前兩下警告，第三下翻臉
   if (!(slot === 'attack' || slot === 'special' || slot === 'cast') || e.hitCD > G.t) return false;
+  if (e.hall) { e.hitCD = G.t + 0.25; e.flash = 0.15; impact(e, o.ang !== undefined ? o.ang : angTo(G.P, e), false, '#ffffff'); Sfx.play('hit'); HALL.bonk(e); return true; }   // 大廳裡的客人不會翻臉
   e.hitCD = G.t + 0.25; e.npcHits++; e.flash = 0.15; impact(e, o.ang !== undefined ? o.ang : angTo(G.P, e), false, '#ffffff'); Sfx.play('hit'); shake(2);
   if (e.npcHits < 3) { say(e, e.npc.hit[e.npcHits - 1]); return true; }
   provokeNpc(e); return true;
@@ -260,7 +261,7 @@ function healPlayer(n) {
 }
 function nearestEnemy(from, range, skip) {
   let best = null, bd = range;
-  for (const e of G.enemies) { if (e.dead || e.passive || e.state === 'spawn' || e.inv > 1 || (skip && skip.has(e))) continue; let d = dist(from, e) - e.r; if (bodyOf(e)) { const c = nearPart(from, e); d = dist(from, c) - c.r; } if (d < bd) { bd = d; best = e; } }
+  for (const e of G.enemies) { if (e.dead || e.passive && !e.dummy || e.state === 'spawn' || e.inv > 1 || (skip && skip.has(e))) continue; let d = dist(from, e) - e.r; if (bodyOf(e)) { const c = nearPart(from, e); d = dist(from, c) - c.r; } if (d < bd) { bd = d; best = e; } }
   return best;
 }
 function autoAim(range) {
@@ -364,7 +365,7 @@ function doAttack() {
   };
   let hits = 0;
   if (P.weapon === 'bow') {
-    const n = m.triple ? 3 : 1, sg = slotGod('attack'), shot = () => { for (let i = 0; i < n; i++) fireP(P.aim + (i - (n - 1) / 2) * 0.17, st.speed, dmg * (m.pierce ? 1.2 : 1) * (n > 1 ? 0.6 : 1), 'attack', { pierce: m.pierce ? 99 : 0, bonus: hunt, ctr, color: sg ? GODS[sg].color : '#e8ffd0' }); };
+    const n = m.triple ? 3 : 1, sg = slotGod('attack'), skip = FORGE.awake('bow') ? (e, p) => FORGE.skip(e, p) : null, shot = () => { for (let i = 0; i < n; i++) fireP(P.aim + (i - (n - 1) / 2) * 0.17, st.speed, dmg * (m.pierce ? 1.2 : 1) * (n > 1 ? 0.6 : 1), 'attack', { pierce: m.pierce ? 99 : 0, bonus: hunt, ctr, onHit: skip, color: sg ? GODS[sg].color : '#e8ffd0' }); };
     shot(); if (st.shots) after(0.09, () => { if (!P.dead) { shot(); Sfx.play('shoot'); P.atkAt = G.t; } });   // 滑步連投：緊接著再甩一顆
     Sfx.play('shoot');
   } else if (mv.delay) {                                      // 蓄一下再落：畫面上先舉起、再砸下去
@@ -375,6 +376,7 @@ function doAttack() {
     if (mv.twin) { const a = P.aim; after(mv.twin, () => { if (!G.P.dead) thrust(a, range, st.width, dmg, 'attack', Object.assign({}, o, { ang: a, off: 7 })); }); }   // 二連刺的第二段
   } else { hits = swing(P.aim, range, arc, dmg, 'attack', o); land(P.aim, hits); }
   if (st.final && hits && m.leech) healPlayer(2);
+  if (st.final) FORGE.finish(P, P.aim, dmg, range, arc, mv.delay);
   if (st.lunge) {                                            // 往前踏的距離看目標多遠：差一步就踏大一點，貼著臉就不再往前擠
     let L = st.lunge; const tg = nearestEnemy(P, 260); if (tg && Math.abs(angDiff(P.aim, angTo(P, tg))) < 0.7) { const tp = bodyOf(tg) ? nearPart(P, tg) : tg, gap = dist(P, tp) - tp.r - P.r, want = range * 0.5; L = gap > want ? Math.min(Math.max(L * 2.4, 330), L + (gap - want) * 9) : gap < 14 ? L * 0.35 : L; if (ds) L = Math.max(L, Math.min(st.lunge, gap * 10)); }
     P.px = Math.cos(P.aim) * L; P.py = Math.sin(P.aim) * L;
@@ -478,7 +480,7 @@ function updatePlayer(dt) {
     if (P.dashT <= 0) endDash();
   } else {
     const bog = P.dashT <= 0 && G.zones.some(z => z.kind === 'bog' && Math.hypot(P.x - z.x, P.y - z.y) < z.r - 6);   // 沼王的泥沼：走起來變慢
-    const sp = PLAYER_SPEED * (1 + bv('ep_speed') / 100 + ksv('oilliph') / 100) * (P.slowT > 0 ? 0.3 : 1) * (bog || P.snare > G.t ? 0.55 : 1) * CHG.slow(P);
+    const sp = PLAYER_SPEED * (1 + bv('ep_speed') / 100 + ksv('oilliph') / 100 + (window.BT ? 0 : 0.03 * (SAVE.mirror.pace || 0))) * (P.slowT > 0 ? 0.3 : 1) * (bog || P.snare > G.t ? 0.55 : 1) * CHG.slow(P);
     const sl = hazSlow(P), tx = wx * sp * mag * sl, ty = wy * sp * mag * sl, gk = onIce(P) ? Math.min(1, dt * 2.6) : 1;   // 薄冰：速度慢慢才跟上
     P.icx = lerp(P.icx || 0, tx, gk); P.icy = lerp(P.icy || 0, ty, gk); P.x += P.icx * dt; P.y += P.icy * dt;
   }
@@ -512,7 +514,7 @@ function hurtPlayer(dmg, src, quiet) {
   const P = G.P; if (P.inv > 0 && !quiet && src && !P.dead && G.state === 'play' && (P.dashT > 0 || P.dsT > 0.08)) JX.dodge(src); if (P.inv > 0 || P.dead || G.state !== 'play') return false;
   if (!quiet && Math.random() < bv('ep_dodge') / 100) { floatText(P.x, P.y, '閃避', '#ffb347'); P.inv = 0.3; return false; }
   if (P.gd) { const q = CHG.guard(dmg, src); if (q === 0) return true; if (q < 0) return false; dmg *= q; }   // 舉盾：擋下、彈開，或架勢被打垮
-  dmg *= 1 - ksv('dragon') / 100; if (P.hp <= P.maxHp * 0.5) dmg *= 1 - ksv('ddraig') / 100; if (P.hp <= P.maxHp * 0.3) dmg *= 1 - ksv('greenknight') / 100; if (SAVE.aid) dmg *= 1 - aidPct() / 100;   // 綠絲腰帶、達努的庇佑
+  dmg *= 1 - ksv('dragon') / 100; if (SAVE.mirror.guard && !window.BT) dmg *= 1 - 0.04 * SAVE.mirror.guard; if (P.hp <= P.maxHp * 0.5) dmg *= 1 - ksv('ddraig') / 100; if (P.hp <= P.maxHp * 0.3) dmg *= 1 - ksv('greenknight') / 100; if (SAVE.aid) dmg *= 1 - aidPct() / 100;   // 綠絲腰帶、達努的庇佑
   if (G.run) G.run.hurtBy = hurtName(src); G.hurtWas = G.hurtSrc; G.hurtSrc = null;
   const fl = ksv('queen'); if (fl && G.room && !G.room.ksHit) { G.room.ksHit = true; dmg *= 1 - fl / 100; floatText(P.x, P.y - 34, '花冠', '#ffc8ec'); burst(P.x, P.y, 12, '#ffc8ec', { g: -120 }); }   // 每間房第一下由花冠擋掉大半
   dmg = Math.max(1, Math.round(DV.weaken(dmg, src) * (1 - bv('br_guard') / 100))); if (!quiet || dmg > 1) { dmg = DV.block(dmg, src, quiet); if (!dmg) return true; }   // 心軟、鎖鍊讓牠變弱；銀盾先擋
@@ -562,12 +564,12 @@ function playerDie() {
 
 /* ===== 對敵傷害 ===== */
 function hitEnemy(e, base, slot, o = {}) {
-  if (e.passive) return npcHit(e, slot, o);
+  if (e.passive && !e.dummy) return npcHit(e, slot, o);
   if (e.dead || e.state === 'spawn' || e.inv > 0) return false;
   const P = G.P; let mult = 1 + (o.bonus || 0), flat = 0, crit = bv('lu_mark') / 100 + ksv('balor') / 100 + (o.crit || 0), kb = o.kb || 0, chill = o.chill || 0;
   if (e.boss || e.mini) mult += ksv('beowulf') / 100;
   const tws = ksv('ddraig'); if (tws && P.hp > P.maxHp * 0.5) mult += tws / 100;   // 紅白雙鱗：紅的那一面
-  if (slot === 'attack' || slot === 'special') mult += (ksv('smith') + (G.run.teach || 0)) / 100;   // 斯卡哈教的那一招
+  if (slot === 'attack' || slot === 'special') mult += (ksv('smith') + (G.run.teach || 0)) / 100 + FORGE.mult() + FORGE.heat(slot); if (SAVE.mirror.first && slot && !window.BT && e.hp >= e.maxHp && !(e.armor < e.maxArmor)) mult += 0.12 * SAVE.mirror.first;   // 斯卡哈教的那一招
   if (o.final) mult += ksv('scathach') / 100; if (G.room && G.room.type !== 'rest' && !G.room.cleared && G.t - G.room.t0 < 6.6) mult += ksv('myrddin') / 100; if (e.boss && G.run.omen && (e.bid || e.kind) === G.run.omen) mult += 0.15;   // 影之國的繩結、瘋子的蘋果、米爾丁說過的結局
   const fl = ksv('ranger'); if (fl && slot === 'attack' && !e.passive && Math.random() < fl / 100) { const a = rand(TAU); rangerArrow(e.x + Math.cos(a) * 520, e.y + Math.sin(a) * 520, e, Math.round(16 + 6 * G.run.biome), 0.05); }   // 遊俠的箭羽：暗處補射一箭
   const sb = slot ? P.slots[slot] : null, sv = sb ? boonVal(sb) : 0, god = sb ? sb.def.god : null;
@@ -604,7 +606,7 @@ function damageEnemy(e, dmg, o = {}) {
   if (e.armor > 0) {
     e.armor -= dmg;
     if (e.armor <= 0) { e.hp += e.armor; e.armor = 0; floatText(e.x, e.y, '破甲', '#ffd76a', true); burst(e.x, e.y, 16, '#ffd76a'); stagger(e, 0.9, true); Sfx.play('explode'); if (PX.on) JX.armorBreak(e); }
-  } else e.hp -= dmg;
+  } else e.hp -= dmg; if (e.dummy) HALL.struck(e, dmg, o);
   if (o.hit && (e.boss || e.mini)) CL.poise(e, dmg, o);
   const el = HFX.elOfCol(o.color); e.kEl = el; e.kMv = o.mv || ''; e.kCut = o.cutA; JX.mark(e, el); e.hpG = Math.max(e.hpG || 0, e.hp + (e.armor > 0 ? 0 : dmg));   // 最後一擊是什麼，決定怎麼倒下
   if (G.t - (e.flT || -9) > (e.boss ? 0.2 : 0.13)) { e.flT = G.t; e.flash = e.boss ? 0.045 : o.crit || o.final ? 0.1 : 0.065; }   // 連打時不要整隻一直白著，才看得到牠在做什麼
@@ -1005,11 +1007,11 @@ function endRun(win) {
 }
 function findInteract() {
   const P = G.P, room = G.room; let best = null, bd = 1e9;
-  const test = (x, y, r, label, fn) => { const d = Math.hypot(P.x - x, P.y - y); if (d < r && d < bd) { bd = d; best = { x, y, label, fn }; } };
+  const test = (x, y, r, label, fn, o) => { const d = Math.hypot(P.x - x, P.y - y); if (d < r && d < bd) { bd = d; best = { x, y, label, fn, o }; } };
   if (room.pickup) test(room.pickup.x, room.pickup.y, 78, '領取　' + rewardName(room.pickup.reward), takePickup);
   const fighting = room.npcFight || G.enemies.some(e => !e.dead && !e.passive);   // 戰利品掉出來之前，門也先不開   // NPC 翻臉打起來的時候，門暫時打不開
   for (const d of room.doors) if (d.open && !fighting && !(d.blocker && !d.blocker.dead && d.blocker.passive)) test(d.ix, d.iy, 92, d.nextBiome ? '前往下一層' : '進入　' + rewardName(d.reward), () => useDoor(d));
-  for (const o of room.objs) if (!o.used) test(o.x, o.y, o.r + 62, o.label, () => o.fn(o));
+  const drill = room.hub && HALL.drill(); for (const o of room.objs) if (!o.used && !(drill && o.who)) test(o.x, o.y, o.r + 62, o.label, () => o.fn(o), o);
   G.interact = best;
 }
 function updateRoom(dt) {
@@ -1023,7 +1025,7 @@ function updateRoom(dt) {
   }
   if (room.pickup) room.pickup.t += dt;
   for (const d of room.doors) d.glow = lerp(d.glow, d.open ? 1 : 0, Math.min(1, dt * 4));
-  if (room.cleared && !G.P.dead) findInteract(); else G.interact = null;
+  if (room.cleared && !G.P.dead && !HALL.still()) findInteract(); else G.interact = null;
 }
 
 /* ===== 主更新 ===== */
@@ -1045,7 +1047,7 @@ function update(rawDt) {
   G.dt = dt; G.run.time += dt;
   for (const t of G.timers) { t.t -= dt; if (t.t <= 0) { t.done = true; t.fn(); } }
   G.timers = G.timers.filter(t => !t.done);
-  updatePlayer(dt);
+  if (HALL.busy()) { G.P.moving = false; Input.pressed = {}; } else updatePlayer(dt);
   if (G.state !== 'play') return;
   if (DUEL.on()) DUEL.hold(dt); else { updateEnemies(dt); foeLoops(); updateProjs(dt); updateTeles(dt); updateZones(dt); updateHaz(dt); updateTerrain(dt); stageUpdate(dt); }   // 處決的時候全場靜止
   G.enemies = G.enemies.filter(e => !e.dead);
@@ -1056,7 +1058,7 @@ function update(rawDt) {
   for (const t of G.texts) { t.t += dt; t.z += 70 * dt; t.x += t.vx * dt; } G.texts = G.texts.filter(t => t.t < 0.8);
   for (const s of G.slashes) s.t += dt; G.slashes = G.slashes.filter(s => s.t < s.dur);
   for (const s of G.cuts) s.t += dt; G.cuts = G.cuts.filter(s => s.t < s.dur);
-  updateArrows(dt); updateRanger(dt); DV.update(dt); motionFx(dt); BFX.update(dt); HFX.update(dt); CL.update(dt); DUEL.update(dt); updateEvents(dt); updateTrials(dt);
+  updateArrows(dt); updateRanger(dt); DV.update(dt); motionFx(dt); BFX.update(dt); HFX.update(dt); CL.update(dt); DUEL.update(dt); updateEvents(dt); updateTrials(dt); HALL.update(dt);
   for (const k of G.cracks || []) k.t += dt; if (G.cracks) G.cracks = G.cracks.filter(k => k.t < k.dur);
   for (const h of G.hits) h.t += dt; G.hits = G.hits.filter(h => h.t < h.dur);
   if (G.booms) { for (const b of G.booms) b.t += dt; G.booms = G.booms.filter(b => b.t < 1.4); }
