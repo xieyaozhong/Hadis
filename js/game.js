@@ -804,7 +804,7 @@ function enterRoom(d) {
   const b = BIOMES[run.biome];
   Music.set(d.type === 'boss' ? 'boss:' + bossDef().id : b.music);   // 每位首領各有專屬曲
   const wick = ksv('pilgrim'); if (wick && d.type === 'boss') after(0.6, () => { healPlayer(P.maxHp * wick / 100); notice('旅人的燈芯', '#ffe8a0'); });
-  if (run.roomNo === 1) banner(b.name, b.sub, b.pal.trim);
+  if (run.roomNo === 1) { banner(b.name, b.sub, b.pal.trim); G.banner.em = ['triskele', 'crom', 'balor', 'ddraig'][run.biome]; }
   else if (d.type === 'rest') notice('普卡的營火');
   else if (d.elite) notice('菁英房間', '#ff8a5a');
   else if (room.arena) notice(room.arena.name, '#e8d8b0');

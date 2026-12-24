@@ -629,7 +629,7 @@ function drawHUD(t) {
   if (G.banner && G.banner.pm) PMA.banner(c, G.banner, vw, vh, u);
   else if (G.banner) {
     const bn = G.banner, k = bn.t / bn.dur, a = k < 0.12 ? k / 0.12 : k > 0.8 ? (1 - k) / 0.2 : 1, yy = vh * 0.36;
-    c.globalAlpha = a * 0.75; const g = c.createLinearGradient(0, 0, vw, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, 'rgba(0,0,0,0.9)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, yy - 46 * u, vw, 96 * u);
+    if (PX.on) HUD.banner(c, bn, vw, vh, u, a, bn.t); else { c.globalAlpha = a * 0.75; const g = c.createLinearGradient(0, 0, vw, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, 'rgba(0,0,0,0.9)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, yy - 46 * u, vw, 96 * u); }
     c.globalAlpha = a; text(c, bn.title, vw / 2, yy - 6 * u, 36 * u, bn.color, 'center', 900); if (bn.sub) text(c, bn.sub, vw / 2, yy + 28 * u, 14 * u, 'rgba(255,255,255,0.8)', 'center', 500);
     c.globalAlpha = 1;
   }

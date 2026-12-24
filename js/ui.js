@@ -53,7 +53,7 @@ const UI = {
   show(name, html, handlers = {}) {
     this.el.innerHTML = `<div class="screen s-${name}"><div class="panel">${html}</div></div>`;
     this.el.classList.add('on'); this.open = true; this.on = handlers; this.screen = name; Input.clear();
-    this.el.firstChild.scrollTop = 0;
+    this.el.firstChild.scrollTop = 0; if (typeof SCENE !== 'undefined') SCENE.mount(this.el);
   },
   hide() { this.el.classList.remove('on'); this.el.innerHTML = ''; this.open = false; this.on = {}; this.screen = ''; Input.clear(); },
   img(type, col, cls = 'ic') { return `<img class="${cls}" alt="" src="${iconURL(type, col)}">`; },
@@ -314,14 +314,14 @@ const UI = {
   /* 奧格姆石碑之謎：三選一 */
   riddle(q, done) {
     G.paused = true; const opts = [q[1]].concat(q[2]).sort(() => Math.random() - 0.5);
-    this.show('choice', `<div class="god" style="--c:#8ad0ff"><h3>奧格姆石碑</h3><p class="quote">石上的刻痕慢慢浮出字來：</p><p class="para c" style="font-size:17px;line-height:1.7">「${q[0]}」</p></div>
+    this.show('choice', `<div class="god" style="--c:#8ad0ff">${SCENE.art('riddle')}<h3>奧格姆石碑</h3><p class="quote">石上的刻痕慢慢浮出字來：</p><p class="para c" style="font-size:17px;line-height:1.7">「${q[0]}」</p></div>
       <div class="cards">${opts.map((o, i) => `<button class="card" data-act="ans" data-i="${i}" style="--c:#8ad0ff"><div class="cinfo"><b>${o}</b></div></button>`).join('')}</div>`, {
       ans: d => { const ok = opts[+d.i] === q[1]; this.hide(); G.paused = false; Sfx.play(ok ? 'boon' : 'deny'); done(ok); }
     });
   },
   /* 血誓祭壇：立誓換獎勵 */
   altar(done) {
-    this.show('choice', `<div class="god" style="--c:#ff5a5a"><h3>血誓祭壇</h3><p class="quote">「以血立誓者，得金與石。」</p>
+    this.show('choice', `<div class="god" style="--c:#ff5a5a">${SCENE.art('altar')}<h3>血誓祭壇</h3><p class="quote">「以血立誓者，得金與石。」</p>
       <p class="para c">立下血誓：立刻得到 <b>60 環幣</b>與 <b>2 塊盧恩符石</b>；代價是<b>接下來三間房</b>，敵人生命 +35%、傷害 +25%。</p></div>
       <div class="cards"><button class="card" data-act="yes" style="--c:#ff5a5a"><div class="cinfo"><b>立下血誓</b><span>拿走獎勵，承擔代價</span></div></button>
       <button class="card" data-act="no" style="--c:#8a8a8a"><div class="cinfo"><b>離開</b><span>什麼也不做（之後還能回來）</span></div></button></div>`, {
@@ -549,11 +549,11 @@ const UI = {
   },
   pomChoice(opts, done) {
     const cards = opts.map(b => { const g = GODS[b.def.god], nv = boonVal({ def: b.def, rarity: b.rarity, lv: b.lv + 1 }); return { icon: b.def.god, color: g.color, cls: RARITY[b.rarity].cls, name: b.def.name, tag: `Lv.${b.lv} → Lv.${b.lv + 1}`, desc: b.def.desc(nv), look: { boon: b.def.id, rarity: b.rarity, lv: b.lv + 1 }, pick: () => { b.lv++; HFX.gain({ boon: b.def.id, up: 1 }); } }; });
-    this.choice(`<div class="god" style="--c:#e0a060">${this.img('pom', '#e0a060', 'god-ic')}<h3>智慧榛果</h3><p class="quote">落入智慧之井的榛果。選擇一個祝福提升等級。</p></div>`, cards, done);
+    this.choice(`<div class="god" style="--c:#e0a060">${SCENE.art('pom')}${this.img('pom', '#e0a060', 'god-ic')}<h3>智慧榛果</h3><p class="quote">落入智慧之井的榛果。選擇一個祝福提升等級。</p></div>`, cards, done);
   },
   hammerChoice(opts, done) {
     const cards = opts.map(h => ({ icon: 'hammer', color: '#ffb347', cls: 'r1', name: h.name, tag: WEAPONS[G.P.weapon].name, desc: h.desc, look: { hammer: h.id }, pick: () => { G.P.mods[h.id] = true; G.run.hammers++; HFX.gain({ hammer: h.id }); } }));
-    this.choice(`<div class="god" style="--c:#ffb347">${this.img('hammer', '#ffb347', 'god-ic')}<h3>戈布紐之鎚</h3><p class="quote">匠神三鎚成器。重新鍛造你的武器。</p></div>`, cards, done);
+    this.choice(`<div class="god" style="--c:#ffb347">${SCENE.art('hammer')}${this.img('hammer', '#ffb347', 'god-ic')}<h3>戈布紐之鎚</h3><p class="quote">匠神三鎚成器。重新鍛造你的武器。</p></div>`, cards, done);
   },
   shop() {
     if (!Story.seen('puca')) { Story.mark('puca'); G.paused = true; Story.play(SCRIPT.puca, () => this.shop()); return; }
@@ -598,7 +598,7 @@ const UI = {
   end(win, run) {
     const m = Math.floor(run.time / 60), s = Math.floor(run.time % 60), dl = pick(win ? SCRIPT.winLines : SCRIPT.deathLines);
     this.show('end', `
-      <div class="logo ${win ? 'win' : 'lose'}"><div class="crest">${this.img(win ? 'triskele' : 'skull', win ? '#ffd76a' : '#ff5a4a', 'crest-ic')}</div><h2>${win ? '重返人間' : '魂歸彼世'}</h2>
+      ${SCENE.art(win ? 'win' : 'lose')}<div class="logo ${win ? 'win' : 'lose'}"><div class="crest">${this.img(win ? 'triskele' : 'skull', win ? '#ffd76a' : '#ff5a4a', 'crest-ic')}</div><h2>${win ? '重返人間' : '魂歸彼世'}</h2>
       <p class="tag">${win ? (SCRIPT.winTag[run.endBoss] || SCRIPT.winTag.ddraig) + '迷霧散開，你聞到了人間青草的氣味。但彼世不會忘記你——下一次，立下禁制再來。' : '迷霧再次合攏。但你每倒下一次，達格達的大釜就多添一把柴。'}</p></div>
       <div class="sum"><div><span>抵達</span><b>${BIOMES[Math.min(BIOMES.length - 1, run.biome)].name}　第 ${run.roomNo} 間</b></div><div><span>擊殺</span><b>${run.kills}</b></div>${run.cbMax > 3 ? `<div><span>最高連擊</span><b>${run.cbMax}</b></div>` : ''}${run.exN ? `<div><span>處決</span><b>${run.exN} 次</b></div>` : ''}<div><span>時間</span><b>${m}:${String(s).padStart(2, '0')}</b></div>
       <div><span>帶回歐甘石</span><b class="dk">+${run.dark}${win ? '（含逃脫獎勵 ' + run.winBonus + '）' : ''}${run.seerBonus ? '（渡鴉的頭骨 +' + run.seerBonus + '）' : ''}</b></div><div><span>帶回銀枝</span><b class="ky">+${run.keys}</b></div>${runeTotal(run.runes) ? `<div><span>帶回盧恩符石</span><b class="rn">${Object.keys(run.runes).map(k => this.img('rune:' + k, runeColor(k), 'ic rn') + RUNES[k].name + ' ×' + run.runes[k]).join('　')}</b></div>` : ''}</div>
