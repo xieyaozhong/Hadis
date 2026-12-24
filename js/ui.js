@@ -64,7 +64,7 @@ const UI = {
     const cp = cpInfo(); fixGeasa(); fateCheck(); const fu = fateUnclaimed(), gt = geisTotal(s.geis);
     const talked = Story.seen('intro'), book = `<button class="btn" data-act="fates">${this.img('triskele', '#c9a8ff')}預言之書${fu ? '<em class="dot"></em>' : ''}</button>`;
     this.show('menu', `
-      <div class="logo"><div class="crest">${this.img('triskele', '#f2c14a', 'crest-ic')}</div><h1>HADIS</h1><h2>彼世歸途</h2><p class="tag">倒在戰場上的你，在妖精塚深處醒來。<br>穿過迷霧與佛摩爾的黑塔，殺回人間。</p></div><div class="knot"></div>
+      <div class="logo"><div class="crest">${this.img('triskele', '#f2c14a', 'crest-ic')}</div><h1>HADIS</h1><h2>彼世歸途</h2></div><div class="art"></div><p class="tag">倒在戰場上的你，在妖精塚深處醒來。<br>穿過迷霧與佛摩爾的黑塔，殺回人間。</p><div class="knot"></div>
       <div class="res"><span>${this.img('dark', '#c08bff')}<b>${s.dark}</b> 歐甘石</span><span>${this.img('key', '#cfe6ff')}<b>${s.keys}</b> 銀枝</span><span>${this.img('rune', '#8fe0c8')}<b>${runeTotal(s.rune)}</b> 盧恩</span></div>
       ${cp ? `<button class="btn primary" data-act="resume">繼續歸途<small>${cp.text}　·　${cp.weapon}</small></button><button class="btn" data-act="start">重新出發<small>${w.name}${ks ? '　·　' + ks.name : ''}</small></button>` : `<button class="btn primary" data-act="start">踏上歸途<small>${w.name}${ks ? '　·　' + ks.name : ''}</small></button>`}
       <div class="row tight"><button class="btn" data-act="weapons">${this.img('attack', '#ffe9b0')}神器庫</button><button class="btn" data-act="mirror">${this.img('cauldron', '#c08bff')}大釜</button>${Story.seen('intro') ? `<button class="btn" data-act="ks">${this.img('rune', '#8fe0c8')}信物${ksCanGift() ? '<em class="dot"></em>' : ''}</button>` : ''}</div>

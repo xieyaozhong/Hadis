@@ -12,6 +12,12 @@ body.pixel #cvb { image-rendering: pixelated; image-rendering: crisp-edges; imag
 .screen { position: absolute; inset: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; display: flex; padding: calc(18px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(22px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); background: radial-gradient(ellipse at 50% 30%, rgba(12, 40, 32, 0.95), rgba(3, 8, 7, 0.97) 70%); animation: fadein 0.22s ease-out; }
 .s-menu, .s-end, .s-help { background: radial-gradient(ellipse at 50% 18%, rgba(18, 86, 62, 0.5), rgba(3, 9, 8, 0.92) 72%); }
 .s-choice { background: radial-gradient(ellipse at 50% 30%, rgba(10, 30, 26, 0.8), rgba(2, 6, 6, 0.92) 75%); }
+/* 標題畫面：上半留給像素主視覺（js/pxtitle.js），標題在天空、按鈕在地面以下 */
+.s-menu .tag { text-align: center; color: #cbb9a6; font-size: 14px; line-height: 1.7; letter-spacing: 0.06em; } .s-menu .art { height: 0; }
+body.pixel .s-menu { background: none; } body.pixel .s-menu .crest, body.pixel .s-menu .knot { display: none; }
+body.pixel .s-menu .panel { margin: 0 auto; min-height: 100%; } .s-menu .panel > .btn { flex: none; } body.pixel .s-menu .art { flex: 1 0 clamp(140px, 25vh, 250px); }
+body.pixel .s-menu .logo h1, body.pixel .s-menu .logo h2 { text-shadow: none; } body.pixel .s-menu .logo h2 { filter: drop-shadow(0 1px 3px rgba(2, 8, 6, 0.9)); } body.pixel .s-menu .tag { text-shadow: 0 1px 4px #020806, 0 0 10px #020806; color: #d8cbb8; }
+@media (min-aspect-ratio: 21/20) { body.pixel .s-menu { background: radial-gradient(ellipse 46% 88% at 50% 50%, rgba(3, 9, 8, 0.9) 30%, rgba(3, 9, 8, 0)); } body.pixel .s-menu .art { flex: 0 0 0px; } body.pixel .s-menu .panel { margin: auto; min-height: 0; max-width: 460px; } }
 .panel { margin: auto; width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 14px; align-items: stretch; }
 .s-choice .panel { max-width: 940px; }
 @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }

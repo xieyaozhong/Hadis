@@ -343,7 +343,7 @@ function enemyStatus(e, top) {
   if (e.chill > 0 && !PX.on) { if (!GFX.on) { c.fillStyle = rgba('#b8ecff', 0.12 + e.chill * 0.03); ell(c, 0, -top * 0.42, e.r * 1.15, top * 0.5); } drawIcon(c, 'cailleach', -e.r - 4, -top, 13, '#b8ecff'); }
   if (e.doom && !PX.on) { const k = 1 - e.doom.t; drawIcon(c, 'morrigan', 0, -top - 14 + k * 8, 15 + k * 7, GODS.morrigan.color); }
   if (!e.boss && (e.hpShow > 0 || e.elite) && e.alpha > 0.5) {
-    const w = e.elite ? 54 : 40, y = -top - 6; c.fillStyle = 'rgba(0,0,0,0.65)'; c.fillRect(-w / 2 - 1, y - 1, w + 2, 7); if (e.hpG > e.hp) { c.fillStyle = '#ffe9b0'; c.fillRect(-w / 2, y, w * clamp(e.hpG / e.maxHp, 0, 1), 5); } c.fillStyle = '#e8453a'; c.fillRect(-w / 2, y, w * clamp(e.hp / e.maxHp, 0, 1), 5);
+    const w = e.elite ? 54 : 40, y = -top - 6; if (PX.on) { setScreen(); HUD.foe(c, sX(e.x, e.y), sY(e.x, e.y, top + 8), w * G.Z * 1.1, e.hp / e.maxHp, (e.hpG || 0) / e.maxHp, e.maxArmor > 0 ? e.armor / e.maxArmor : 0, e.elite); return; } c.fillStyle = 'rgba(0,0,0,0.65)'; c.fillRect(-w / 2 - 1, y - 1, w + 2, 7); if (e.hpG > e.hp) { c.fillStyle = '#ffe9b0'; c.fillRect(-w / 2, y, w * clamp(e.hpG / e.maxHp, 0, 1), 5); } c.fillStyle = '#e8453a'; c.fillRect(-w / 2, y, w * clamp(e.hp / e.maxHp, 0, 1), 5);
     if (e.maxArmor > 0 && e.armor > 0) { c.fillStyle = 'rgba(0,0,0,0.65)'; c.fillRect(-w / 2 - 1, y - 8, w + 2, 6); c.fillStyle = '#ffd76a'; c.fillRect(-w / 2, y - 7, w * clamp(e.armor / e.maxArmor, 0, 1), 4); }
   }
 }
@@ -368,6 +368,7 @@ function drawProj(p, t) {
 }
 function drawPickup(pk, t) {
   const c = ctx, col = rewardColor(pk.reward), z = 44 + Math.sin(t * 2.6) * 7, k = Math.min(1, pk.t * 3);
+  if (PX.on) { setScreen(); const X = sX(pk.x, pk.y), Y = sY(pk.x, pk.y, z), Z = G.Z * k, r = 29 * Z; if (k < 0.05) return; c.globalCompositeOperation = 'lighter'; glow(c, X, Y, 66 * Z, col, 0.6); c.globalCompositeOperation = 'source-over'; HUD.badge(c, X, Y, r, rewardIcon(pk.reward), col, { rim: HUD.BRZ, w: 3, rope: 11, a: 0.96, is: 1.2 }); const q = HUD.px(); c.fillStyle = col; for (let i = 0; i < 10; i++) { const a = t * 0.8 + i / 10 * TAU; c.fillRect(X + Math.cos(a) * (r + 7 * Z) - q, Y + Math.sin(a) * (r + 7 * Z) - q, i & 1 ? q : 2 * q, i & 1 ? q : 2 * q); } return; }
   setLocal(pk.x, pk.y, z, k);
   c.globalCompositeOperation = 'lighter'; glow(c, 0, 0, 62, col, 0.6); c.globalCompositeOperation = 'source-over';
   c.fillStyle = 'rgba(8,5,14,0.88)'; circ(c, 0, 0, 27); c.strokeStyle = col; c.lineWidth = 3; c.beginPath(); c.arc(0, 0, 27, 0, TAU); c.stroke();
@@ -395,7 +396,7 @@ function drawEntities(t) {
   }
   if (!PX.on) for (const p of G.projs) if (p.kind !== 'rift') list.push({ y: isoY(p.x, p.y), f: () => drawProj(p, t) });
   if (!PX.on) for (const l of G.lobs) list.push({ y: isoY(l.x1, l.y1), f: () => { const k = l.t / l.dur; setLocal(lerp(l.x0, l.x1, k), lerp(l.y0, l.y1, k), Math.sin(k * Math.PI) * 190 + 20); c.fillStyle = '#1a0d08'; circ(c, 0, 0, 10); c.fillStyle = l.color; circ(c, 0, 0, 6.5); c.globalCompositeOperation = 'lighter'; glow(c, 0, 0, 26, l.color, 0.7); c.globalCompositeOperation = 'source-over'; } });
-  if (PX.on) for (const o of room.objs) if (o.kind === 'pedestal' && !o.used) { setScreen(); const f = sY(o.x, o.y, 24 / PX.K) + Math.round(Math.sin(t * 2.4 + o.x) * 2) / PX.K * G.Z; drawIcon(ctx, rewardIcon(o.reward), sX(o.x, o.y), f, 40 * G.Z, rewardColor(o.reward)); }
+  if (PX.on) for (const o of room.objs) if (o.kind === 'pedestal' && !o.used) { setScreen(); const f = sY(o.x, o.y, 24 / PX.K) + Math.round(Math.sin(t * 2.4 + o.x) * 2) / PX.K * G.Z; HUD.put(ctx, HUD.icon(rewardIcon(o.reward), 40 * G.Z / HUD.px(), rewardColor(o.reward)), sX(o.x, o.y), f); }
   if (room.pickup) list.push({ y: isoY(room.pickup.x, room.pickup.y), f: () => drawPickup(room.pickup, t) });
   if (g3) { if (!P.dead && P.huntT > 0) list.push({ y: isoY(P.x, P.y), f: () => { setLocal(P.x, P.y); c.globalCompositeOperation = 'lighter'; glow(c, 0, -48, 56, GODS.lugh.color, 0.3); c.globalCompositeOperation = 'source-over'; } }); }
   else if (!P.dead) list.push({ y: isoY(P.x, P.y), f: () => {
@@ -411,9 +412,10 @@ function drawDoorIcon(d, pal, t) {
   if (!d.open || !d.reward) return;
   const c = ctx, Z = G.Z, wx = d.wall === 'y' ? d.p : 0, wy = d.wall === 'y' ? 0 : d.p, col = rewardColor(d.reward), mx = sX(wx, wy) + (PX.on && d.wall !== 'y' ? 26 * Z : 0), iy = sY(wx, wy, PX.on ? (d.wall === 'y' ? 150 : 70) : 196) + Math.sin(t * 2.4) * 4, s = 46 * Z;
   setScreen(); c.globalCompositeOperation = 'lighter'; glow(c, mx, iy, s * 1.3, col, 0.55); c.globalCompositeOperation = 'source-over';
+  if (PX.on) { HUD.badge(c, mx, iy, s * 0.64, rewardIcon(d.reward), col, { rim: d.elite ? '#d8402e' : HUD.BRZ, w: 3, rope: 11, a: 0.94, is: 1.22 }); if (d.elite) HUD.badge(c, mx + s * 0.52, iy - s * 0.5, s * 0.3, 'skull', '#ff6a5a', { rim: '#d8402e', w: 2, a: 1, is: 1.3 }); } else {
   c.fillStyle = 'rgba(8,5,14,0.85)'; circ(c, mx, iy, s * 0.62); c.strokeStyle = d.elite ? '#ff5a4a' : col; c.lineWidth = 2.5 * Z; c.beginPath(); c.arc(mx, iy, s * 0.62, 0, TAU); c.stroke();
   drawIcon(c, rewardIcon(d.reward), mx, iy, s * 0.78, col);
-  if (d.elite) { c.fillStyle = '#12060a'; circ(c, mx + s * 0.5, iy - s * 0.48, s * 0.27); drawIcon(c, 'skull', mx + s * 0.5, iy - s * 0.48, s * 0.36, '#ff5a4a'); }
+  if (d.elite) { c.fillStyle = '#12060a'; circ(c, mx + s * 0.5, iy - s * 0.48, s * 0.27); drawIcon(c, 'skull', mx + s * 0.5, iy - s * 0.48, s * 0.36, '#ff5a4a'); } }
   if (!window.BT) { const nm = doorName(d), fs = clamp(17 * Z, 11, 15); c.font = `700 ${fs}px ${FONT}`; const hw = c.measureText(nm).width / 2 + 6; text(c, nm, clamp(mx, hw, G.vw - hw), iy + s * 0.62 + fs * 0.8, fs, d.elite ? '#ffb0a0' : '#fff0cc', 'center'); }
 }
 /* 連段的刀光：回傳 true 表示已經畫好（在地面座標，原點是出手位置） */
@@ -549,32 +551,35 @@ function drawEffects(t) {
 }
 
 /* ===== HUD ===== */
-function bar(c, x, y, w, h, k, col, back = 'rgba(0,0,0,0.6)', g = 0) { c.fillStyle = back; c.fillRect(x - 2, y - 2, w + 4, h + 4); if (g > k) { c.fillStyle = '#ffe9b0'; c.fillRect(x, y, w * clamp(g, 0, 1), h); } c.fillStyle = col; c.fillRect(x, y, w * clamp(k, 0, 1), h); c.strokeStyle = 'rgba(255,255,255,0.25)'; c.lineWidth = 1; c.strokeRect(x - 1.5, y - 1.5, w + 3, h + 3); }
+function bar(c, x, y, w, h, k, col, back = 'rgba(0,0,0,0.6)', g = 0, st = 'mini') { if (PX.on) { HUD.bar(c, x, y, w, h, k, col, { s: st, g }); return; } c.fillStyle = back; c.fillRect(x - 2, y - 2, w + 4, h + 4); if (g > k) { c.fillStyle = '#ffe9b0'; c.fillRect(x, y, w * clamp(g, 0, 1), h); } c.fillStyle = col; c.fillRect(x, y, w * clamp(k, 0, 1), h); c.strokeStyle = 'rgba(255,255,255,0.25)'; c.lineWidth = 1; c.strokeRect(x - 1.5, y - 1.5, w + 3, h + 3); }
 function text(c, s, x, y, size, col, align = 'left', weight = 700) { c.font = `${weight} ${size}px ${FONT}`; c.textAlign = align; c.textBaseline = 'middle'; c.lineWidth = Math.max(3, size * 0.18); c.strokeStyle = 'rgba(0,0,0,0.75)'; c.strokeText(s, x, y); c.fillStyle = col; c.fillText(s, x, y); }
 function drawHUD(t) {
   const c = ctx, P = G.P, run = G.run, vw = G.vw, vh = G.vh, u = clamp(Math.min(vw, vh) / 420, 0.85, 1.25), top = G.safeTop + 12 * u, L = 14 * u + G.safeLeft;
   setScreen();
   // 生命
   const hw = Math.min(210 * u, vw * 0.46);
-  bar(c, L, top, hw, 15 * u, P.hp / P.maxHp, P.hp / P.maxHp < 0.3 ? '#ff3a3a' : '#e0453f'); P.hpG = P.hp >= (P.hpG === undefined ? P.hp : P.hpG) ? P.hp : G.hurtFlash > 0.25 ? P.hpG : Math.max(P.hp, P.hpG - P.maxHp * 0.012); if (P.hpG > P.hp) { c.fillStyle = '#ffe9b0'; c.fillRect(L + hw * clamp(P.hp / P.maxHp, 0, 1), top, hw * clamp((P.hpG - P.hp) / P.maxHp, 0, 1), 15 * u); }
+  const px2 = PX.on, low = P.hp / P.maxHp < 0.3, hx = px2 ? L + 17 * u : L; if (!px2) bar(c, L, top, hw, 15 * u, P.hp / P.maxHp, low ? '#ff3a3a' : '#e0453f'); P.hpG = P.hp >= (P.hpG === undefined ? P.hp : P.hpG) ? P.hp : G.hurtFlash > 0.25 ? P.hpG : Math.max(P.hp, P.hpG - P.maxHp * 0.012);
+  if (px2) { const beat = low ? 0.5 + 0.5 * Math.sin(t * 7) : 0; HUD.bar(c, hx, top + u, L + hw - hx, 14 * u, P.hp / P.maxHp, low ? (beat > 0.5 ? '#ff5a4a' : '#e02a2a') : '#d83a36', { s: 'hero', g: P.hpG / P.maxHp, nt: 25 / P.maxHp }); HUD.badge(c, L + 10 * u, top + 8 * u, 14 * u, null, HUD.BRZ, { w: 3, rope: 9, fill: low ? '#5a1018' : '#123026', a: 1 }); HUD.put(c, HUD.heart(), L + 10 * u, top + 8.6 * u - (beat > 0.6 ? 1 : 0)); }
+  else if (P.hpG > P.hp) { c.fillStyle = '#ffe9b0'; c.fillRect(L + hw * clamp(P.hp / P.maxHp, 0, 1), top, hw * clamp((P.hpG - P.hp) / P.maxHp, 0, 1), 15 * u); }
   if (P.sh > 0) { const w = hw * Math.min(1, P.sh / P.maxHp); c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(L, top - 5 * u, Math.max(w, hw * DV.cap() / P.maxHp), 4 * u); c.fillStyle = G.t - (P.shH || -9) < 0.15 ? '#ffffff' : '#c2ccda'; c.fillRect(L, top - 5 * u, w, 4 * u); c.fillStyle = '#ffffff'; c.fillRect(L, top - 5 * u, w, 1.4 * u); text(c, '盾 ' + Math.ceil(P.sh), L + hw + 6 * u, top + 8 * u, 11 * u, '#d4deea', 'left'); }   // 銀盾
-  text(c, `${Math.max(0, Math.ceil(P.hp))} / ${P.maxHp}`, L + hw / 2, top + 8 * u, 12 * u, '#fff', 'center');
-  let x = L, y = top + 32 * u;
-  for (let i = 0; i < P.defy; i++) { drawIcon(c, 'cauldron', x + 8 * u, y, 17 * u, '#ff8a5a'); x += 19 * u; }
+  text(c, `${Math.max(0, Math.ceil(P.hp))} / ${P.maxHp}`, (hx + L + hw) / 2, top + 8 * u, 12 * u, '#fff', 'center');
+  const ic = (type, X, Y, s, col, off) => { if (!px2) { drawIcon(c, type, X, Y, s, off ? 'rgba(255,255,255,0.18)' : col); return; } if (off) c.globalAlpha = 0.34; HUD.put(c, HUD.icon(type, s / HUD.px(), off ? '#8a8694' : col), X, Y); c.globalAlpha = 1; };
+  let x = L, y = top + (px2 ? 35 : 32) * u;
+  for (let i = 0; i < P.defy; i++) { ic('cauldron', x + 8 * u, y, 17 * u, '#ff8a5a'); x += 19 * u; }
   if (P.defy) x += 6 * u;
-  for (let i = 0; i < P.castMax; i++) { drawIcon(c, 'dark', x + 7 * u, y, 16 * u, i < P.cast ? '#ff5a7a' : 'rgba(255,255,255,0.18)'); x += 15 * u; }
+  for (let i = 0; i < P.castMax; i++) { ic('dark', x + 7 * u, y, 16 * u, '#ff5a7a', i >= P.cast); x += 15 * u; }
   x += 8 * u;
-  for (let i = 0; i < P.dashMax; i++) { drawIcon(c, 'dash', x + 7 * u, y, 14 * u, i < P.dashes ? '#ffe9b0' : 'rgba(255,255,255,0.18)'); x += 17 * u; }
+  for (let i = 0; i < P.dashMax; i++) { ic('dash', x + 7 * u, y, 14 * u, '#ffe9b0', i >= P.dashes); x += 17 * u; }
   // 祝福欄位
   x = L; y += 24 * u;
-  for (const s of ['attack', 'special', 'dash', 'cast']) { const b = P.slots[s]; c.fillStyle = 'rgba(0,0,0,0.5)'; circ(c, x + 11 * u, y, 11 * u); if (b) { c.strokeStyle = GODS[b.def.god].color; c.lineWidth = 1.5; c.beginPath(); c.arc(x + 11 * u, y, 11 * u, 0, TAU); c.stroke(); drawIcon(c, b.def.god, x + 11 * u, y, 14 * u, GODS[b.def.god].color); } else drawIcon(c, s, x + 11 * u, y, 11 * u, 'rgba(255,255,255,0.22)'); x += 26 * u; }
+  for (const s of ['attack', 'special', 'dash', 'cast']) { const b = P.slots[s]; if (px2) { const col = b ? GODS[b.def.god].color : '#6a5a48'; HUD.badge(c, x + 11 * u, y, 11 * u, b ? b.def.god : s, col, { w: 2, a: 0.72, ic: b ? col : '#8a8290', ia: b ? 1 : 0.5, is: b ? 1.24 : 1 }); x += 26 * u; continue; } c.fillStyle = 'rgba(0,0,0,0.5)'; circ(c, x + 11 * u, y, 11 * u); if (b) { c.strokeStyle = GODS[b.def.god].color; c.lineWidth = 1.5; c.beginPath(); c.arc(x + 11 * u, y, 11 * u, 0, TAU); c.stroke(); drawIcon(c, b.def.god, x + 11 * u, y, 14 * u, GODS[b.def.god].color); } else drawIcon(c, s, x + 11 * u, y, 11 * u, 'rgba(255,255,255,0.22)'); x += 26 * u; }
   // 資源（右上）
   const R = vw - 62 * u - G.safeRight;
-  drawIcon(c, 'gold', R - 4 * u, top + 8 * u, 18 * u, '#ffd76a'); text(c, String(run.gold), R - 16 * u, top + 8 * u, 15 * u, '#ffe9b0', 'right');
-  drawIcon(c, 'dark', R - 4 * u, top + 30 * u, 18 * u, '#c08bff'); text(c, String(run.dark), R - 16 * u, top + 30 * u, 15 * u, '#e0c8ff', 'right');
+  ic('gold', R - 4 * u, top + 8 * u, 17 * u, '#ffd76a'); text(c, String(run.gold), R - 16 * u, top + 8 * u, 15 * u, '#ffe9b0', 'right');
+  ic('dark', R - 4 * u, top + 30 * u, 18 * u, '#c08bff'); text(c, String(run.dark), R - 16 * u, top + 30 * u, 15 * u, '#e0c8ff', 'right');
   let ry = top + 52 * u;
-  if (run.keys) { drawIcon(c, 'key', R - 4 * u, ry, 16 * u, '#9fd8ff'); text(c, String(run.keys), R - 16 * u, ry, 15 * u, '#cfeaff', 'right'); ry += 22 * u; }
-  const rn = runeTotal(run.runes); if (rn) { drawIcon(c, 'rune', R - 4 * u, ry, 17 * u, '#8fe0c8'); text(c, String(rn), R - 16 * u, ry, 15 * u, '#c8fff0', 'right'); }
+  if (run.keys) { ic('key', R - 4 * u, ry, 17 * u, '#9fd8ff'); text(c, String(run.keys), R - 16 * u, ry, 15 * u, '#cfeaff', 'right'); ry += 22 * u; }
+  const rn = runeTotal(run.runes); if (rn) { ic('rune', R - 4 * u, ry, 17 * u, '#8fe0c8'); text(c, String(rn), R - 16 * u, ry, 15 * u, '#c8fff0', 'right'); }
   // 地區
   const b = BIOMES[run.biome];
   text(c, `${b.name}${G.room && G.room.scene && G.room.type !== 'rest' ? '．' + (G.room.arena ? G.room.arena.name : G.room.scene.name) : ''}　${run.roomNo} / ${ROOMS_PER_BIOME}${run.heat ? '　禁制 ' + run.heat : ''}`, vw / 2, vh - 14 * u - G.safeBottom, 12 * u, 'rgba(255,255,255,0.55)', 'center', 500);
@@ -585,9 +590,9 @@ function drawHUD(t) {
   DR.bellyDraw(c); DUEL.hud(c, u);
   const mini = G.mini && !G.mini.dead && G.enemies.includes(G.mini) ? G.mini : null, boss = mini || G.boss;   // 小首領沿用首領血條，窄一點、金色
   if (boss && !boss.dead && G.enemies.includes(boss) && boss.state !== 'spawn') {
-    const bw = Math.min(vw * 0.7, 520) * (mini ? 0.72 : 1), by = top + 86 * u + (vw > 700 ? -70 * u : 0);
+    const bw = Math.min(vw * (px2 ? 0.66 : 0.7), 520) * (mini ? 0.72 : 1), by = top + 86 * u + (vw > 700 ? -70 * u : 0);
     const tw = !mini && boss.tw && !boss.tw.dead ? boss.tw : null; if (tw) { const w2 = bw / 2 - 4 * u, one = (e, x, col) => { bar(c, x, by, w2, 11 * u, e.hp / e.maxHp, col, undefined, (e.hpG || 0) / e.maxHp); CL.bar2(c, x + w2 * 0.15, by + 16 * u, w2 * 0.7, 3 * u, e); }, red = boss.kind === 'ddraig' ? boss : tw, wh = red === boss ? tw : boss; one(red, vw / 2 - bw / 2, '#ff5a3a'); one(wh, vw / 2 + 4 * u, '#bfe0f4'); } else {   // 紅白雙龍：左右各一條
-    bar(c, vw / 2 - bw / 2, by, bw, (mini ? 8 : 11) * u, boss.hp / boss.maxHp, mini ? '#ffb03a' : boss.pw ? (boss.kind === 'gwen' ? '#ffb87a' : '#8fc8ff') : boss.phase ? '#ff7a1a' : '#ff5a3a', undefined, (boss.hpG || 0) / boss.maxHp); CL.bar2(c, vw / 2 - bw * 0.3, by + (mini ? 13 : 16) * u, bw * 0.6, 3 * u, boss); }
+    bar(c, vw / 2 - bw / 2, by, bw, (mini ? 8 : 11) * u, boss.hp / boss.maxHp, mini ? '#ffb03a' : boss.pw ? (boss.kind === 'gwen' ? '#ffb87a' : '#8fc8ff') : boss.phase ? '#ff7a1a' : '#ff5a3a', undefined, (boss.hpG || 0) / boss.maxHp, mini ? 'mini' : 'boss'); CL.bar2(c, vw / 2 - bw * 0.3, by + (mini ? 13 : 16) * u, bw * 0.6, 3 * u, boss); }
     text(c, boss.def.name, vw / 2, by - 13 * u, 15 * u, '#ffe9d0', 'center', 900);
     BFX.drawName(c, vw / 2, by + 30 * u, u);             // 正在出的招式
   }
@@ -597,7 +602,7 @@ function drawHUD(t) {
     const top = (PX.on ? PX.top(e) : GFX.on ? GFX.top(e) : 110) + (e.passive ? 46 : 18),   // 還沒翻臉的 NPC 頭上有名牌，泡泡再往上推
       x = sX(s.x, s.y), y = sY(s.x, s.y, top), a = Math.min(1, s.t * 6, (s.dur - s.t) * 3), fs = 13 * u;
     c.save(); c.globalAlpha = a; c.font = `700 ${fs}px 'Noto Serif TC', serif`; const w = Math.min(vw * 0.8, c.measureText(s.text).width + 18 * u), h = fs + 12 * u, bx = clamp(x - w / 2, 6, vw - w - 6), by = clamp(y - h - 8 * u, 70 * u, vh - h - 10);
-    c.fillStyle = 'rgba(12,10,18,0.86)'; c.strokeStyle = e.mini ? e.mini.color : '#ffd76a'; c.lineWidth = 1.5 * u; c.beginPath(); c.roundRect(bx, by, w, h, 7 * u); c.fill(); c.stroke();
+    if (px2) HUD.panel(c, bx, by, w, h, e.mini ? e.mini.color : '#d8a94a'); else { c.fillStyle = 'rgba(12,10,18,0.86)'; c.strokeStyle = e.mini ? e.mini.color : '#ffd76a'; c.lineWidth = 1.5 * u; c.beginPath(); c.roundRect(bx, by, w, h, 7 * u); c.fill(); c.stroke(); } if (px2) { const X = clamp(x, bx + 12, bx + w - 12), q = HUD.px(); for (let i = 0; i < 5; i++) { c.fillStyle = '#0b0710'; c.fillRect(X - (6 - i) * q, by + h - q + i * q, (12 - i * 2) * q, q); if (i < 4) { c.fillStyle = e.mini ? e.mini.color : '#d8a94a'; c.fillRect(X - (5 - i) * q, by + h - q + i * q, (10 - i * 2) * q, q); } } c.beginPath(); } else
     c.beginPath(); c.moveTo(clamp(x, bx + 10, bx + w - 10) - 5 * u, by + h); c.lineTo(clamp(x, bx + 10, bx + w - 10), by + h + 7 * u); c.lineTo(clamp(x, bx + 10, bx + w - 10) + 5 * u, by + h); c.fill();
     c.fillStyle = '#f6e9d2'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s.text, bx + w / 2, by + h / 2 + 1, w - 12 * u); c.restore();
   }
@@ -617,7 +622,7 @@ function drawHUD(t) {
   if (G.interact && !G.paused) {
     const lab = (Input.touch ? '' : '［E］ ') + G.interact.label; c.font = `700 ${15 * u}px ${FONT}`; const cut = lab.indexOf('（'), two = cut > 0 && c.measureText(lab).width + 30 * u > vw - 16, L = two ? [lab.slice(0, cut), lab.slice(cut + 1).replace(/）$/, '')] : [lab], yy = vh * 0.72, h = two ? 54 : 34;   // 太長就把括號裡的說明放到第二行
     let s2 = 13; if (two) { c.font = `700 ${13 * u}px ${FONT}`; s2 = Math.min(13, 13 * (vw - 40 * u) / c.measureText(L[1]).width); } c.font = `700 ${15 * u}px ${FONT}`; const w = Math.min(vw - 8, Math.max(...L.map((q, i) => c.measureText(q).width * (i ? s2 / 15 : 1))) + 30 * u);
-    c.fillStyle = 'rgba(8,5,14,0.84)'; c.beginPath(); c.roundRect(vw / 2 - w / 2, yy - h / 2 * u, w, h * u, 17 * u); c.fill(); c.strokeStyle = 'rgba(255,215,106,0.7)'; c.lineWidth = 1.5; c.stroke();
+    if (px2) HUD.panel(c, vw / 2 - w / 2, yy - h / 2 * u, w, h * u, '#d8a94a'); else { c.fillStyle = 'rgba(8,5,14,0.84)'; c.beginPath(); c.roundRect(vw / 2 - w / 2, yy - h / 2 * u, w, h * u, 17 * u); c.fill(); c.strokeStyle = 'rgba(255,215,106,0.7)'; c.lineWidth = 1.5; c.stroke(); }
     if (two) { text(c, L[0], vw / 2, yy - 11 * u, 15 * u, '#ffe9b0', 'center'); text(c, L[1], vw / 2, yy + 12 * u, s2 * u, '#c8d8c8', 'center'); } else text(c, lab, vw / 2, yy + 1, 15 * u, '#ffe9b0', 'center');
   }
   // 橫幅
@@ -635,6 +640,7 @@ function drawRoute(c, cx, y, u) {
   const room = G.room, run = G.run; if (window.BT || !run.route || G.banner || room.trial && room.trial.state === 'run' || room.vault && room.vault.state !== 'done') return;
   const age = G.t - (room.t0 || 0), open = room.doors.some(d => d.open), a = open ? Math.min(1, (G.t - (room.doorT || 0)) * 3) : clamp(Math.min(age * 3, 4 - age), 0, 1); if (a <= 0) return;
   const ns = routeNodes(), gap = Math.min(21 * u, G.vw * 0.56 / ns.length), x0 = cx - gap * (ns.length - 1) / 2; c.save(); c.globalAlpha = a * 0.95;
+  if (PX.on) { const q = HUD.px(); for (let X = x0; X < x0 + gap * (ns.length - 1); X += 4 * q) { c.fillStyle = '#0b0710'; c.fillRect(X, y - 1.5 * q, 4 * q, 3 * q); c.fillStyle = '#b07a34'; c.fillRect(X, y - q / 2, 3 * q, q); } ns.forEach((n, i) => { const x = x0 + gap * i, r = (n.cur ? 10.5 : 8.6) * u; HUD.badge(c, x, y, r, n.icon, n.done && !n.cur ? mixHex(n.col, '#2a2430', 0.5) : n.col, { rim: n.cur ? '#ffe9a8' : n.elite ? '#e04a3a' : n.done ? '#6a5a48' : '#b07a34', w: 2, a: 1, is: 1.34 }); }); c.restore(); return; }
   c.strokeStyle = 'rgba(255,233,176,0.35)'; c.lineWidth = 2 * u; c.beginPath(); c.moveTo(x0, y); c.lineTo(x0 + gap * (ns.length - 1), y); c.stroke();
   ns.forEach((n, i) => { const x = x0 + gap * i, r = (n.cur ? 9.5 : 7) * u; c.fillStyle = 'rgba(8,5,14,0.92)'; circ(c, x, y, r); c.strokeStyle = n.cur ? '#fff3c8' : n.elite ? '#ff5a4a' : n.done ? rgba(n.col, 0.55) : rgba(n.col, 0.9); c.lineWidth = (n.cur ? 2 : 1.3) * u; c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke(); if (n.icon) { c.globalAlpha = a * (n.done ? 0.5 : 1); drawIcon(c, n.icon, x, y, r * 1.35, n.col); c.globalAlpha = a * 0.95; } });
   c.restore();
@@ -652,6 +658,12 @@ function drawControls(t, u) {
     else if (b.n === 'cast') k = P.cast > 0 ? 1 : P.castRegen / 3.2;
     const cg = b.n === 'special' ? P.chg || P.gd : null, ck = cg ? Math.min(1, cg.k) : 0; if (b.n === 'special' && P.weapon === 'shield') icon = 'shield';
     const down = Input.btn[b.n];
+    if (PX.on) {                                            // 銅框石鈕：攻擊鍵有絞紋與鉚釘；沒準備好時整顆暗下去，外圈照進度亮起來
+      const at = b.n === 'attack', sg = b.n !== 'pause' && icon !== 'hand' && P.slots[b.n], r = b.r * (down ? 0.96 : 1); if (sg) col = GODS[sg.def.god].color; c.globalAlpha = k >= 1 ? 0.96 : 0.5;
+      HUD.badge(c, b.x, b.y, r, icon, col, { rim: HUD.BRZ, w: at ? 6 : b.n === 'pause' ? 2 : 4, rope: at ? 22 : b.n === 'pause' ? 0 : 16, st: at ? 8 : 0, stc: sg ? col : '#e8c060', fill: down ? '#4a3420' : '#140e18', a: down ? 0.74 : 0.52, lit: down ? 1 : 0, is: b.n === 'pause' ? 0.92 : 1.02 }); c.globalAlpha = 1;
+      if (k < 1) HUD.arc(c, b.x, b.y, b.r - 2, k, '#ffe9b0', 2); if (ck > 0) HUD.arc(c, b.x, b.y, b.r + 6, ck, ck >= 1 && Math.floor(t * 12) & 1 ? '#ffffff' : '#ffd76a', 4);
+      if (b.n === 'cast') { const X = b.x + b.r * 0.74, Y = b.y - b.r * 0.74; HUD.badge(c, X, Y, 9 * u, null, HUD.BRZ, { w: 2, a: 0.95 }); text(c, String(P.cast), X, Y + 0.5, 12 * u, '#ff9ab0', 'center'); } continue;
+    }
     c.fillStyle = down ? 'rgba(255,220,160,0.28)' : 'rgba(10,6,16,0.42)'; circ(c, b.x, b.y, b.r);
     c.strokeStyle = rgba('#ffe9b0', k >= 1 ? 0.65 : 0.25); c.lineWidth = 2; c.beginPath(); c.arc(b.x, b.y, b.r, 0, TAU); c.stroke();
     if (k < 1) { c.strokeStyle = rgba('#ffe9b0', 0.8); c.lineWidth = 3; c.beginPath(); c.arc(b.x, b.y, b.r, -Math.PI / 2, -Math.PI / 2 + TAU * k); c.stroke(); }
@@ -662,6 +674,7 @@ function drawControls(t, u) {
   }
   if (Input.touch && Input.joy.active) {
     const j = Input.joy, dx = j.x - j.ox, dy = j.y - j.oy, l = Math.hypot(dx, dy) || 1, m = Math.min(l, 52);
+    if (PX.on) { HUD.badge(c, j.ox, j.oy, 56, null, '#8a6a3c', { w: 3, rope: 18, a: 0.3, st: 4 }); HUD.badge(c, j.ox + dx / l * m, j.oy + dy / l * m, 24, null, '#c89a4a', { w: 4, rope: 12, fill: '#5a4428', a: 0.86, lit: 1 }); return; }
     c.fillStyle = 'rgba(10,6,16,0.35)'; circ(c, j.ox, j.oy, 56); c.strokeStyle = 'rgba(255,233,176,0.4)'; c.lineWidth = 2; c.beginPath(); c.arc(j.ox, j.oy, 56, 0, TAU); c.stroke();
     c.fillStyle = 'rgba(255,233,176,0.55)'; circ(c, j.ox + dx / l * m, j.oy + dy / l * m, 24);
   }
@@ -672,7 +685,7 @@ function render() {
   const t = G.t, g3 = GFX.on || PX.on, play = G.state === 'play' && G.room;
   const toTop = () => { GFX.render(); ctx = ctxT; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); };
   ctxB.imageSmoothingEnabled = true;
-  ctx = g3 ? ctxB : ctxT; if (!(play && PX.on)) drawBackground();   // 像素風的房間外面由 pxroom.js 畫
+  ctx = g3 ? ctxB : ctxT; if (!PX.on) drawBackground(); else if (!play) TITLE.draw(ctxB, t);   // 像素風：房間外面由 pxroom.js 畫，標題畫面由 pxtitle.js 畫
   if (play) {
     const room = G.room, pal = roomPal(room); let c = ctx;
     if (PX.on) PX.world(t);   // 像素風：整個世界由 pixel.js 畫在低解析度的底層
