@@ -1,5 +1,9 @@
 'use strict';
 /* ===== HADIS 彼世歸途 — 核心：數學、存檔、輸入、音效 ===== */
+/* 頁面與腳本要是同一版：瀏覽器有時會拿暫存的舊頁面來配新的腳本，少了新加的檔案就會壞掉。對不上就重新載入一次。
+   發新版時三個地方一起改：這裡、index.html 與 boss-test.html 的 data-v、sw.js 的 CACHE */
+const BUILD = 24;
+if (document.documentElement.dataset.v !== String(BUILD)) try { if (sessionStorage.getItem('hadis_build') !== String(BUILD)) { sessionStorage.setItem('hadis_build', String(BUILD)); location.reload(); } } catch (e) { /* 不能用 sessionStorage 就算了 */ }
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const lerp = (a, b, t) => a + (b - a) * t;

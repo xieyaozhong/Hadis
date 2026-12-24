@@ -21,6 +21,8 @@
         <button class="b" data-act="dmg"><b>傷害倍率：×${o.dmg}</b><small>點一下切換 ×1／×3／×10</small></button>
         <button class="b" data-act="boons"><b>開場祝福：${o.boons} 個</b><small>隨機給，點一下切換 0／4／8</small></button>
         <button class="b ${o.skip ? 'on' : ''}" data-act="skip"><b>跳過對話：${o.skip ? '開' : '關'}</b><small>關掉可看登場與擊敗台詞</small></button>
+        <button class="b" data-act="pet"><b>夥伴：${o.pet ? esc(PETS[o.pet].name) : '不帶'}</b><small>點一下換下一隻（六隻）</small></button>
+        <button class="b" data-act="petlv"><b>夥伴等級：${o.petLv || 5}</b><small>點一下切換 1～5</small></button>
         <button class="b" data-act="weapon"><b>武器：${esc(WEAPONS[o.weapon].name)}</b><small>點一下換下一把（共 ${wk.length} 把）</small></button>
       </div>`;
     for (const b of [0, 1, 2, 4, 3]) {
@@ -44,6 +46,7 @@
       dmg: () => { o.dmg = o.dmg === 1 ? 3 : o.dmg === 3 ? 10 : 1; keep(); UI.menu(); },
       boons: () => { o.boons = o.boons === 0 ? 4 : o.boons === 4 ? 8 : 0; keep(); UI.menu(); },
       skip: () => { o.skip = !o.skip; keep(); UI.menu(); },
+      pet: () => { const L = [''].concat(PET_ORDER); o.pet = L[(L.indexOf(o.pet || '') + 1) % L.length]; keep(); UI.menu(); }, petlv: () => { o.petLv = (o.petLv || 5) % 5 + 1; keep(); UI.menu(); },
       weapon: () => { o.weapon = wk[(wk.indexOf(o.weapon) + 1) % wk.length]; keep(); UI.menu(); },
       boss: d => T.start({ b: +d.b, id: d.id }),
       mini: d => T.start({ b: +d.b, mini: MINIS[+d.b][+d.i] }),

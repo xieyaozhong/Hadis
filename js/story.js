@@ -233,6 +233,7 @@ const SCRIPT = {
     { id: 'hr', if: () => runeTotal(SAVE.rune) > 0 || (SAVE.runes || 0) > 0 || Object.keys(SAVE.gifts || {}).length > 0, lines: [['dagda', 'n', '你撿到盧恩符石了？北方人的東西——那個叫貝武夫的老國王，腰上也掛了一袋。'], ['cael', 'n', '上面的刻痕……是字嗎？'], ['dagda', 's', '是名字的骨頭。每塊石頭只刻一個符號，每個符號只認一個人——雷暴是塔拉尼斯的，白晝是我的，紫杉是那個無頭鬼的。把石頭丟進我的釜火，它會自己找到它的主人。'], ['cael', 'n', '送錯人呢？'], ['dagda', 's', '送不錯。石頭不肯去。'], ['dagda', 'n', '收了禮，他們多半會回你一件隨身的小東西。出門前挑一件帶上——右手邊那座架子上。'], ['cael', 'n', '連巴羅爾也收？'], ['dagda', 's', '尤其是巴羅爾。沒人送過他東西。']] },
     { id: 'h2', if: s => s.deaths >= 2, lines: [['dagda', 'n', '你撿回來的歐甘石，丟進釜裡。每一塊都刻著某個亡者沒說完的話。'], ['cael', 'n', '這樣……不會冒犯他們嗎？'], ['dagda', 's', '他們比你更想看到那座塔倒下。']] },
     { id: 'h3', if: s => s.met.morrigan, lines: [['cael', 'n', '那位烏鴉女王……她看我的眼神，像在看一件洗不乾淨的衣服。'], ['dagda', 's', '哈！她在渡口洗誰的血衣，誰就要死。你那件她洗了三天——'], ['dagda', 'n', '——然後擰乾，收起來了。我活這麼久，沒見過她這樣。']] },
+    { id: 'hy', if: () => SAVE.stats.runs >= 1 && !!(SAVE.story.seen || {}).hall && !(SAVE.story.seen || {}).yard, lines: [['dagda', 'n', '後門那邊有隻狗，從昨天坐到今天。叫牠進來，牠不肯。'], ['cael', 'n', '誰的狗？'], ['dagda', 'n', '芬恩的。牠在等人——我看，等的是你。'], ['dagda', 's', '門在南邊。去看看吧，順便替我瞧瞧蘋果熟了沒有。']] },
     { id: 'h4', if: s => s.kills.dullahan >= 1, lines: [['dagda', 's', '你把那無頭鬼打下馬了？好！'], ['cael', 'n', '可是他倒下前還在笑。他說我的名字，他「還記得」。'], ['dagda', 'a', '他是記名字的。只要巴羅爾的塔還在，他就能從霧裡再騎出來。要讓他永遠閉嘴，得去塔頂。']] },
     { id: 'hq', if: s => s.kills.queen >= 1, lines: [['dagda', 's', '你跟烏娜跳過舞了？還能自己走回來，了不起。'], ['cael', 'n', '她說只要一個晚上。'], ['dagda', 'n', '仙丘的一個晚上，夠人間的麥子收一百次。她宴席上的東西，一口都別碰。'], ['cael', 's', '所以我才回來喝你的粥。']] },
     { id: 'h5', if: () => SAVE.stats.best >= 9, lines: [['dagda', 'n', '俯伏之原……以前人們把頭生的孩子獻給那尊金偶像，換牛奶和穀子。'], ['cael', 'a', '為什麼沒有人阻止？'], ['dagda', 'n', '有。後來有個拿曲柄杖的外鄉人把它推倒了。但在彼世，被推倒的東西會一直倒著活下去。']] },
@@ -289,9 +290,9 @@ const Story = {
       showPortrait(this.cv, who, ln[1] || 'n', () => this.active && this.lines[this.i] === ln);
       this.ptEl.classList.remove('in'); void this.ptEl.offsetWidth; this.ptEl.classList.add('in');
     }
-    const reward = ln[3]?.reward;
-    this.rewardEl.innerHTML = reward ? itemArt(reward, 'large') : '';
-    if (reward) itemHalo(this.rewardEl, CAST[reward].color);
+    const reward = ln[3]?.reward, pet = ln[3]?.pet;
+    this.rewardEl.innerHTML = reward ? itemArt(reward, 'large') : pet ? `<div class="dlg-pet" style="--c:${(PETS[pet === 'sceo' ? 'bran' : pet === 'egg' ? 'dragon' : pet]).color}"><canvas width="${PET.size(pet, Math.max(1, PET.lvOf(pet === 'sceo' ? 'bran' : pet))) + 4}" height="${Math.round(PET.size(pet, Math.max(1, PET.lvOf(pet === 'sceo' ? 'bran' : pet))) * 0.92)}"></canvas></div>` : '';
+    if (reward) itemHalo(this.rewardEl, CAST[reward].color); if (pet) PET.show(this.rewardEl.querySelector('canvas'), pet, ln[3].lv || (pet === 'egg' ? 2 : Math.max(1, PET.lvOf(pet === 'sceo' ? 'bran' : pet))), [[ln[3].pose || 'idle', 8]]);   // 夥伴的故事：旁白的時候把牠畫在上面
     this.full = ln[2]; this.shown = 0; this.typing = true; this.textEl.textContent = ''; this.who = who;
     clearInterval(this.timer); this.timer = setInterval(() => {
       this.shown++; this.textEl.textContent = this.full.slice(0, this.shown);
@@ -316,11 +317,12 @@ const Story = {
   hubNext() { const s = this.st(); return SCRIPT.hub.find(h => !s.seen[h.id] && h.if(s)) || null; },
   talkDagda(done) { const h = this.hubNext(); if (h) this.play(h.lines, () => { this.mark(h.id); done(); }); else this.play([['dagda', 's', pick(SCRIPT.hubIdle)]], done); },
   bossIntro(done) {
+    if (G.run && G.run.memo) { done(); return; }             // 立石裡的回憶：直接開打
     const id = bossDef().id, s = this.st(), b = SCRIPT.boss[id], key = 'boss_' + id;
     const deep = s.seen[key] && (s.kills[id] || 0) >= 3 && BOSS_DEEP[id] && !s.seen['deep_' + id] && !window.BT;   // 打倒三次以後：一段真心話
     const lines = !s.seen[key] ? b.first : deep ? BOSS_DEEP[id] : s.kills[id] ? b.won : b.again; this.play(lines, () => { this.mark(key); if (deep) { this.mark('deep_' + id); fateCheck(); } done(); });
   },
-  bossKill(id) { const s = this.st(); s.kills[id] = (s.kills[id] || 0) + 1; saveGame(); const b = SCRIPT.boss[id]; if (b && b.dead) setTimeout(() => this.bark(b.deadWho || id, b.dead, b.deadWho ? 'n' : 'a'), 500); },
+  bossKill(id) { if (G.run && G.run.memo) { const q = SCRIPT.boss[id]; if (q && q.dead) setTimeout(() => this.bark(q.deadWho || id, q.dead, q.deadWho ? 'n' : 'a'), 500); return; } const s = this.st(); s.kills[id] = (s.kills[id] || 0) + 1; saveGame(); const b = SCRIPT.boss[id]; if (b && b.dead) setTimeout(() => this.bark(b.deadWho || id, b.dead, b.deadWho ? 'n' : 'a'), 500); },
   lowHp() { if (G.t - this.lastLow < 25) return; this.lastLow = G.t; this.bark('cael', pick(SCRIPT.lowHp), 'a'); },
   met(id) { return id === 'cael' || (id === 'dagda' ? this.seen('intro') : id === 'puca' ? this.seen('puca') : (GODS[id] || NPCS[id]) ? !!this.st().met[id] : this.seen('boss_' + id)); }
 };

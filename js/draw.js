@@ -579,16 +579,17 @@ function drawHUD(t) {
   x = L; y += 24 * u;
   for (const s of ['attack', 'special', 'dash', 'cast']) { const b = P.slots[s]; if (px2) { const col = b ? GODS[b.def.god].color : '#6a5a48'; HUD.badge(c, x + 11 * u, y, 11 * u, b ? b.def.god : s, col, { w: 2, a: 0.72, ic: b ? col : '#8a8290', ia: b ? 1 : 0.5, is: b ? 1.24 : 1 }); x += 26 * u; continue; } c.fillStyle = 'rgba(0,0,0,0.5)'; circ(c, x + 11 * u, y, 11 * u); if (b) { c.strokeStyle = GODS[b.def.god].color; c.lineWidth = 1.5; c.beginPath(); c.arc(x + 11 * u, y, 11 * u, 0, TAU); c.stroke(); drawIcon(c, b.def.god, x + 11 * u, y, 14 * u, GODS[b.def.god].color); } else drawIcon(c, s, x + 11 * u, y, 11 * u, 'rgba(255,255,255,0.22)'); x += 26 * u; }
   // 資源（右上）
-  const R = vw - 62 * u - G.safeRight;
+  const R = vw - 62 * u - G.safeRight; if (run.memo) MEMO.hud(c, u, R, top); else {               // 立石裡的回憶：看時間與被打中幾次
   ic('gold', R - 4 * u, top + 8 * u, 17 * u, '#ffd76a'); text(c, String(run.gold), R - 16 * u, top + 8 * u, 15 * u, '#ffe9b0', 'right');
   ic('dark', R - 4 * u, top + 30 * u, 18 * u, '#c08bff'); text(c, String(run.dark), R - 16 * u, top + 30 * u, 15 * u, '#e0c8ff', 'right');
   let ry = top + 52 * u;
   if (run.keys) { ic('key', R - 4 * u, ry, 17 * u, '#9fd8ff'); text(c, String(run.keys), R - 16 * u, ry, 15 * u, '#cfeaff', 'right'); ry += 22 * u; }
   const rn = runeTotal(run.runes); if (rn) { ic('rune', R - 4 * u, ry, 17 * u, '#8fe0c8'); text(c, String(rn), R - 16 * u, ry, 15 * u, '#c8fff0', 'right'); }
+  }
   // 地區
   const b = BIOMES[run.biome];
-  text(c, `${b.name}${G.room && G.room.scene && G.room.type !== 'rest' ? '．' + (G.room.arena ? G.room.arena.name : G.room.scene.name) : ''}　${run.roomNo} / ${ROOMS_PER_BIOME}${run.heat ? '　禁制 ' + run.heat : ''}`, vw / 2, vh - 14 * u - G.safeBottom, 12 * u, 'rgba(255,255,255,0.55)', 'center', 500);
-  drawRoute(c, vw / 2, top + 62 * u, u);
+  text(c, run.memo ? '石頭裡的回憶' : `${b.name}${G.room && G.room.scene && G.room.type !== 'rest' ? '．' + (G.room.arena ? G.room.arena.name : G.room.scene.name) : ''}　${run.roomNo} / ${ROOMS_PER_BIOME}${run.heat ? '　禁制 ' + run.heat : ''}`, vw / 2, vh - 14 * u - G.safeBottom, 12 * u, 'rgba(255,255,255,0.55)', 'center', 500);
+  if (!run.memo) drawRoute(c, vw / 2, top + 62 * u, u);
   // 英雄試煉的進度
   const trh = G.room && trialHudText(G.room); if (trh) text(c, trh[0], vw / 2, top + 64 * u, 16 * u, trh[1], 'center', 900);
   // 首領血條

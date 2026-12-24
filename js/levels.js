@@ -224,7 +224,7 @@ function interlude(b) { if (window.BT || !INTERLUDE[b]) return; const s = Story.
 /* ---------- 中途存檔：每進一間房記一次，關掉遊戲也能從那間房的門口繼續 ---------- */
 const CP_KEYS = ['hp', 'sh', 'maxHp', 'dashMax', 'castMax', 'defy', 'mods', 'weapon'];
 function cpSave(d) {
-  if (window.BT) return; const P = G.P, p = {}; for (const k of CP_KEYS) p[k] = P[k];
+  if (window.BT || G.run.memo) return; const P = G.P, p = {}; for (const k of CP_KEYS) p[k] = P[k];
   p.boons = Object.values(P.boons).map(b => [b.def.id, b.rarity, b.lv]);
   SAVE.cp = { v: 1, d: { type: d.type, reward: d.reward, elite: d.elite, nextBiome: d.nextBiome, side: d.side }, run: JSON.parse(JSON.stringify(G.run)), P: p }; saveGame();
 }

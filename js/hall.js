@@ -136,7 +136,7 @@ const HALL = (function () {
 
     /* 大門 */
     S.gate = decor(CX, 16, A.drawGate, { open: 1, col: '#5ae0a0' }); solid(CX - 96, 6, 34); solid(CX + 96, 6, 34); light(CX, 30, 20, 270, '#8affc8', 0.7, 0.1);
-    spot({ x: CX, y: 34, r: 30, icon: 'door', get label() { return cpInfo() ? '大門' : '踏上歸途'; }, card: () => { const c = cpInfo(), ks = ksNow(), gt = geisTotal(SAVE.geis); return c ? { t: '大門', c: '#8affc8', s: `上次走到 ${c.text}。可以接著走，也可以重新出發。` } : { t: '踏上歸途', c: '#8affc8', s: `帶著${WEAPONS[SAVE.weapon].name}${ks ? '與信物「' + ks.name + '」' : ''}出發${gt ? `，背著 ${gt} 點禁制` : ''}。` }; }, fn: () => gate() });
+    spot({ x: CX, y: 34, r: 30, icon: 'door', get label() { return cpInfo() ? '大門' : '踏上歸途'; }, card: () => { const c = cpInfo(), ks = ksNow(), gt = geisTotal(SAVE.geis); const pn = PET.cur(), ap = APPLE.st().pick; return c ? { t: '大門', c: '#8affc8', s: `上次走到 ${c.text}。可以接著走，也可以重新出發。` } : { t: '踏上歸途', c: '#8affc8', s: `帶著${[WEAPONS[SAVE.weapon].name, ks ? '信物「' + ks.name + '」' : '', pn ? PETS[pn].name : '', ap ? APPLES[ap].name + '蘋果' : ''].filter(Boolean).join('、')}出發${gt ? `，背著 ${gt} 點禁制` : ''}。` }; }, fn: () => gate() });
 
     /* 五把神器與誓禁石 */
     S.stands = {}; [['sword', 66], ['bow', 142], ['spear', 218], ['fists', 562], ['shield', 638]].forEach(([id, x]) => {
@@ -172,6 +172,9 @@ const HALL = (function () {
     for (const [x, y, v] of [[290, 296, 0], [490, 296, 1], [256, 808, 1], [524, 808, 0]]) { decor(x, y, A.drawColumn, { v, a: 1, col: true }); solid(x, y - 4, 24); light(x, y + 8, 60, 220, '#ffa050', 0.62, 0.08); }
     for (const [x, y, v] of [[212, 900, 0], [568, 900, 1]]) { decor(x, y, A.drawTable, { v }); decor(x, y + 40, A.drawBench, {}); for (const dx of [-116, -58, 0, 58, 116]) solid(x + dx, y - 34, 30); for (const dx of [-110, -37, 37, 110]) solid(x + dx, y + 30, 14); light(x, y - 40, 60, 210, '#ffc070', 0.6); }
     decor(530, 428, (c, x, y) => { A.sh(c, x, y, 12); A.put(c, A.harp(), x, y); }); solid(530, 422, 22); decor(38, 852, (c, x, y) => { A.sh(c, x, y, 9); A.put(c, A.barrel(0), x, y); }); decor(64, 880, (c, x, y) => { A.sh(c, x, y, 9); A.put(c, A.barrel(1), x, y); }); solid(38, 846, 24); solid(66, 874, 24); decor(742, 868, (c, x, y) => { A.sh(c, x, y, 9); A.put(c, A.barrel(1), x, y); }); solid(742, 862, 24);
+    /* 南邊的後門：通往蘋果園 */
+    for (const s of [-1, 1]) { decor(CX + s * 62, H - 2, (c, x, y) => A.put(c, YARDART.jamb(), x, y)); solid(CX + s * 66, H - 6, 16); } light(CX, H - 20, 0, 190, '#a8c8ff', 0.55);
+    spot({ x: CX, y: H - 26, r: 14, icon: 'door', talky: true, alert: () => !Story.seen('yard') || YARD.news(), label: '後院', card: () => ({ t: '後院', c: '#c8e0ff', s: Story.seen('yard') ? '蘋果園、夥伴們的窩，還有那一圈立石。' : '門縫裡吹進來的風，有蘋果的味道。', ask: '出去' }), fn: () => { const P = G.P; P.exit = [0, 1]; P.aim = P.moveAng = Math.PI / 2; Sfx.play('door'); fadeTo(() => YARD.enter('hall')); } });
     guests(room); G.enemies.push(S.dummy); room.solids = room.pillars.concat(room.objs.filter(o => o.solid)); return room;
   }
   const ksNow = () => SAVE.keepsake && SAVE.gifts[SAVE.keepsake] ? KS_BY[SAVE.keepsake] : null;
@@ -203,17 +206,19 @@ const HALL = (function () {
   function meet(id, then) { if (!heard(id)) return talk(() => Story.play(GUEST[id].talk[0], () => { Story.st().hall[id] = 1; Story.st().met[id] = true; saveGame(); G.paused = false; then(); })); then(); }
 
   /* ================= 進出 ================= */
+  const hubRun = () => ({ hub: true, weapon: SAVE.weapon, biome: 0, roomNo: 0, depth: 0, gold: 0, dark: 0, keys: 0, runes: {}, kills: 0, hammers: 0, heat: 0, geis: {}, time: 0, hpScale: 1, dmgScale: 1, ks: null, gods: [] });
+  const reset = () => { wake = null; going = 0; fx = 0; mute = 0; hitN = 0; hit1 = -9; snap = shot(); }, yd = () => !!(G.room && G.room.yard);   // yd：現在在後院
   function enter(from) {
     if (!PX.ready && !PX.failed) { UI.show('load', '<h2>達格達的大廳</h2><p class="tip">正在載入像素素材……</p>'); PX.wait(() => enter(from)); return; }
     if (!PX.on) applyStyle(); if (!PX.on) { UI.menu(); return; }   // 像素素材載入失敗：沒有大廳，退回選單
     PX.clear(); Sfx.init(); fixRunes(); fixGeasa(); fateCheck(); if (!SAVE.weapons[SAVE.weapon]) SAVE.weapon = 'sword';
-    G.run = { hub: true, weapon: SAVE.weapon, biome: 0, roomNo: 0, depth: 0, gold: 0, dark: 0, keys: 0, runes: {}, kills: 0, hammers: 0, heat: 0, geis: {}, time: 0, hpScale: 1, dmgScale: 1, ks: null, gods: [] };
+    G.run = hubRun(); PET.check();
     resetLists(); G.cb = null; G.notices = []; G.banner = null; G.P = newPlayer(SAVE.weapon); G.state = 'play'; G.paused = false; UI.hide(); Input.clear(); Story.hideBark();
-    const room = G.room = build(); buildRoomCanvas(room); A.dress(room.cv.getContext('2d'), room, room.flags);
+    const room = G.room = build(); buildRoomCanvas(room); A.dress(room.cv.getContext('2d'), room, room.flags); YARDART.hallDoor(room.cv.getContext('2d'), room);
     const P = G.P, up = from === 'wake'; P.x = CX; P.y = up ? CY + 98 : H - 70; P.aim = P.moveAng = -Math.PI / 2; P.inv = 0; P.trail = []; P._cape = null; P.icx = P.icy = P.px = P.py = 0; P.exit = null; wake = up ? { t: 0 } : null; P.gone = up; going = 0; fx = 0; mute = 0; hitN = 0; hit1 = -9; S.ask = null; S.dgT = 0; S.dgL = 0; snap = shot();
-    G.cam.x = isoX(P.x, P.y); G.cam.y = isoY(P.x, P.y) - 60; G.leanX = G.leanY = 0; G.fade.a = 1; G.fade.dir = -1; Music.set('hub'); if (!up) { banner('達格達的大廳', '粥還熱著', '#ffc86a', 1.8); G.banner.em = 'triskele'; }
-    if (up) { Sfx.play('defy'); after(2.35, () => hello(true)); } else after(1.9, () => hello(false));
-    for (const f of warmList()) PX.later(f);
+    G.cam.x = isoX(P.x, P.y); G.cam.y = isoY(P.x, P.y) - 60; G.leanX = G.leanY = 0; G.fade.a = 1; G.fade.dir = -1; Music.set('hub'); PET.enter(); if (!up && from !== 'yard') { banner('達格達的大廳', '粥還熱著', '#ffc86a', 1.8); G.banner.em = 'triskele'; }
+    if (up) { Sfx.play('defy'); after(2.35, () => hello(true)); } else if (from !== 'yard') after(1.9, () => hello(false));
+    for (const f of warmList().concat(YARD.warmList())) PX.later(f);
   }
   /* 醒來之後：第一次由達格達介紹大廳；之後有新的話就先招呼你過去 */
   function hello(up) {
@@ -225,7 +230,7 @@ const HALL = (function () {
   function gate() { if (cpInfo()) { open(() => UI.gate()); return; } go(); }
   /* 從大門出發：走進光裡 */
   function go(resume) {
-    if (going) return; going = 1; const P = G.P; G.paused = false; UI.hide(); P.exit = [0, -1]; P.aim = P.moveAng = -Math.PI / 2; P.inv = 9; Sfx.play('door'); Sfx.at('holy', P, 0.7); ringFx(CX, 30, 150, '#8affc8', 0.5, true); burst(CX, 40, 26, '#a8ffd8', { g: -120, vz0: 40, vz1: 200 }); flashScreen('#a8ffd8', 0.22, 0.6);
+    if (going) return; going = 1; const P = G.P; G.paused = false; UI.hide(); P.exit = [0, -1]; P.aim = P.moveAng = -Math.PI / 2; P.inv = 9; Sfx.play('door'); Sfx.at('holy', P, 0.7); if (!yd()) { ringFx(CX, 30, 150, '#8affc8', 0.5, true); burst(CX, 40, 26, '#a8ffd8', { g: -120, vz0: 40, vz1: 200 }); } flashScreen('#a8ffd8', 0.22, 0.6);
     fadeTo(() => { going = 0; if (resume && cpResume()) return; G.state = 'menu'; resetLists(); if (!SAVE.seenHelp) { SAVE.seenHelp = true; saveGame(); G.fade.a = 0; G.fade.dir = 0; UI.help(true); return; } startRun(); });
   }
 
@@ -238,9 +243,9 @@ const HALL = (function () {
     UI.hide(); G.paused = false; Input.clear(); mute = G.t + 0.35; const now = shot(); if (now === snap) return; const a = JSON.parse(snap), b = JSON.parse(now); snap = now; const up = []; let col = '#c08bff', pot = false, forge = null;
     for (const m of MIRROR) { const d = (b[0][m.id] || 0) - (a[0][m.id] || 0); if (d > 0) { up.push(m.desc(b[0][m.id])); pot = true; } }
     for (const w of WEAPON_ORDER) { const p = a[5][w] || { t: 0, a: 0 }, q = b[5][w] || { t: 0, a: 0 }; if (q.t > p.t) { up.push(`${WEAPONS[w].name} ＋${q.t}`); forge = w; col = '#ffb347'; } if (q.a && !p.a) { up.push(`${WEAPONS[w].name}　覺醒．${AWK[w].name}`); forge = w; col = '#ffe066'; } }
-    if (b[3] !== a[3] || JSON.stringify(a[4]) !== JSON.stringify(b[4])) shelfFill(); if (b[1] !== a[1]) swap(b[1], true); else if (pot) swap(b[1]); if (!up.length) return;
+    if (!yd() && (b[3] !== a[3] || JSON.stringify(a[4]) !== JSON.stringify(b[4]))) shelfFill(); if (b[1] !== a[1]) swap(b[1], true); else if (pot) swap(b[1]); if (!up.length) return;
     const P = G.P; P.gainT = P.holdAt = G.t; P.gainG = null; fx = 1.2; ringFx(P.x, P.y, 130, col, 0.5, true); burst(P.x, P.y, 26, col, { g: -160, vz0: 80, vz1: 280, s1: 90 }); flashScreen(col, 0.16, 0.5); Sfx.play('boon'); buzz(30); shake(3);
-    if (pot) { S.pot.flare = 1; burst(CX, CY - 20, 34, '#ffd76a', { g: 260, vz0: 160, vz1: 380, s1: 160, z: 110 }); Sfx.at('silver', { x: CX, y: CY }, 0.8); } if (forge) { S.anvil.hit = 1; Sfx.at('clang', S.anvil, 1); after(1.7, () => { if (on()) say(S.smith, pick(['好了，試試看重量。', '聽，這聲音才叫鐵。', '別拿去切麵包。'])); }); }
+    if (pot && !yd()) { S.pot.flare = 1; burst(CX, CY - 20, 34, '#ffd76a', { g: 260, vz0: 160, vz1: 380, s1: 160, z: 110 }); Sfx.at('silver', { x: CX, y: CY }, 0.8); } if (forge && !yd()) { S.anvil.hit = 1; Sfx.at('clang', S.anvil, 1); after(1.7, () => { if (on()) say(S.smith, pick(['好了，試試看重量。', '聽，這聲音才叫鐵。', '別拿去切麵包。'])); }); }
     up.slice(0, 4).forEach((s, i) => after(0.1 + i * 0.18, () => notice(s, col))); S.dgT = G.t + 1.6;
   }
   /* 換上另一把神器（或吃了強化）：重新算一次身體，人站在原地 */
@@ -255,19 +260,19 @@ const HALL = (function () {
   }
   /* 大廳的暫停：不用走路也能直接打開每一樣 */
   function pause() {
-    G.paused = true; snap = shot(); const w = WEAPONS[SAVE.weapon], ks = ksNow(), im = (t, c) => UI.img(t, c), dot = v => v ? '<em class="dot"></em>' : '', gt = geisTotal(SAVE.geis), dest = [['mirror', '大釜', im('cauldron', '#c08bff'), potCan()], ['weapons', '神器庫', im('attack', '#ffe9b0'), WEAPON_ORDER.some(i => !SAVE.weapons[i] && SAVE.keys >= WEAPONS[i].cost)], ['forge', '鍛爐', im('anvil', '#ffb347'), FORGE.any()], ['keepsakes', '信物', im('rune', '#8fe0c8'), ksCanGift()], ['fates', '預言之書', im('book', '#c9a8ff'), fateUnclaimed()], SAVE.stats.wins ? ['geasa', '誓禁' + (gt ? ' ' + gt : ''), im('stone', '#ff9a6a'), 0] : null, ['codex', '圖鑑', im('triskele', '#a8e8c0'), 0]].filter(Boolean);
-    UI.show('list', `<h3>達格達的大廳</h3><p class="para c">${itemArt(SAVE.weapon, 'small')}${w.name}${FORGE.get(SAVE.weapon).t ? ' ＋' + FORGE.get(SAVE.weapon).t : ''}${ks ? '　·　' + ks.name : ''}</p>
+    G.paused = true; snap = shot(); const w = WEAPONS[SAVE.weapon], ks = ksNow(), im = (t, c) => UI.img(t, c), dot = v => v ? '<em class="dot"></em>' : '', gt = geisTotal(SAVE.geis), dest = [['mirror', '大釜', im('cauldron', '#c08bff'), potCan()], ['weapons', '神器庫', im('attack', '#ffe9b0'), WEAPON_ORDER.some(i => !SAVE.weapons[i] && SAVE.keys >= WEAPONS[i].cost)], ['forge', '鍛爐', im('anvil', '#ffb347'), FORGE.any()], ['keepsakes', '信物', im('rune', '#8fe0c8'), ksCanGift()], ['fates', '預言之書', im('book', '#c9a8ff'), fateUnclaimed()], SAVE.stats.wins ? ['geasa', '誓禁' + (gt ? ' ' + gt : ''), im('stone', '#ff9a6a'), 0] : null, ['pets', '夥伴', im('heal', '#ffc0a0'), PET_ORDER.some(k => PET.tale(k) !== null)], ['codex', '圖鑑', im('triskele', '#a8e8c0'), 0]].filter(Boolean), here = yd() ? '後院' : '達格達的大廳', pn = PET.cur(), ap = APPLE.st().pick;
+    UI.show('list', `<h3>${here}</h3><p class="para c">${itemArt(SAVE.weapon, 'small')}${w.name}${FORGE.get(SAVE.weapon).t ? ' ＋' + FORGE.get(SAVE.weapon).t : ''}${ks ? '　·　' + ks.name : ''}${pn ? '　·　' + PETS[pn].name : ''}${ap ? '　·　' + APPLES[ap].name + '蘋果' : ''}</p>
       <div class="res"><span>${im('dark', '#c08bff')}<b>${SAVE.dark}</b> 歐甘石</span><span>${im('key', '#cfe6ff')}<b>${SAVE.keys}</b> 銀枝</span><span>${im('rune', '#8fe0c8')}<b>${runeTotal(SAVE.rune)}</b> 盧恩</span></div>
-      <button class="btn primary" data-act="resume">回到大廳</button><button class="btn" data-act="go">從大門出發<small>${cpInfo() ? '上次走到 ' + cpInfo().text : w.name + (ks ? '　·　' + ks.name : '')}</small></button>
+      <button class="btn primary" data-act="resume">回到${yd() ? '後院' : '大廳'}</button><button class="btn" data-act="go">${yd() ? '直接出發' : '從大門出發'}<small>${cpInfo() ? '上次走到 ' + cpInfo().text : w.name + (ks ? '　·　' + ks.name : '')}</small></button>
       <h4>不走過去，直接打開</h4><div class="hallgrid">${dest.map(d => `<button class="btn" data-act="to" data-id="${d[0]}">${d[2]}${d[1]}${dot(d[3])}</button>`).join('')}</div>
       <div class="row"><button class="btn ghost" data-act="settings">設定</button><button class="btn ghost" data-act="help">操作說明</button><button class="btn ghost" data-act="title">回標題</button></div>`, {
-      resume: () => back(), settings: () => UI.settings(() => pause()), help: () => UI.help(false), title: () => leave(), go: () => { UI.hide(); G.paused = false; if (cpInfo()) open(() => UI.gate()); else { G.P.x = CX; G.P.y = 74; go(); } }, to: d => { const f = { keepsakes: () => UI.keepsakes(), forge: () => meet('smith', () => { G.paused = true; UI.forge(); }) }[d.id] || (() => UI[d.id]()); if (d.id === 'forge') UI.hide(); f(); }
+      resume: () => back(), settings: () => UI.settings(() => pause()), help: () => UI.help(false), title: () => leave(), go: () => { UI.hide(); G.paused = false; if (cpInfo()) open(() => UI.gate()); else { if (!yd()) { G.P.x = CX; G.P.y = 74; } go(); } }, to: d => { const f = { keepsakes: () => UI.keepsakes(), forge: () => meet('smith', () => { G.paused = true; UI.forge(); }) }[d.id] || (() => UI[d.id]()); if (d.id === 'forge') UI.hide(); f(); }
     });
   }
 
   /* ================= 每一格 ================= */
   function update(dt) {
-    if (!on()) return; const P = G.P, dm = S.dummy; if (fx > 0) fx -= dt; if (S.pot.flare > 0) S.pot.flare = Math.max(0, S.pot.flare - dt * 0.9); if (S.anvil.hit > 0) S.anvil.hit = Math.max(0, S.anvil.hit - dt * 2.6);
+    if (!on()) return; if (yd()) { const P = G.P; if (fx > 0) fx -= dt; if (P.hp < P.maxHp) P.hp = P.maxHp; if (P.cast < P.castMax && G.t - (P._ct || 0) > 1) { P.cast++; P._ct = G.t; } YARD.update(dt); return; } const P = G.P, dm = S.dummy; if (fx > 0) fx -= dt; if (S.pot.flare > 0) S.pot.flare = Math.max(0, S.pot.flare - dt * 0.9); if (S.anvil.hit > 0) S.anvil.hit = Math.max(0, S.anvil.hit - dt * 2.6);
     if (P.hp < P.maxHp) P.hp = P.maxHp; if (P.cast < P.castMax && G.t - (P._ct || 0) > 1) { P.cast++; P._ct = G.t; }
     /* 醒來：先冒泡、頭探出來、撐著釜緣跳出來 */
     if (wake) { const t0 = wake.t; wake.t += dt; const at = k => t0 < k && wake.t >= k; if (at(0.05)) { S.pot.flare = 0.8; Sfx.at('bubble', { x: CX, y: CY }, 1); } if (at(0.55)) { burst(CX, CY - 8, 22, '#ffd766', { g: 420, vz0: 120, vz1: 300, s1: 150, z: 112 }); Sfx.at('splash', { x: CX, y: CY }, 0.8); shake(3); } if (at(1.2)) { S.pot.flare = 1; burst(CX, CY - 4, 40, '#ffe98a', { g: 460, vz0: 180, vz1: 420, s1: 210, z: 112 }); Sfx.at('splash', { x: CX, y: CY }, 1.1); Sfx.play('dash'); shake(5); buzz(26); } if (at(1.72)) { P.gone = false; P.aim = P.moveAng = Math.PI / 2; ringFx(P.x, P.y, 90, '#ffe98a', 0.36); burst(P.x, P.y, 18, '#ffd766', { g: 300, s1: 170 }); if (PX.on) BFX.dustWave(P.x, P.y, 60, { dust: '#e8d0a0' }, 0.3); Sfx.play('thud'); shake(6); buzz(20); } if (wake.t > 1.9) wake = null; }
@@ -286,9 +291,9 @@ const HALL = (function () {
   }
   const busy = () => !!wake || going > 0;
   /* 剛關掉對話或選單的一瞬間不接互動，免得同一下按鍵又打開旁邊的東西；在木人旁邊練招時，攻擊鍵就是攻擊鍵 */
-  const still = () => busy() || G.t < mute, drill = () => { const d = S.dummy; if (!d || !on()) return false; const r = Math.hypot(G.P.x - d.x, G.P.y - d.y); return r < 94 || (r < 170 && hitN > 0 && G.t - hit1 < 1.5); };
+  const still = () => busy() || G.t < mute, drill = () => { const d = S.dummy; if (!d || !on() || yd()) return false; const r = Math.hypot(G.P.x - d.x, G.P.y - d.y); return r < 94 || (r < 170 && hitN > 0 && G.t - hit1 < 1.5); };
   /* 大廳裡有沒有事可以做（標題畫面的小紅點） */
-  const potCan = () => MIRROR.some(m => { const l = SAVE.mirror[m.id] || 0; return l < m.max && SAVE.dark >= m.cost(l); }), news = () => potCan() || FORGE.any() || ksCanGift() || fateUnclaimed() > 0 || !!Story.hubNext() || WEAPON_ORDER.some(i => !SAVE.weapons[i] && SAVE.keys >= WEAPONS[i].cost);
+  const potCan = () => MIRROR.some(m => { const l = SAVE.mirror[m.id] || 0; return l < m.max && SAVE.dark >= m.cost(l); }), news = () => potCan() || FORGE.any() || ksCanGift() || fateUnclaimed() > 0 || !!Story.hubNext() || WEAPON_ORDER.some(i => !SAVE.weapons[i] && SAVE.keys >= WEAPONS[i].cost) || Story.seen('yard') && YARD.news();
   /* 木人挨打 */
   function struck(e, dmg, o) { const n = G.t; if (n - hit1 > 3) { hitN = 0; hitS = 0; hitM = 0; hit0 = n; } hitN++; hitS += dmg; hitM = Math.max(hitM, dmg); hit1 = n; e.hp = e.maxHp; const a = o.ang === undefined ? 0 : o.ang; e.rv += Math.cos(a) * (o.crit || o.final ? 5.4 : 2.8) * (Math.abs(Math.cos(a)) < 0.3 ? 2 : 1); if (PX.on) for (let i = 0; i < (o.final ? 7 : 3); i++) BFX.bit({ k: 'streak', x: e.x, y: e.y, z: rand(30, 90), vx: Math.cos(a) * rand(60, 220) + rand(-50, 50), vy: Math.sin(a) * rand(60, 200), vz: rand(20, 120), g: 420, dr: 1, s: 1, col: pick(['#f0cc70', '#d0a244', '#fff0b0']), l: rand(0.3, 0.6), p: 1 }); }
   /* 在大廳裡打人：不會翻臉，只會被唸 */
@@ -307,7 +312,7 @@ const HALL = (function () {
   const TOPS = { cauldron: 62, anvil: 44, rune: 78, book: 62, stone: 74 };
   function over(c, t) {
     if (!on()) return; const P = G.P; if (fx > 0) { const [X, Y] = [PX.ox + Math.round(P.x * PX.K), PX.oy + Math.round(P.y * PX.K)], u = fx / 1.2; c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 4; i++) { c.globalAlpha = 0.16 * u; c.fillStyle = '#ffe0a0'; const w = 22 - i * 5; c.fillRect(X - (w >> 1), Y - 90, w, 92); } c.globalCompositeOperation = 'source-over'; for (let i = 0; i < 12; i++) { const q = ((1 - u) * 1.6 + i / 12) % 1; c.globalAlpha = u * (1 - q); c.fillStyle = i & 1 ? '#ffffff' : '#ffd76a'; c.fillRect(Math.round(X + Math.sin(i * 2.4) * 10), Math.round(Y - q * 60), 1, 3); } c.globalAlpha = 1; }
-    if (wake || Story.active) return; for (const o of G.room.objs) { if (!o.alert || !o.alert()) continue; if (G.interact && G.interact.o === o) continue; const talky = o.talky || o.who === 'dagda', s = MARK(talky), top = o.wid ? 58 : o.who === 'dagda' ? 66 : o.who ? 44 : TOPS[o.icon] || 50, bob = Math.round(Math.abs(Math.sin(t * 2.6 + o.x)) * -3); A.put(c, s, PX.ox + Math.round(o.x * PX.K), PX.oy + Math.round(o.y * PX.K) - top + bob); }
+    if (yd()) YARD.over(c, t); if (wake || Story.active) return; for (const o of G.room.objs) { if (!o.alert || !o.alert()) continue; if (G.interact && G.interact.o === o) continue; const talky = o.talky || o.who === 'dagda', s = MARK(talky), top = o.top ? o.top : o.wid ? 58 : o.who === 'dagda' ? 66 : o.who ? 44 : TOPS[o.icon] || 50, bob = Math.round(Math.abs(Math.sin(t * 2.6 + o.x)) * -3); A.put(c, s, PX.ox + Math.round(o.x * PX.K), PX.oy + Math.round(o.y * PX.K) - top + bob); }
   }
 
   /* ================= 介面 ================= */
@@ -319,9 +324,10 @@ const HALL = (function () {
     /* 左上：手上的神器與信物 */
     HUD.badge(c, L + 13 * u, top + 12 * u, 14 * u, w.icon, w.color, { rim: HUD.BRZ, w: 3, rope: 9, a: 0.92, is: 1.2 }); text(c, w.name + (f.t ? ' ＋' + f.t : ''), L + 33 * u, top + (f.a ? 5 : 12) * u, 15 * u, '#ffe9b0'); if (f.a) text(c, '覺醒．' + AWK[SAVE.weapon].name, L + 33 * u, top + 22 * u, 11 * u, '#ffd76a', 'left', 500);
     HUD.badge(c, L + 13 * u, top + 46 * u, 12 * u, ks ? 'rune:' + ks.rune : 'rune', ks ? CAST[ks.who].color : '#6a5a48', { rim: HUD.BRZ, w: 2, a: 0.86, is: 1.2, ia: ks ? 1 : 0.5 }); text(c, ks ? ks.name : '沒有佩戴信物', L + 33 * u, top + 46 * u, 13 * u, ks ? '#c8fff0' : 'rgba(255,255,255,0.5)', 'left', ks ? 700 : 500);
+    { const id = PET.cur(), a = APPLE.st().pick, s = (id ? PETS[id].name : '') + (a ? (id ? '　' : '') + APPLES[a].name + '蘋果' : ''); if (s) { HUD.badge(c, L + 13 * u, top + 76 * u, 10 * u, 'heal', id ? PETS[id].color : APPLES[a].color, { rim: HUD.BRZ, w: 2, a: 0.86, is: 1.1 }); text(c, s, L + 33 * u, top + 76 * u, 12 * u, id ? PETS[id].color : APPLES[a].color, 'left', 600); } }
     /* 右上：帶回來的東西 */
     const R = vw - 62 * u - G.safeRight; [['dark', '#c08bff', SAVE.dark, '#e0c8ff'], ['key', '#9fd8ff', SAVE.keys, '#cfeaff'], ['rune', '#8fe0c8', runeTotal(SAVE.rune), '#c8fff0']].forEach(([ty, col, n, tc], i) => { ic(ty, R - 4 * u, top + (8 + i * 22) * u, 18 * u, col); text(c, String(n), R - 17 * u, top + (8 + i * 22) * u, 15 * u, tc, 'right'); });
-    if (!(G.interact && G.interact.o && G.interact.o.card && vw > vh)) text(c, '達格達的大廳', vw / 2, vh - 14 * u - G.safeBottom, 12 * u, 'rgba(255,255,255,0.55)', 'center', 500);
+    if (!(G.interact && G.interact.o && G.interact.o.card && vw > vh)) text(c, yd() ? '後院' : '達格達的大廳', vw / 2, vh - 14 * u - G.safeBottom, 12 * u, 'rgba(255,255,255,0.55)', 'center', 500);
     if (hitN > 1 && G.t - hit1 < 3) { const d = Math.max(0.6, hit1 - hit0 + 0.3), X = sX(S.dummy.x, S.dummy.y), Y = Math.max(top + 78 * u, sY(S.dummy.x, S.dummy.y, 196)); c.globalAlpha = clamp((3 - (G.t - hit1)) * 2, 0, 1); HUD.panel(c, X - 66 * u, Y - 25 * u, 132 * u, 50 * u, '#d8a94a'); text(c, `每秒 ${Math.round(hitS / d)}`, X, Y - 9 * u, 17 * u, '#ffe066', 'center', 900); text(c, `${hitN} 下　最重 ${Math.round(hitM)}`, X, Y + 11 * u, 12 * u, '#e8d8b8', 'center', 500); c.globalAlpha = 1; }
     /* 畫面外還有可以升級的東西：邊上放一個小圖示指過去 */
     let nb = 0; if (!G.paused && !wake && !G.banner) for (const o of G.room.objs) { if (nb > 3 || !o.alert || o.talky || o.wid || !o.alert()) continue; const X = sX(o.x, o.y), Y = sY(o.x, o.y, 60), m = 20 * u; if (X > 6 && X < vw - 6 && Y > 40 * u && Y < vh - 20 * u) continue; nb++; const px = clamp(X, m, vw - m), py = clamp(Y, top + 82 * u, vh * 0.5), a = Math.atan2(Y - py, X - px), k = 0.86 + 0.14 * Math.sin(t * 4); c.globalAlpha = k; HUD.badge(c, px, py, 13 * u, o.icon, o.who ? '#f4f0e4' : '#ffc83c', { rim: '#ffc83c', w: 2, a: 0.92, is: 1.2 }); c.save(); c.translate(px, py); c.rotate(a); c.fillStyle = '#ffc83c'; c.beginPath(); c.moveTo(19 * u, 0); c.lineTo(14 * u, -4.5 * u); c.lineTo(14 * u, 4.5 * u); c.fill(); c.restore(); c.globalAlpha = 1; }
@@ -336,5 +342,5 @@ const HALL = (function () {
   /* 趁空檔先把大廳的東西畫好 */
   function warmList() { const J = []; for (let i = 0; i < 8; i++) J.push(() => A.cauldron(i), () => A.dagda(0, i), () => A.ladle(i), () => A.mistF('#5ae0a0', i)); for (let i = 0; i < 6; i++) J.push(() => A.furnace(i)); for (const z of [0, 1, 2, 3, 4]) for (let i = 0; i < 6; i++) J.push(() => A.pyre(z, i)); for (const f of [0, 1]) J.push(() => A.dagda(1, f), () => A.dagda(2, f), () => A.column(f), () => A.table(f), () => A.plinth(f)); for (const w of WEAPON_ORDER) J.push(() => A.relic(w), () => A.dimmed(w)); J.push(() => A.gateSpr(), () => A.anvil(), () => A.harp(), () => A.dummy(), () => A.hilt(), () => A.chains()); return J; }
   function warm() { if (SAVE.stats.runs > 0 && PX.later) for (const f of warmList()) PX.later(f); }
-  return { on, news, enter, leave, back, go, pause, open, update, busy, still, drill, struck, bonk, over, hud, card, warm, S, build };
+  return { run: hubRun, reset, on, news, enter, leave, back, go, pause, open, talk, update, busy, still, drill, struck, bonk, over, hud, card, warm, S, build };
 })();

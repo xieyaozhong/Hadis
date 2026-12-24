@@ -34,7 +34,7 @@ function spawnBoss() {
   if (d.id === 'cethlenn') { b.onZero = cethPhase2; b.keep = 250; }   // 精靈女王飄在半空，不會被立石擋住
   if (DR.INIT[d.id]) DR.INIT[d.id](b, d);                    // 第四章的龍：外形、駝背、第二條龍
   b.script = BOSS_AI[d.id](b);
-  G.enemies.push(b); G.boss = b;
+  G.enemies.push(b); G.boss = b; if (run.memo) run.memo.t0 = G.t;
   banner(d.name, d.title, '#ff5a4a', 3); foeRoar(b); shake(10);
   return b;
 }

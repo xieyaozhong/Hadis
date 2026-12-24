@@ -60,7 +60,7 @@ const UI = {
 
   /* 各個畫面的「返回」：人在大廳就回大廳，否則回標題 */
   home() { if (HALL.on()) HALL.back(); else this.menu(); },
-  homeName: () => HALL.on() ? '大廳' : '主選單',
+  homeName: () => HALL.on() ? G.room.yard ? '後院' : '大廳' : '主選單',
 
   /* ----- 主選單 ----- */
   menu() {
@@ -105,6 +105,8 @@ const UI = {
       <p class="para">清空房間裡的敵人 → 領取獎勵 → 從門上的圖示挑選下一間的獎勵。每一層有 ${ROOMS_PER_BIOME} 個房間：第 4 間是岔路（試煉、機關長廊、聖泉、邂逅），倒數第二間是營火，最後一間是首領。倒下後會在達格達的大廳醒來，<b>歐甘石</b>與<b>銀枝</b>都會保留。</p>
       <h4>達格達的大廳</h4>
       <ul class="tips"><li><b>大釜</b>　用歐甘石換永久強化</li><li><b>石座</b>　走過去就能換神器，沒喚醒的要用銀枝</li><li><b>爐子</b>　替神器淬鍊，每一級武器都會多長一截金邊；到第三級可以覺醒</li><li><b>信物架、預言之書、誓禁石</b>　送禮、領賞、加難度</li><li><b>木人</b>　試招，會算每秒傷害</li><li>頭上有<b>金色驚嘆號</b>的可以升級或領賞，<b>三個點</b>的有話想說；從<b>大門</b>出發</li></ul>
+      <h4>後院</h4>
+      <ul class="tips"><li>大廳南邊的<b>後門</b>走出去就是</li><li><b>夥伴</b>　一次帶一隻出門，牠會自己找敵人出手，敵人打不到牠。一起清完房間會累積默契，每升一級多一樣本事</li><li><b>銀蘋果樹</b>　一輪走超過三間房就會多結一顆，摘下來下一輪出發時吃掉</li><li><b>立石</b>　打倒過的首領會亮，摸著就能再打一次；被打中越少，拿到的獎牌越好。中央的火是連戰</li></ul>
       <p class="tip">像素素材：0x72「DungeonTileset II」（CC0）</p>
       <button class="btn primary" data-act="ok">${thenStart ? '出發' : '返回'}</button>`, { ok: () => thenStart ? startRun() : this.home() });
   },
@@ -538,6 +540,50 @@ const UI = {
       awake: d => { if (!FORGE.buy(d.id, 'awake')) { Sfx.play('deny'); return; } Sfx.play('boon'); Sfx.at('clang', null, 1); buzz(40); this._forgeSay = '它醒了。……你聽見了嗎？它剛剛嘆了一口氣。'; this.keep(() => this.forge(), d.id); }
     });
   },
+  /* 夥伴：看本事、餵食、選誰跟著出門 */
+  pets(sel) {
+    const D = PET.data(), cur = PET.cur(), id = this._pet = sel || this._pet || cur || PET_ORDER.find(k => PET.has(k)) || 'bran', p = PETS[id], g = D.got[id], own = PET.has(id), egg = !!p.egg && !!g && !g.born, lv = own ? PET.lvOf(id) : 0, max = lv >= 5, need = max ? 0 : PET_XP[lv] - PET.xpOf(id);
+    const head = `<div class="petcard ${own || egg ? '' : 'unk'}" style="--c:${p.color}"><div class="petpic"><canvas width="${PET.size(egg ? 'egg' : id, lv || 1)}" height="${PET.size(egg ? 'egg' : id, lv || 1) * 0.75}"></canvas></div><div class="petinfo"><b>${own ? p.name : egg ? '一半紅、一半白的蛋' : '還沒有來的夥伴'}</b><span>${own ? p.title : egg ? `再帶著牠的聲音出門 ${PET.eggLeft()} 趟，就會孵出來` : p.hint}</span>${own ? `<div class="pips">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= lv ? 'on' : ''}"></i>`).join('')}<em>第 ${lv} 級</em></div><div class="petbar"><i style="width:${Math.round(PET.prog(id) * 100)}%"></i></div><small>${max ? '默契已經滿了' : `還差 ${need} 點默契升級`}</small>` : ''}</div></div>`;
+    const list = own ? `<ol class="petlv" style="--c:${p.color}">${p.lv.map((s, i) => `<li class="${i < lv ? 'on' : ''}"><b>${i + 1}</b><span>${s}</span></li>`).join('')}</ol><p class="para c">${p.info}</p>` : '';
+    const thumbs = PET_ORDER.map(k => { const has = PET.has(k), eg = !has && PETS[k].egg && D.got[k]; return `<button class="petth ${k === id ? 'sel' : ''} ${has || eg ? '' : 'unk'}" data-act="sel" data-id="${k}" style="--c:${PETS[k].color}"><canvas width="52" height="44" data-pet="${has || eg ? k : ''}"></canvas><span>${has ? PETS[k].name : eg ? '蛋' : '？'}</span>${k === cur ? '<em>跟著你</em>' : PET.tale(k) !== null ? '<em class="dot"></em>' : ''}</button>`; }).join('');
+    this.show('list', `<h3>後院的夥伴</h3><div class="petths">${thumbs}</div>${head}${own ? `<div class="row petact">${cur === id ? '<button class="btn" data-act="stay">讓牠留在後院</button>' : `<button class="btn primary" data-act="take">帶${p.name}一起出門</button>`}<button class="btn ${!max && SAVE.dark >= PET.feedCost ? '' : 'dis'}" data-act="feed">${max ? '吃飽了' : `餵點心<small>${this.img('dark', '#c08bff')}${PET.feedCost}　默契 +${PET.feedGain}</small>`}</button></div>` : ''}${list}<div class="res"><span>${this.img('dark', '#c08bff')}<b>${SAVE.dark}</b> 歐甘石</span></div><p class="tip">一次帶一隻。一起清完房間，默契就會增加；敵人打不到牠們。</p><button class="btn" data-act="back">返回</button>`, {
+      back: () => { this._pet = null; this.home(); }, resume: () => { this._pet = null; this.home(); }, sel: d => { if (d.id !== id) { Sfx.play('select'); this.keep(() => this.pets(d.id)); } },
+      take: () => { PET.choose(id); PET.cry(id); this.keep(() => this.pets(id)); }, stay: () => { PET.choose(''); Sfx.play('select'); this.keep(() => this.pets(id)); },
+      feed: () => { const a = PET.lvOf(id); if (!PET.feed(id)) { Sfx.play('deny'); return; } PET.cry(id); if (PET.lvOf(id) > a) Sfx.play('boon'); this._petEat = 1; this.keep(() => this.pets(id)); }
+    });
+    const cv = this.el.querySelector('.petpic canvas'), eat = this._petEat; this._petEat = 0; if (own) PET.show(cv, id, lv, eat ? [['eat', 4], ['happy', 4], ['idle', 6]] : id === 'star' ? [['perch', 6], ['fly', 14]] : [['idle', 6], ['run', 12], [id === 'dragon' ? 'breath' : 'happy', 4], ['sit', 6]]); else if (egg) PET.show(cv, 'egg', 3 - PET.eggLeft()); else { PET.show(cv, id, 1, [[id === 'star' ? 'perch' : 'idle', 6]]); }
+    for (const c of this.el.querySelectorAll('.petth canvas')) { const k = c.dataset.pet, x = c.getContext('2d'); if (!k) continue; const s = PET.has(k) ? PETART.get(k, PET.lvOf(k), k === 'star' ? 'perch' : 'idle', 0) : PETART.egg(3 - PET.eggLeft(), 0); x.imageSmoothingEnabled = false; const z = Math.min(1, 50 / s.width, 46 / s.height); x.drawImage(s, 26 - s.width * z / 2, 44 - s.height * z + 3, s.width * z, s.height * z); }
+  },
+  /* 立石：選一位神的祝福，再打一次這名首領 */
+  stone(id) {
+    const d = stoneDef(id), c = CAST[id], m = MEMO.best(id), G3 = MEMO.gods(), b = STONES.find(s => s[0] === id)[1], lay = b === '3m' ? 3 : b, medal = i => { const on = (m.m || 0) >= i, p = MEDAL_PAY[i]; return `<li class="${on ? 'on' : ''}" style="--c:${YARDART.RIMC[i]}"><b>${MEDAL[i]}</b><span>${i === 1 ? '打贏' : `被打中 ${MEDAL_HIT[i]} 下以內`}</span><small>${on ? '拿過了' : `${this.img('dark', '#c08bff')}${Math.round(p.dark * (1 + 0.4 * lay))}${p.keys ? this.img('key', '#cfe6ff') + p.keys : ''}${p.rune ? this.img('rune:' + ownerRune(id), runeColor(ownerRune(id))) + 1 : ''}`}</small></li>`; };
+    this.show('list', `<h3 style="color:${c.color}">${d.name}</h3><div class="say" style="--c:${c.color}">${portraitAvatar(id, 'n', 'av big')}<div><b>${d.title}</b><p>${STONE_SAY[id]}</p></div></div>
+      <ol class="medals">${[1, 2, 3].map(medal).join('')}</ol>${m.t ? `<p class="para c">最快 <b>${fmtT(m.t)}</b>　·　最少被打中 <b>${m.h}</b> 下</p>` : ''}
+      <h4>選一位神陪你打</h4><div class="stgods">${G3.map(g => `<button class="btn" data-act="go" data-id="${g}" style="--c:${GODS[g].color}">${this.img(g, GODS[g].color, 'ic big')}<b>${GODS[g].name}</b><small>${WAYS[g]}</small></button>`).join('')}</div><button class="btn ghost" data-act="roll">換三位</button>
+      <p class="tip">用現在手上的神器與夥伴，祝福會先給到差不多走到那一層的份量。輸了也不會少掉什麼。</p><button class="btn" data-act="back">返回</button>`, { back: () => this.home(), resume: () => this.home(), roll: () => { Sfx.play('select'); this.keep(() => this.stone(id)); }, go: d2 => MEMO.begin([STONES.find(s => s[0] === id)], d2.id) });
+  },
+  /* 圈子中央的火：把亮著的石頭從頭打到尾 */
+  chain() {
+    const L = stonesLit(), n = MEMO.st().chain || 0, G3 = MEMO.gods();
+    this.show('list', `<h3>圈子中央的火</h3><p class="para c">從最早的石頭開始，一個接一個打下去。<br>每打倒一個回復 35% 生命，再挑一個祝福。</p><div class="sigs">${STONES.map(([id]) => `<i class="${stoneLit(id) ? 'on' : ''}" style="--c:${CAST[id].color}"><canvas width="15" height="15" data-sig="${id}"></canvas></i>`).join('')}</div><p class="para c">現在會遇到 <b>${L.length}</b> 個${n ? `　·　最多連過 <b>${n}</b> 個` : ''}</p>
+      <h4>選一位神陪你打</h4><div class="stgods">${G3.map(g => `<button class="btn" data-act="go" data-id="${g}" style="--c:${GODS[g].color}">${this.img(g, GODS[g].color, 'ic big')}<b>${GODS[g].name}</b><small>${WAYS[g]}</small></button>`).join('')}</div><button class="btn ghost" data-act="roll">換三位</button><p class="tip">每多連過一個，就多 6 歐甘石（只算破紀錄的部分）。中途離開也算到那裡為止。</p><button class="btn" data-act="back">返回</button>`, { back: () => this.home(), resume: () => this.home(), roll: () => { Sfx.play('select'); this.keep(() => this.chain()); }, go: d => MEMO.begin(L, d.id, true) });
+    for (const c of this.el.querySelectorAll('[data-sig]')) { const id = c.dataset.sig, on = stoneLit(id); c.getContext('2d').drawImage(on ? YARDART.sig(id, CAST[id].color, '#ffffff', '#0a0c14', '#f4f4ff') : YARDART.sig(id, '#3a444e', '#4a545e', 0, '#3a444e'), 0, 0); }
+  },
+  /* 回憶的結算 */
+  memo(win, n) {
+    const m = MEMO.cur(), id = m.id, d = stoneDef(id), r = m.res, c = CAST[id].color, got = r && win && !m.chain ? [r.got.dark ? `${this.img('dark', '#c08bff')}+${r.got.dark}` : '', r.got.keys ? `${this.img('key', '#cfe6ff')}+${r.got.keys}` : '', r.got.rune ? `${this.img('rune:' + r.got.rune, runeColor(r.got.rune))}+1` : ''].filter(Boolean).join('　') : '';
+    const body = m.chain ? `<h3>${win ? '圈子走完了' : '火光暗了下來'}</h3><p class="para c">${win ? '十三塊石頭安靜地亮著，像是在等你坐下。' : `你停在${d.name}面前。`}</p><div class="sum"><div><span>連過</span><b>${n} 個</b></div><div><span>總共被打中</span><b>${m.all + (win ? 0 : m.hits)} 下</b></div><div><span>時間</span><b>${fmtT(m.t + (win ? 0 : MEMO.time(m)))}</b></div>${m.pay ? `<div><span>破紀錄</span><b class="dk">+${m.pay} 歐甘石</b></div>` : ''}</div>`
+      : win ? `<h3 style="color:${c}">${d.name}</h3><div class="medalbig" style="--c:${YARDART.RIMC[r.med]}"><canvas width="15" height="15" data-sig="${id}"></canvas><b>${MEDAL[r.med]}</b></div><div class="sum"><div><span>時間</span><b>${fmtT(r.t)}${r.rec ? '　最快' : ''}</b></div><div><span>被打中</span><b>${r.h} 下</b></div>${got ? `<div><span>獎賞</span><b>${got}</b></div>` : ''}</div>${r.med < 3 ? `<p class="para c">${r.med === 1 ? `被打中 ${MEDAL_HIT[2]} 下以內是銀，` : ''}${MEDAL_HIT[3]} 下以內是金。</p>` : ''}`
+        : `<h3>回憶散了</h3><p class="para c">${d.name}的影子慢慢淡進石頭裡。你還站著，只是有點喘。</p>${G.run.hurtBy && HURT_TIP[G.run.hurtBy.tip] ? `<div class="fell"><p>${HURT_TIP[G.run.hurtBy.tip]}</p></div>` : ''}`;
+    this.show('list', `${body}<button class="btn primary" data-act="again">再來一次</button><button class="btn" data-act="yard">回後院</button>`, { again: () => MEMO.again(), yard: () => MEMO.leave(), resume: () => { } });
+    const cv = this.el.querySelector('.medalbig canvas'); if (cv) cv.getContext('2d').drawImage(YARDART.sig(id, c, '#ffffff', '#0a0c14', '#f4f4ff'), 0, 0); if (win) Sfx.play('win');
+  },
+  /* 銀蘋果樹：摘一顆，下一輪出發時吃掉 */
+  apples() {
+    const a = APPLE.st(), pk = a.pick && APPLES[a.pick], ap = k => `<svg class="apl" viewBox="0 0 24 24" style="--c:${APPLES[k].color}"><path d="M12 7c-3-3-9-1.6-9 5 0 5 4 9.4 6.6 9.4 1 0 1.6-.6 2.4-.6s1.4.6 2.4.6C17 21.4 21 17 21 12c0-6.6-6-8-9-5z"/><path class="l" d="M12 7c0-2.4 1-4 3-5" /><ellipse cx="8" cy="11" rx="1.8" ry="2.6"/></svg>`;
+    const rows = a.n ? APPLE.opts().map(k => `<button class="item cx" data-act="take" data-id="${k}" style="--c:${APPLES[k].color}">${ap(k)}<div class="info"><b>${APPLES[k].name}</b><p>${APPLES[k].desc}</p></div></button>`).join('') : '';
+    this.show('list', `<h3>銀蘋果樹</h3><p class="para c">聽說吃過一口，就會忘記時間。<br>每一顆的味道都不一樣，只管一輪。</p>${pk ? `<div class="item cur" style="--c:${pk.color}">${ap(a.pick)}<div class="info"><b>口袋裡：${pk.name}</b><p>${pk.desc}</p></div></div>` : ''}${a.n ? `<h4>${pk ? '換一顆（原本那顆會還給樹下的泥土）' : `枝頭熟了 ${a.n} 顆，摘一顆`}</h4><div class="items">${rows}</div>` : '<p class="para c">枝頭還是青的。一輪走超過三間房再回來，就會多結一顆（最多三顆）。</p>'}<button class="btn" data-act="back">返回</button>`, { back: () => this.home(), resume: () => this.home(), take: d => { if (!APPLE.take(d.id)) { Sfx.play('deny'); return; } Sfx.play('pick'); Sfx.play('boon'); buzz(16); this.home(); if (HALL.on()) { notice(`摘下一顆「${APPLES[d.id].name}」：${APPLES[d.id].desc}`, APPLES[d.id].color); ringFx(G.P.x, G.P.y, 90, APPLES[d.id].color, 0.4, true); } } });
+  },
   /* 普卡的攤子：歐甘石、銀枝、符石互換 */
   trade(msg) {
     const T = [{ id: 'k', name: '一枝銀枝', sub: '從某位德魯伊的頭髮上撿來的', give: ['dark', 45], icon: ['key', '#cfe6ff'], fn: () => { SAVE.keys++; return '一枝銀枝'; } }, { id: 'd', name: '三十塊歐甘石', sub: '有幾塊還在唸字，別介意', give: ['key', 1], icon: ['dark', '#c08bff'], fn: () => { SAVE.dark += 30; return '三十塊歐甘石'; } }, { id: 'r', name: '一塊盧恩符石', sub: '會是你還缺的那種，妖精不騙人（這次）', give: ['key', 1], icon: ['rune', '#8fe0c8'], fn: () => { const r = wantedRune(); SAVE.rune[r] = (SAVE.rune[r] || 0) + 1; return `「${RUNES[r].name}」符石`; } }];
@@ -580,8 +626,8 @@ const UI = {
   },
   boonChoice(god, opts, done) {
     const st = Story.st();
-    if (!st.met[god]) { st.met[god] = true; saveGame(); G.paused = true; this._metNow = god; Story.play(SCRIPT.god[god], () => this.boonChoice(god, opts, done)); return; }
-    if (this._bondFor !== god) { this._bondFor = god; const bd = Bonds.god(god); if (bd) { G.paused = true; Story.play(bd.lines, () => { bd.after(); this.boonChoice(god, opts, done); }); return; } }
+    if (!st.met[god] && !(G.run && G.run.memo)) { st.met[god] = true; saveGame(); G.paused = true; this._metNow = god; Story.play(SCRIPT.god[god], () => this.boonChoice(god, opts, done)); return; }
+    if (this._bondFor !== god && !(G.run && G.run.memo)) { this._bondFor = god; const bd = Bonds.god(god); if (bd) { G.paused = true; Story.play(bd.lines, () => { bd.after(); this.boonChoice(god, opts, done); }); return; } }
     this._bondFor = null;
     const g = GODS[god], first = this._metNow === god, line = first ? g.quote : pick(SCRIPT.godLines[god]); this._metNow = null;
     const cards = opts.map(o => {
@@ -628,20 +674,21 @@ const UI = {
     }).join('');
     const ways = Object.fromEntries(runWays()), seen = run.gods || [], gods = seen.concat(Object.keys(ways).filter(w => !seen.includes(w))).map(id => `<span class="wg ${ways[id] ? 'on' : ''}" style="--c:${GODS[id].color}">${this.img(id, GODS[id].color)}${WAYS[id]}${ways[id] ? '<b>' + ways[id] + '</b>' : ''}</span>`).join('');   // 這一輪眷顧你的神，與你拿了幾個
     const k = run.ks, kd = k && KS_BY[k.who], ksRow = kd ? `<div class="item ks" style="--c:${CAST[k.who].color}">${itemArt(k.who, 'small')}<div class="info"><b class="ksn">${kd.name}</b><span class="sub">信物．${CAST[k.who].name}的回禮．第 ${k.rank} 級</span><p>${kd.desc(k.v)}</p></div></div>` : '';
-    this.show('list', `<h3>暫停</h3><p class="para c">${BIOMES[run.biome].name}　第 ${run.roomNo} 間　·　${itemArt(P.weapon, 'small')}${WEAPONS[P.weapon].name}</p>${PX.on ? '<div class="lkb big"><canvas class="lk" width="56" height="54"></canvas></div>' : ''}
-      ${run.route ? `<div class="route">${routeNodes().map(n => `<span class="${n.cur ? 'cur' : ''} ${n.done ? 'done' : ''} ${n.elite ? 'el' : ''}" style="--c:${n.col}">${n.icon ? this.img(n.icon, n.col) : ''}</span>`).join('')}</div>` : ''}
+    const pid = PET.cur(), pr = pid && `<div class="item petrow" style="--c:${PETS[pid].color}"><canvas width="64" height="54"></canvas><div class="info"><b>${PETS[pid].name}</b><span class="sub">夥伴　·　第 ${PET.lvOf(pid)} 級</span><p>${PETS[pid].lv.slice(0, PET.lvOf(pid)).map(s => s.split(/[：；（]/)[0]).join('、')}</p></div></div>`;
+    this.show('list', `<h3>暫停</h3><p class="para c">${run.memo ? '回憶裡的' + stoneDef(run.memo.id).name : `${BIOMES[run.biome].name}　第 ${run.roomNo} 間`}　·　${itemArt(P.weapon, 'small')}${WEAPONS[P.weapon].name}</p>${PX.on ? '<div class="lkb big"><canvas class="lk" width="56" height="54"></canvas></div>' : ''}
+      ${run.route && !run.memo ? `<div class="route">${routeNodes().map(n => `<span class="${n.cur ? 'cur' : ''} ${n.done ? 'done' : ''} ${n.elite ? 'el' : ''}" style="--c:${n.col}">${n.icon ? this.img(n.icon, n.col) : ''}</span>`).join('')}</div>` : ''}
       <button class="btn primary" data-act="resume">繼續</button>
-      ${window.BT ? '' : '<button class="btn" data-act="leave">離開，下次再繼續<small>會從這間房的門口重新開始</small></button>'}
-      <div class="row"><button class="btn ghost" data-act="settings">設定</button><button class="btn ghost danger" data-act="quit">放棄</button></div>
-      <h4 class="pc-owned">祝福與武器強化<button class="pc-link" data-act="library">完整圖鑑 ›</button></h4>${gods ? `<p class="para c wl">這一輪眷顧你的神</p><div class="ways">${gods}</div>` : ''}<div class="items">${ksRow}${boons || mods ? mods + boons : '<p class="para c">尚未獲得祝福或強化。</p>'}</div>`, {
+      ${window.BT ? '' : run.memo ? '<button class="btn" data-act="wake">離開回憶<small>回到後院的石圈，什麼都不會少</small></button>' : '<button class="btn" data-act="leave">離開，下次再繼續<small>會從這間房的門口重新開始</small></button>'}
+      <div class="row"><button class="btn ghost" data-act="settings">設定</button>${run.memo ? '' : '<button class="btn ghost danger" data-act="quit">放棄</button>'}</div>
+      <h4 class="pc-owned">祝福與武器強化<button class="pc-link" data-act="library">完整圖鑑 ›</button></h4>${gods ? `<p class="para c wl">這一輪眷顧你的神</p><div class="ways">${gods}</div>` : ''}<div class="items">${pr || ''}${ksRow}${boons || mods ? mods + boons : '<p class="para c">尚未獲得祝福或強化。</p>'}</div>`, {
       library: () => this.powerCodex('boons', {
         origin: '返回暫停', startId: Object.keys(P.boons)[0], restore: () => this.pause()
       }),
       inspect: d => this.inspectPowers(d.id, powers, () => this.pause()),
       resume: () => { this.hide(); G.paused = false; },
-      leave: () => leaveRun(), settings: () => this.settings(() => this.pause()),
+      wake: () => MEMO.leave(), leave: () => leaveRun(), settings: () => this.settings(() => this.pause()),
       quit: d => { if (d.sure) { this.hide(); G.paused = false; endRun(false); } else { const b = this.el.querySelector('[data-act=quit]'); b.dataset.sure = '1'; b.textContent = '確定放棄？'; } }
-    }); HFX.live([...this.el.querySelectorAll('canvas.lk')].map(cv => ({ cv, lk: null })));
+    }); HFX.live([...this.el.querySelectorAll('canvas.lk')].map(cv => ({ cv, lk: null }))); if (pid) PET.show(this.el.querySelector('.petrow canvas'), pid, PET.lvOf(pid), [[pid === 'star' ? 'perch' : 'sit', 8], ['happy', 3]]);
   },
   end(win, run) {
     const m = Math.floor(run.time / 60), s = Math.floor(run.time % 60), dl = pick(win ? SCRIPT.winLines : SCRIPT.deathLines);
@@ -649,7 +696,7 @@ const UI = {
       ${SCENE.art(win ? 'win' : 'lose')}<div class="logo ${win ? 'win' : 'lose'}"><div class="crest">${this.img(win ? 'triskele' : 'skull', win ? '#ffd76a' : '#ff5a4a', 'crest-ic')}</div><h2>${win ? '重返人間' : '魂歸彼世'}</h2>
       <p class="tag">${win ? (SCRIPT.winTag[run.endBoss] || SCRIPT.winTag.ddraig) + '迷霧散開，你聞到了人間青草的氣味。但彼世不會忘記你——下一次，立下禁制再來。' : '迷霧再次合攏。但你每倒下一次，達格達的大釜就多添一把柴。'}</p></div>
       <div class="sum"><div><span>抵達</span><b>${BIOMES[Math.min(BIOMES.length - 1, run.biome)].name}　第 ${run.roomNo} 間</b></div><div><span>擊殺</span><b>${run.kills}</b></div>${run.cbMax > 3 ? `<div><span>最高連擊</span><b>${run.cbMax}</b></div>` : ''}${run.exN ? `<div><span>處決</span><b>${run.exN} 次</b></div>` : ''}<div><span>時間</span><b>${m}:${String(s).padStart(2, '0')}</b></div>
-      <div><span>帶回歐甘石</span><b class="dk">+${run.dark}${win ? '（含逃脫獎勵 ' + run.winBonus + '）' : ''}${run.seerBonus ? '（渡鴉的頭骨 +' + run.seerBonus + '）' : ''}</b></div><div><span>帶回銀枝</span><b class="ky">+${run.keys}</b></div>${runeTotal(run.runes) ? `<div><span>帶回盧恩符石</span><b class="rn">${Object.keys(run.runes).map(k => this.img('rune:' + k, runeColor(k), 'ic rn') + RUNES[k].name + ' ×' + run.runes[k]).join('　')}</b></div>` : ''}</div>
+      <div><span>帶回歐甘石</span><b class="dk">+${run.dark}${win ? '（含逃脫獎勵 ' + run.winBonus + '）' : ''}${run.seerBonus ? '（渡鴉的頭骨 +' + run.seerBonus + '）' : ''}</b></div><div><span>帶回銀枝</span><b class="ky">+${run.keys}</b></div>${run.petXp && PET.cur() ? `<div><span>${PETS[PET.cur()].name}的默契</span><b>+${run.petXp}（第 ${PET.lvOf(PET.cur())} 級）</b></div>` : ''}${runeTotal(run.runes) ? `<div><span>帶回盧恩符石</span><b class="rn">${Object.keys(run.runes).map(k => this.img('rune:' + k, runeColor(k), 'ic rn') + RUNES[k].name + ' ×' + run.runes[k]).join('　')}</b></div>` : ''}</div>
       ${win ? '<p class="para c">大廳裡的<b>誓禁石</b>亮了，可以去立下更重的禁制。</p>' : ''}
       ${!win && run.fell && run.hurtBy ? `<div class="fell"><span>倒在　<b>${run.hurtBy.name}</b>　手下</span>${HURT_TIP[run.hurtBy.tip] ? `<p>${HURT_TIP[run.hurtBy.tip]}</p>` : ''}</div>` : ''}
       ${!win && run.fell && !SAVE.aid && !SAVE.stats.wins && Story.st().deaths >= 4 ? '<p class="para c">一直倒在路上嗎？<b>設定</b>裡可以打開<b>達努的庇佑</b>，減少受到的傷害。</p>' : ''}

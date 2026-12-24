@@ -72,6 +72,14 @@ const FATES = [
   { id: 'rich', name: '普卡的大客戶', text: '「有一輪，你的錢袋會重到裝不下三百枚環幣。」', need: () => [fc('rich'), 1], reward: { rune: 1 } },
   { id: 'geis5', name: '五條禁制', text: '「你會背著五條禁制走出霧。」', need: () => [fc('geisWin'), 5], reward: { keys: 2 } },
   { id: 'geis12', name: '十二條禁制', text: '「你會背著十二條禁制走出霧。連我都沒想到。」', need: () => [fc('geisWin'), 12], reward: { dark: 150 } },
+  { id: 'pets3', name: '後院熱鬧起來', text: '「三隻小獸會把你的後院當成家。」', need: () => [PET_ORDER.filter(k => PET.has(k)).length, 3], reward: { dark: 40 } },
+  { id: 'pet5', name: '同一個步子', text: '「有一隻小獸，會走到跟你一樣的步子。」', need: () => [Math.max(...PET_ORDER.map(k => PET.has(k) ? PET.lvFrom(PET.xpOf(k)) : 0)), 5], reward: { rune: 2 } },
+  { id: 'pets6', name: '六個窩都有人', text: '「連龍都會在你的院子裡打瞌睡。」', need: () => [PET_ORDER.filter(k => PET.has(k)).length, 6], reward: { keys: 3 } },
+  { id: 'stone7', name: '亮了一半的圈子', text: '「十三塊石頭，會有七塊記得你。」', need: () => [stonesLit().length, 7], reward: { dark: 60 } },
+  { id: 'stone13', name: '十三塊石頭', text: '「整個圈子都會亮起來，像有人點了一圈蠟燭。」', need: () => [stonesLit().length, 13], reward: { keys: 4 } },
+  { id: 'gold5', name: '鑲金邊的回憶', text: '「有五段回憶，你會重來一次，而且幾乎毫髮無傷。」', need: () => [fc('memoGold'), 5], reward: { rune: 2 } },
+  { id: 'chain5', name: '一個接一個', text: '「你會在火旁邊，連贏五個老朋友。」', need: () => [fc('memoChain'), 5], reward: { dark: 80 } },
+  { id: 'chain13', name: '整圈的火', text: '「從第一塊石頭打到最後一塊。火不會熄，你也不會。」', need: () => [fc('memoChain'), 13], reward: { keys: 5 } },
   { id: 'true', name: '不再合上的霧', text: '「金環會碎。這一次，霧不會再合上。」', need: () => [Story.seen('trueEnd') ? 1 : 0, 1], reward: { keys: 3 } }
 ];
 function fs() { const f = SAVE.fate || (SAVE.fate = {}); f.c = f.c || {}; f.done = f.done || {}; f.got = f.got || {}; f.minis = f.minis || {}; return f; }
