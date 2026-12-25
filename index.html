@@ -1,89 +1,37 @@
 <!DOCTYPE html>
-<html lang="zh-Hant" data-v="24">
+<html lang="en" data-v="25">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>HADIS 彼世歸途｜凱爾特神話動作肉鴿</title>
-<meta name="description" content="HADIS 彼世歸途：凱爾特神話題材的等角視角動作 Roguelike。清空房間、領受達努神族的祝福、擊敗無頭騎士與邪眼巴羅爾，從彼世殺回人間。">
+<title>Barrowbound</title>
+<meta name="description" content="A Celtic pixel-art action roguelike. Free demo: the first layer. 彼世歸途：凱爾特神話像素動作 Roguelike，試玩第一層。">
 <meta name="theme-color" content="#040a08">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Barrowbound">
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icons/favicon-32.png?v=cael" sizes="32x32" type="image/png">
-<link rel="icon" href="icons/favicon-16.png?v=cael" sizes="16x16" type="image/png">
-<link rel="icon" href="icons/icon-192.png?v=cael" sizes="192x192" type="image/png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=cael">
-<meta name="apple-mobile-web-app-title" content="HADIS">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Uncial+Antiqua&family=Noto+Serif+TC:wght@500;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="css/style.css">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=bb1">
+<link rel="icon" href="icons/favicon-32.png?v=bb1" sizes="32x32" type="image/png">
+<link rel="icon" href="icons/favicon-16.png?v=bb1" sizes="16x16" type="image/png">
+<link rel="icon" href="icons/icon-192.png?v=bb1" sizes="192x192" type="image/png">
+<link rel="stylesheet" href="css/style.css?v=25">
 </head>
 <body>
 <canvas id="cvb"></canvas>
 <canvas id="cv"></canvas>
 <div id="ui"></div>
 <div id="safe"></div>
-<noscript>這個遊戲需要啟用 JavaScript。</noscript>
-<script src="js/core.js"></script>
-<script src="js/music.js"></script>
-<script src="js/data.js"></script>
-<script src="js/newgods.js"></script>
-<script src="js/game.js"></script>
-<script src="js/foesfx.js"></script>
-<script src="js/enemies.js"></script>
-<script src="js/minis.js"></script>
-<script src="js/foes.js"></script>
-<script src="js/bossmv.js"></script>
-<script src="js/events.js"></script>
-<script src="js/draw.js"></script>
-<script src="js/model.js"></script>
-<script src="js/pxtiles.js"></script>
-<script src="js/pixel.js"></script>
-<script src="js/pxboss.js"></script>
-<script src="js/dragonart.js"></script>
-<script src="js/pxdragon.js"></script>
-<script src="js/pxwyrm.js"></script>
-<script src="js/pxfig.js"></script>
-<script src="js/pxlords.js"></script>
-<script src="js/pxelite.js"></script>
-<script src="js/pxminis.js"></script><script src="js/pxults.js"></script>
-<script src="js/bossfx.js"></script>
-<script src="js/mech.js"></script>
-<script src="js/herofx.js"></script>
-<script src="js/juice.js"></script>
-<script src="js/divine.js"></script>
-<script src="js/clash.js"></script>
-<script src="js/strike.js"></script>
-<script src="js/duel.js"></script>
-<script src="js/charge.js"></script>
-<script src="js/dragons.js"></script>
-<script src="js/dragonult.js"></script>
-<script src="js/dragonform.js"></script>
-<script src="js/phaseart.js"></script>
-<script src="js/phasedress.js"></script>
-<script src="js/phasedress2.js"></script>
-<script src="js/phasedress3.js"></script>
-<script src="js/phasedress4.js"></script>
-<script src="js/phasedress5.js"></script>
-<script src="js/phasemv.js"></script>
-<script src="js/phasemv2.js"></script>
-<script src="js/ch4.js"></script>
-<script src="js/elites.js"></script>
-<script src="js/portrait.js"></script>
-<script src="js/story.js"></script>
-<script src="js/bonds.js"></script>
-<script src="js/fate.js"></script>
-<script src="js/trials.js"></script>
-<script src="js/levels.js"></script>
-<script src="js/terrain.js"></script>
-<script src="js/stages.js"></script>
-<script src="js/pxstage.js"></script>
-<script src="js/pxfolk.js"></script>
-<script src="js/pxpool.js"></script>
-<script src="js/pxprops.js"></script><script src="js/pxshots.js"></script><script src="js/pxroom.js"></script><script src="js/pxtitle.js"></script><script src="js/pxhud.js"></script><script src="js/pxscene.js"></script><script src="js/pxpet.js"></script><script src="js/pets.js"></script><script src="js/pxhall.js"></script><script src="js/pxyard.js"></script><script src="js/hall.js"></script><script src="js/yard.js"></script>
-<script src="js/ui.js"></script>
-<script src="js/main.js"></script>
+<noscript>This game needs JavaScript. 這個遊戲需要啟用 JavaScript。</noscript>
+<script>
+(function () {
+  var l = ''; try { l = localStorage.getItem('hadis_lang') || ''; } catch (e) { }
+  if (l !== 'zh' && l !== 'en') l = /^zh/i.test(navigator.language || '') ? 'zh' : 'en';
+  document.documentElement.lang = l === 'zh' ? 'zh-Hant' : 'en';
+  window.APP_CFG = Object.assign({"ed":"demo","langs":["en","zh"],"store":"","sw":true}, { lang: l });
+  var f = document.createElement('link'); f.rel = 'preload'; f.as = 'font'; f.type = 'font/woff2'; f.crossOrigin = ''; f.href = 'assets/fonts/' + (l === 'zh' ? 'noto-serif-tc' : 'alegreya') + '.woff2'; document.head.appendChild(f);
+  var s = document.createElement('script'); s.src = 'game.' + l + '.js?v=25'; document.body.appendChild(s);
+})();
+</script>
 </body>
 </html>

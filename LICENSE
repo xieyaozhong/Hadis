@@ -1,21 +1,31 @@
-MIT License
+Barrowbound / 彼世歸途
+Copyright (c) 2026 xieyaozhong. All rights reserved.
 
-Copyright (c) 2026 xieyaozhong
+You may play the game at https://xieyaozhong.github.io/Hadis/ free of charge,
+share that link, and publish videos, streams and screenshots of the game,
+including monetized ones.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+You may not copy, modify, redistribute, re-host or sell the game or any part of
+it (code, art, music, story) without written permission.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+Fonts and recorded sounds made by others keep their own licenses. They are
+listed in LICENSES.txt.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+Versions published in this repository up to and including commit 0795695
+(25 December 2026) were released under the MIT License. That license still
+applies to those versions only; it does not cover anything published later.
+
+----------------------------------------------------------------------
+
+© 2026 xieyaozhong，保留所有權利。
+
+歡迎免費在 https://xieyaozhong.github.io/Hadis/ 遊玩、分享這個網址，
+也歡迎錄影、直播與截圖（可以營利）。
+
+未經書面同意，不得複製、修改、散布、另外架站或販售本遊戲的任何部分
+（程式、美術、音樂、劇情）。
+
+他人製作的字型與錄音音效依照各自的授權，清單在 LICENSES.txt。
+
+這個儲存庫在 commit 0795695（2026 年 12 月 25 日）以前（含）發布的版本採
+MIT 授權，該授權只適用於那些版本，不適用之後發布的任何內容。

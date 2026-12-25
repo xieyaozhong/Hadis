@@ -1,0 +1,47 @@
+Barrowbound / 彼世歸途
+Third-party material used in this game   本遊戲使用的他人素材
+==============================================================
+
+The game itself (code, pixel art, illustrations, story, music) is
+(c) 2026 xieyaozhong. All rights reserved.
+遊戲本體（程式、像素圖、插畫、劇情、配樂）© 2026 xieyaozhong，保留所有權利。
+
+--------------------------------------------------------------
+FONTS   字型        SIL Open Font License 1.1 (https://openfontlicense.org)
+--------------------------------------------------------------
+Noto Serif TC    Copyright 2012 Google Inc. All Rights Reserved.
+                 (subset: only the characters this game needs  只保留遊戲用到的字)
+Alegreya         Copyright 2011 The Alegreya Project Authors
+                 (https://github.com/huertatipografica/Alegreya)
+                 (subset; default digits set to lining figures  裁字，數字改為等高)
+Uncial Antiqua   Copyright (c) 2011 by Brian J. Bonislawsky DBA Astigmatic (AOETI)
+                 (astigma@astigmatic.com), with Reserved Font Names "Uncial Antiqua"
+                 (unmodified  未修改)
+The full license text of each font is in assets/fonts/OFL-*.txt.
+每套字型的完整授權文字在 assets/fonts/OFL-*.txt。
+
+--------------------------------------------------------------
+RECORDED SOUNDS   錄音音效      CC0 1.0 Universal (public domain dedication)
+                 https://creativecommons.org/publicdomain/zero/1.0/
+--------------------------------------------------------------
+rubberduck (OpenGameArt)   https://opengameart.org/content/cc0-audio-uploader-rubberduck
+    80 CC0 RPG SFX / 80 CC0 creature SFX / 80 CC0 creature SFX #2 / 100 CC0 SFX /
+    100 CC0 SFX #2 / 100 CC0 metal and wood SFX / 75 CC0 breaking, falling, hit SFX /
+    40 CC0 water, splash, slime SFX / 25 CC0 bang, firework SFX / 25 CC0 mud SFX /
+    30 CC0 SFX loops
+pauliuw (OpenGameArt)      https://opengameart.org/content/monster-or-beast-sounds
+    Animal or beast sounds
+Kenney                     https://kenney.nl
+    RPG Audio / Impact Sounds
+Ben Burnes (Abstraction)   https://abstractionmusic.com
+    Micro Pack: Organic Wooshes / Micro Pack: Kitchen Knives /
+    Novice Cello / Pill Bottles
+Collected in               https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds
+The recordings were cut, pitched and mixed. CC0 asks for no credit; thank you all the same.
+錄音經過剪接、變調與混音。CC0 不要求標示，這裡列出來以示感謝。
+
+--------------------------------------------------------------
+SPARE PIXEL ART   備用像素圖     CC0 1.0 Universal
+--------------------------------------------------------------
+0x72 (Robert Norenberg)    16x16 DungeonTileset II v1.7
+                           https://0x72.itch.io/dungeontileset-ii

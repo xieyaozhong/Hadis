@@ -1,39 +1,41 @@
 {
-  "name": "HADIS 彼世歸途",
-  "short_name": "HADIS",
-  "description": "凱爾特神話動作 Roguelike：穿過妖精塚、俯伏之原與玻璃塔，自彼世殺回人間。",
+  "id": "./",
+  "name": "Barrowbound Demo",
+  "short_name": "Barrowbound",
+  "description": "A Celtic pixel-art action roguelike. Free demo: the first layer. 彼世歸途：凱爾特神話像素動作 Roguelike，試玩第一層。",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
   "orientation": "any",
   "background_color": "#040a08",
   "theme_color": "#040a08",
-  "lang": "zh-Hant",
+  "categories": [
+    "games"
+  ],
   "icons": [
     {
-      "src": "icons/icon-192.png?v=cael",
+      "src": "icons/icon-192.png?v=bb1",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/icon-512.png?v=cael",
+      "src": "icons/icon-512.png?v=bb1",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/icon-maskable-192.png?v=cael",
+      "src": "icons/icon-maskable-192.png?v=bb1",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "icons/icon-maskable-512.png?v=cael",
+      "src": "icons/icon-maskable-512.png?v=bb1",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
     }
-  ],
-  "id": "./"
+  ]
 }
