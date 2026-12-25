@@ -11,6 +11,7 @@ A Celtic pixel-art action roguelike. You fall in battle, wake deep under a fairy
 | 樓層 Layers | 1 | 4 |
 | 首領 Bosses | 2 | 13 |
 | 菁英 Elites | 4 | 16 |
+| 神器 Weapons | 6 | 6 |
 | 存檔 Saves | 可以匯出、搬到完整版 / can be moved to the full game | |
 
 完整版即將在 itch.io 推出。The full game is coming to itch.io.
